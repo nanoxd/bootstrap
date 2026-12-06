@@ -67,7 +67,7 @@ brew 'playwright-cli'
 brew 'steipete/tap/sag', trusted: true
 brew 'beads'
 brew 'pi-coding-agent'
-brew 'getsentry/tools/sentry-cli', trusted: true
+brew 'getsentry/tools/sentry', trusted: true
 # Syncs agent skills from the manifest in the dotfiles. The tap needs its URL
 # because the repo is named skl rather than homebrew-skl.
 tap 'nanoxd/skl', 'https://github.com/nanoxd/skl'
