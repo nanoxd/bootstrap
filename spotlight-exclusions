@@ -7,8 +7,7 @@
 
 set -e
 
-# Paths relative to $HOME. Add new ones here. Never add ~/dev, which holds
-# source code worth searching.
+# Paths relative to $HOME. Add new ones here.
 folders=(
   .claude
   .codex
@@ -46,6 +45,7 @@ folders=(
   .factory
   Library/Developer
   Library/Caches
+  dev
 )
 
 if [ "$(uname -s)" != Darwin ]; then
