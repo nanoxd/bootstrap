@@ -166,6 +166,12 @@ brew update
 make brew
 make fish-plugins
 
+# Keeps Spotlight out of caches and toolchains. Needs mdexclude from the
+# Brewfile. Search exclusions aren't worth stopping the bootstrap over.
+fancy_echo "Excluding churning folders from Spotlight ..."
+make spotlight-exclusions || \
+  printf '\nSome Spotlight exclusions failed. Run make spotlight-exclusions again.\n'
+
 fancy_echo "Installing mise runtimes ..."
 (cd "$HOME" && mise install)
 

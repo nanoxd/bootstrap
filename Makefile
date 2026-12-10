@@ -1,4 +1,4 @@
-.PHONY: install brew skills fish-plugins agent-config macOS rust git-signing repos t3-ops sim-janitor sim-janitor-uninstall test
+.PHONY: install brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 
@@ -29,6 +29,9 @@ agent-config:
 
 macOS:
 	./macOS
+
+spotlight-exclusions:
+	./spotlight-exclusions
 
 rust:
 	./Cargofile

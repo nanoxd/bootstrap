@@ -40,6 +40,11 @@ To only run homebrew: `make brew` (honors `BOOTSTRAP_PROFILE`)
 
 The bootstrap leaves system preferences alone. Apply them with `make macOS`.
 
+It does exclude folders that churn but don't need indexing, such as caches,
+toolchains and agent state, from Spotlight with
+[mdexclude](https://github.com/mattt/mdexclude). The list lives at the top of
+`spotlight-exclusions`. Rerun it on its own with `make spotlight-exclusions`.
+
 ### Development tools
 
 After Homebrew and dotfiles are ready, bootstrap restores the Fish plugins

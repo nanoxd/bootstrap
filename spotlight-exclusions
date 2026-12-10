@@ -1,0 +1,90 @@
+#!/bin/bash
+
+# Excludes folders that churn but don't need indexing from Spotlight, using
+# mdexclude (the API behind System Settings > Spotlight > Search Privacy).
+# Folders that don't exist are skipped and ones already excluded are left
+# alone, so it is safe to rerun.
+
+set -e
+
+# Paths relative to $HOME. Add new ones here. Never add ~/dev, which holds
+# source code worth searching.
+folders=(
+  .claude
+  .codex
+  .t3
+  .cache
+  .cargo
+  .rustup
+  .npm
+  .bun
+  .pnpm-store
+  Library/pnpm
+  .yarn
+  .gradle
+  .m2
+  .android
+  .cocoapods
+  .swiftpm
+  .tuist
+  .gemini
+  .cursor
+  .vscode
+  .local/share
+  .docker
+  .orbstack
+  .colima
+  .lima
+  .ollama
+  go
+  .deno
+  .rbenv
+  .pyenv
+  .nvm
+  .volta
+  .opencode
+  .factory
+  Library/Developer
+  Library/Caches
+)
+
+if [ "$(uname -s)" != Darwin ]; then
+  echo 'Not macOS. Skipping Spotlight exclusions.'
+  exit 0
+fi
+
+if ! command -v mdexclude >/dev/null 2>&1; then
+  echo 'mdexclude is not installed. Skipping Spotlight exclusions. Run make brew first.'
+  exit 0
+fi
+
+# Exit status 3 means this macOS version lacks the private API mdexclude uses.
+status=0
+current="$(mdexclude list)" || status=$?
+if [ "$status" -eq 3 ]; then
+  echo 'This macOS version has no Spotlight exclusion API. Skipping Spotlight exclusions.'
+  exit 0
+elif [ "$status" -ne 0 ]; then
+  echo "mdexclude list failed with status $status." >&2
+  exit "$status"
+fi
+
+failed=0
+for folder in "${folders[@]}"; do
+  path="$HOME/$folder"
+  if [ ! -d "$path" ]; then
+    continue
+  fi
+  if printf '%s\n' "$current" | grep -Fxq "$path"; then
+    printf 'Already excluded: %s\n' "$path"
+    continue
+  fi
+  if mdexclude add "$path" >/dev/null; then
+    printf 'Excluded: %s\n' "$path"
+  else
+    printf 'Failed to exclude: %s\n' "$path" >&2
+    failed=1
+  fi
+done
+
+exit "$failed"

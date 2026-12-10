@@ -72,6 +72,8 @@ brew 'getsentry/tools/sentry', trusted: true
 # because the repo is named skl rather than homebrew-skl.
 tap 'nanoxd/skl', 'https://github.com/nanoxd/skl'
 brew 'nanoxd/skl/skl', trusted: true
+# Excludes churning folders from Spotlight. See spotlight-exclusions.
+brew 'mattt/tap/mdexclude', trusted: true
 
 # Media
 brew 'fonttools'
