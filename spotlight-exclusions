@@ -46,6 +46,11 @@ folders=(
   Library/Developer
   Library/Caches
   dev
+  # Self-hosted container repos on ruby, outside ~/dev.
+  containers/containers/tome
+  containers/containers/Quiver
+  bmo-migration/containers/tome
+  bmo-migration/containers/Quiver
 )
 
 if [ "$(uname -s)" != Darwin ]; then
