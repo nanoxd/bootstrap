@@ -21,6 +21,7 @@ brew 'lua'
 brew 'stylua'
 
 brew 'bun'
+brew 'uv'
 
 # Version Manager
 brew 'mise'

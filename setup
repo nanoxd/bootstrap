@@ -196,13 +196,13 @@ install_developer_tools() {
     fancy_echo "Installing Claude Code ..."
     run_installer https://claude.ai/install.sh bash
   fi
-  if [ ! -x "$HOME/.local/bin/uv" ]; then
+  if ! command -v uv >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/uv" ]; then
     fancy_echo "Installing uv ..."
     run_installer https://astral.sh/uv/install.sh env UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$HOME/.local/bin" sh
   fi
   "$HOME/.local/bin/codex" --version
   "$HOME/.local/bin/claude" --version
-  "$HOME/.local/bin/uv" --version
+  uv --version
 }
 
 install_developer_tools
