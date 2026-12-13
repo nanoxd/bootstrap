@@ -112,6 +112,14 @@ sim-janitor run --dry-run     # log what would be shut down
 touch ~/.agents/sim-janitor.pause   # pause it; delete the file to resume
 ```
 
+For a disposable test run on a private device in the default set, prefix
+the lease command with `SIM_JANITOR_QUICK_RELEASE=1`. A successful run
+makes the device eligible for shutdown on the first pass after two idle
+minutes, usually within two to seven minutes of completion. Another owner,
+a newer app launch, a new boot or a regular lease restores the normal grace.
+The leased command does not inherit the setting. All ownership checks still
+apply, including the final check under the exclusive lock.
+
 Set `SIM_JANITOR_GRACE_MINUTES` to change the grace period and
 `SIM_JANITOR_SESSION_IDLE_MINUTES` to change how long a quiet agent-device
 session keeps its device. Each pass writes a line to

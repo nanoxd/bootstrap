@@ -58,6 +58,11 @@ device seen for the first time is idle from that moment. The janitor never
 deletes or erases a device, never touches one that is not Booted, and never
 signals any process other than its own hung subprocesses.
 
+A lease run with SIM_JANITOR_QUICK_RELEASE=1 asks for a two-minute grace
+after a successful command on that device. A new boot, newer activity,
+another owner or an ordinary lease restores the normal grace. Shutdown
+still waits for the next scheduled pass and all ownership checks.
+
 Right before each shutdown the janitor takes an exclusive flock on the
 device's lease file, and on its source device's for a clone, creating the
 file if needed (it never deletes one). Holding those, it lists the devices,
@@ -527,6 +532,16 @@ def lease_path(config, udid):
     return config.lease_dir / f'{udid.upper()}.lock'
 
 
+def release_time(config, device, boot, now):
+    if not boot or device['set'] != 'default':
+        return None
+    try:
+        released = lease_path(config, device['udid']).with_suffix('.released').stat().st_mtime
+    except OSError:
+        return None
+    return released if boot < released <= now else None
+
+
 def lease_held(config, udid):
     """Whether any `sim-janitor lease` holds this device. Never creates the file."""
     try:
@@ -688,25 +703,31 @@ def judge(config, devices, evidence, since, now, keys=None):
                 owners += [owner + suffix for owner in found]
                 notes += [note + suffix for note in noted]
             activity = evidence.activity(device['udid'])
+        boot = evidence.booted.get(device['udid'], 0)
+        released = release_time(config, device, boot, now)
         if owners:
             since[key] = now
         elif key not in since:
-            since[key] = now
+            since[key] = released or now
         if activity is not None and activity[0] > since[key]:
             # An app or test runner started since: idle from that start.
             since[key] = min(activity[0], now)
-        started = max(since[key], evidence.booted.get(device['udid'], 0))
+        started = max(since[key], boot)
+        grace = config.grace
+        if released and released >= started and not owners:
+            since[key] = started = released
+            grace = min(grace, 120)
         idle = max(0.0, now - started)
         if evidence.problem is not None:
             action = f'keep: cannot judge ({evidence.problem})'
         elif owners:
             action = 'keep: in use'
-        elif idle >= config.grace:
+        elif idle >= grace:
             action = 'shut down'
         else:
-            action = f'keep: shut down in {duration(config.grace - idle)} if still idle'
+            action = f'keep: shut down in {duration(grace - idle)} if still idle'
         verdicts.append(dict(device=device, owners=owners, notes=notes, idle=idle, activity=activity,
-                             action=action))
+                             action=action, grace=grace))
     return verdicts
 
 
@@ -777,7 +798,7 @@ def run_pass(config, dry_run=False):
         save()
     in_use = sum(1 for v in verdicts if v['owners'])
     log(config, f'{tag}pass done: {len(verdicts)} booted, {in_use} in use, '
-                f'{len(candidates)} idle past {duration(config.grace)}, {counts["shut"]} shut down, '
+                f'{len(candidates)} past their grace, {counts["shut"]} shut down, '
                 f'{counts["failed"]} failed, {counts["waiting"]} waiting'
                 f'{"" if "testing" in listed else ", testing set unlisted"}'
                 f'{f", stopped: {stopped}" if stopped else ""}; '
@@ -1009,6 +1030,8 @@ def command_status(config, out=None):
             started, process = verdict['activity']
             print(f'    last app or test start: {duration(max(0, now - started))} ago, '
                   f'process {process.pid}: {process.command[:120]}', file=out)
+        if verdict['grace'] < config.grace:
+            print(f'    quick release, grace {duration(verdict["grace"])}', file=out)
         action = verdict['action']
         if paused and action == 'shut down':
             action = 'shut down (once unpaused)'
@@ -1040,8 +1063,15 @@ def command_lease(config, udid, command):
                   'for shutdown', file=sys.stderr)
             fcntl.flock(handle, fcntl.LOCK_SH)
             report_janitor(handle, udid, began)
+        marker = lease_path(config, udid).with_suffix('.released')
+        env = os.environ.copy()
+        quick = env.pop('SIM_JANITOR_QUICK_RELEASE', '') == '1'
         try:
-            child = subprocess.Popen(command)
+            marker.unlink(missing_ok=True)
+        except OSError as error:
+            log(config, f'could not clear quick release for {udid}: {error}')
+        try:
+            child = subprocess.Popen(command, env=env)
         except OSError as error:
             print(f'sim-janitor lease: {command[0]}: {error}', file=sys.stderr)
             return 127
@@ -1064,6 +1094,13 @@ def command_lease(config, udid, command):
                 break
             except InterruptedError:
                 continue
+        try:
+            if quick and status == 0:
+                marker.touch()
+            else:
+                marker.unlink(missing_ok=True)
+        except OSError as error:
+            log(config, f'could not record lease outcome for {udid}: {error}')
     return status if status >= 0 else 128 - status
 
 

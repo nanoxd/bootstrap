@@ -198,6 +198,54 @@ class JanitorTest(unittest.TestCase):
 
     # --- grace ---------------------------------------------------------------
 
+    def release(self, when):
+        path = janitor.lease_path(self.config, DEVICE).with_suffix('.released')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        os.utime(path, (when, when))
+        return path
+
+    def test_quick_release_only_shortens_the_released_devices_grace(self):
+        self.fixture(default=[device(DEVICE), device(OTHER)],
+                     ps=[BASE_PS + [launchd_sim(100, DEVICE, T0 - 7200), launchd_sim(101, OTHER, T0 - 7200)]])
+        self.release(T0 - 119)
+        self.assertIn('quick release', self.status())
+        self.run_pass()
+        self.assertEqual(self.shutdowns(), [])
+        self.now += 1
+        self.run_pass()
+        self.assertEqual(self.shutdowns(), [['default', 'shutdown', DEVICE]])
+
+    def test_quick_release_still_rechecks_ownership_and_a_new_owner_resets_grace(self):
+        quiet = BASE_PS + [launchd_sim(100, DEVICE, T0 - 7200)]
+        busy = quiet + [[600, 400, lstart(T0), f'xcodebuild -destination id={DEVICE}']]
+        self.release(T0 - 300)
+        self.fixture(default=[device(DEVICE)], ps=[quiet, busy])
+        self.run_pass()
+        self.assertIn('an owner arrived', self.log_text())
+        self.fixture(default=[device(DEVICE)], ps=[quiet])
+        self.now += 300
+        self.run_pass()
+        self.assertEqual(self.shutdowns(), [])
+
+    def test_new_boot_or_app_invalidates_quick_release(self):
+        self.release(T0 - 600)
+        for boot, apps in [(T0 - 300, []), (T0 - 7200, [self.app(110, T0 - 300)])]:
+            self.seed(f'default:{DEVICE}', T0 - 3600)
+            self.fixture(default=[device(DEVICE)], ps=[BASE_PS + [launchd_sim(100, DEVICE, boot)] + apps])
+            self.run_pass()
+            self.assertEqual(self.shutdowns(), [])
+
+    def test_only_a_successful_opted_in_lease_marks_release(self):
+        env = dict(os.environ, SIM_JANITOR_STATE_DIR=str(self.config.state_dir))
+        marker = janitor.lease_path(self.config, DEVICE).with_suffix('.released')
+        for quick, status in [('1', 0), ('1', 7), ('1', 0), ('0', 0)]:
+            result = subprocess.run([sys.executable, str(SCRIPT), 'lease', DEVICE.lower(), '--',
+                                     'sh', '-c', 'test -z "$SIM_JANITOR_QUICK_RELEASE" || exit 99; exit ' + str(status)],
+                                    env=dict(env, SIM_JANITOR_QUICK_RELEASE=quick), timeout=10)
+            self.assertEqual(result.returncode, status)
+            self.assertEqual(marker.exists(), quick == '1' and status == 0)
+
     def test_grace_expiry(self):
         self.assertEqual(self.run_pass(), 0)
         self.assertEqual(self.shutdowns(), [], 'a device first seen now is idle from now')
