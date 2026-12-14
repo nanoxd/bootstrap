@@ -207,10 +207,6 @@ install_developer_tools() {
 
 install_developer_tools
 
-# Links the agent skills listed in ~/.config/skl, which the dotfiles provide.
-fancy_echo "Syncing agent skills ..."
-make skills
-
 fish_path="$(which fish)"
 if ! grep -Fq "$fish_path" /etc/shells; then
   fancy_echo "Adding fish to /etc/shells"
@@ -250,6 +246,16 @@ if [ "$BOOTSTRAP_PROFILE" = personal ]; then
   # t3-ops (cloned above) links the foreman skill and deploys this Mac's T3 workflows.
   fancy_echo "Setting up t3-ops ..."
   make t3-ops
+fi
+
+# The mirror installer and any independently managed skills are now available.
+# Leave an existing machine profile alone on subsequent setup runs.
+profile_file="${SKL_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/skl}/profile"
+fancy_echo "Syncing agent skills ..."
+if [ ! -e "$profile_file" ] && ! skl profile set "$BOOTSTRAP_PROFILE"; then
+  printf '\nCould not initialize the skills profile. Set it before running make skills.\n' >&2
+elif ! make skills; then
+  printf '\nSkills need attention. Run make skills again.\n' >&2
 fi
 
 make rust

@@ -45,6 +45,33 @@ toolchains, agent state and `~/dev`, from Spotlight with
 [mdexclude](https://github.com/mattt/mdexclude). The list lives at the top of
 `spotlight-exclusions`. Rerun it on its own with `make spotlight-exclusions`.
 
+### Agent skills
+
+Run `make skills` for routine maintenance. It preserves the saved profile,
+checks that the local agent-config installer supports `--skills-only`, runs
+`skl sync`, mirrors shared skills and checks the result with `skl doctor`.
+If sync fails after changing links, the installer still mirrors available
+shared skills and the target reports the original failure.
+Full setup warns and continues with Rust and simulator setup if skills fail.
+It initializes the machine profile once. Use `skl profile set personal`
+or `skl profile set server` to change it later.
+
+The skills target also works on Linux with Git, tar, uv, the
+[skl release](https://github.com/nanoxd/skl/releases), the dotfiles manifest
+and lock in `~/.config/skl`, and a current agent-config checkout in
+`~/dev/agent-config`. Run only `make skills` there. Linux uses `--locked`
+by default. Use `make skills SKL_SYNC_FLAGS=--locked` on a Mac with cached
+app exports to keep pins fixed. A fresh Mac needs a normal sync with Xcode
+ready to export its skills.
+
+Before the first sync on an existing machine, preview `uv run ~/dev/agent-config/install.py --skills-only --adopt-mirrors`.
+Add `--apply` only after reviewing which provider links will be managed and pruned.
+
+On a machine with existing manual skills, inspect `skl doctor` and preview
+`skl sync --dry-run` first. Preserve independent skills and compare conflicting
+copies before moving them aside. The shared manifest targets only
+`~/.agents/skills`. The mirror step handles the provider directories.
+
 ### Development tools
 
 After Homebrew and dotfiles are ready, bootstrap restores the Fish plugins

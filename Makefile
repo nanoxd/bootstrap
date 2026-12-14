@@ -1,6 +1,8 @@
 .PHONY: install brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
+AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
+SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),--locked)
 
 install:
 	./setup
@@ -15,11 +17,19 @@ ifeq ($(BOOTSTRAP_PROFILE),personal)
 endif
 
 skills:
-	skl profile set $(BOOTSTRAP_PROFILE)
-	@# A skill that fails to fetch shouldn't stop the bootstrap. skl keeps
-	@# whatever it already installed, so rerunning make skills picks up the rest.
-	skl sync || \
-		printf '\nSome skills failed to sync. Run make skills again once the problem is fixed.\n'
+	@test -f "$(AGENT_CONFIG_DIR)/install.py" || { echo "Missing agent-config. Run make agent-config first." >&2; exit 1; }
+	@command -v uv >/dev/null || { echo "Install uv to mirror agent skills." >&2; exit 1; }
+	@help=$$(uv run "$(AGENT_CONFIG_DIR)/install.py" --help) && \
+		printf '%s\n' "$$help" | grep -q -- '--skills-only' || \
+		{ echo "Update agent-config to a version supporting --skills-only before syncing." >&2; exit 1; }
+	@sync_status=0; mirror_status=0; \
+		skl sync $(SKL_SYNC_FLAGS) || sync_status=$$?; \
+		if [ "$$sync_status" -eq 0 ] || [ -d "$(HOME)/.agents/skills" ]; then \
+			uv run "$(AGENT_CONFIG_DIR)/install.py" --skills-only --apply || mirror_status=$$?; \
+		fi; \
+		if [ "$$sync_status" -ne 0 ]; then exit "$$sync_status"; fi; \
+		exit "$$mirror_status"
+	skl doctor
 
 fish-plugins:
 	./fish-plugins
