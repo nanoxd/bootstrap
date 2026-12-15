@@ -199,7 +199,7 @@ class JanitorTest(unittest.TestCase):
     # --- grace ---------------------------------------------------------------
 
     def release(self, when):
-        path = janitor.lease_path(self.config, DEVICE).with_suffix('.released')
+        path = self.config.lease_dir / f'{DEVICE}.released'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
         os.utime(path, (when, when))
@@ -238,13 +238,15 @@ class JanitorTest(unittest.TestCase):
 
     def test_only_a_successful_opted_in_lease_marks_release(self):
         env = dict(os.environ, SIM_JANITOR_STATE_DIR=str(self.config.state_dir))
-        marker = janitor.lease_path(self.config, DEVICE).with_suffix('.released')
-        for quick, status in [('1', 0), ('1', 7), ('1', 0), ('0', 0)]:
+        marker = self.config.lease_dir / f'{DEVICE}.released'
+        # Each negative case must clear an existing release marker.
+        for quick, status, marked in [('1', 0, True), ('1', 7, False),
+                                      ('1', 0, True), ('0', 0, False)]:
             result = subprocess.run([sys.executable, str(SCRIPT), 'lease', DEVICE.lower(), '--',
                                      'sh', '-c', 'test -z "$SIM_JANITOR_QUICK_RELEASE" || exit 99; exit ' + str(status)],
                                     env=dict(env, SIM_JANITOR_QUICK_RELEASE=quick), timeout=10)
             self.assertEqual(result.returncode, status)
-            self.assertEqual(marker.exists(), quick == '1' and status == 0)
+            self.assertEqual(marker.exists(), marked)
 
     def test_grace_expiry(self):
         self.assertEqual(self.run_pass(), 0)
@@ -735,7 +737,7 @@ class JanitorTest(unittest.TestCase):
         self.now = T0 + 300 + 601
         self.run_pass()
         self.assertEqual(len(self.shutdowns()), 3)
-        self.assertEqual(janitor.backoff_left(dict(last=0, failures=9), 0), janitor.BACKOFF_MAX)
+        self.assertEqual(janitor.backoff_left(dict(last=0, failures=9), 0), 3600)
 
     def test_success_clears_the_failure_count(self):
         self.seed(f'default:{DEVICE}', T0 - 3 * 3600)
@@ -759,7 +761,7 @@ class JanitorTest(unittest.TestCase):
 
     # --- E: agent-device session activity -----------------------------------
 
-    def live_session(self, updated, events=None, session='t3-session', **extra):
+    def live_session(self, updated, events=None, session='t3-session', events_dir='t3-session', **extra):
         """A claim whose daemon runs, with its events file touched at `events`."""
         self.seed(f'default:{DEVICE}', T0 - 3 * 3600)
         state_dir = self.home / 'agent-device-state'
@@ -767,7 +769,7 @@ class JanitorTest(unittest.TestCase):
         self.claim(DEVICE, 4242, lstart(T0 - 9000), session=session, stateDir=str(state_dir),
                    updatedAtMs=int(updated * 1000), **extra)
         if events is not None:
-            folder = state_dir / 'sessions' / janitor.session_dir_name(session)
+            folder = state_dir / 'sessions' / events_dir
             folder.mkdir(parents=True)
             (folder / 'events.ndjson').write_text('{}\n')
             os.utime(folder / 'events.ndjson', (events, events))
@@ -783,7 +785,8 @@ class JanitorTest(unittest.TestCase):
         self.assertEqual(self.shutdowns(), [['default', 'shutdown', DEVICE]])
 
     def test_recent_session_events_keep_the_device(self):
-        self.live_session(updated=T0 - 3 * 3600, events=T0 - 300, session='t3:odd name')
+        self.live_session(updated=T0 - 3 * 3600, events=T0 - 300, session='t3:odd name',
+                          events_dir='t3_odd_name')
         self.assertIn('owner: agent-device session t3:odd name (daemon 4242), last activity 5m ago', self.status())
         self.run_pass()
         self.assertEqual(self.shutdowns(), [])

@@ -83,12 +83,14 @@ fancy_echo() { :; }
 skl() { echo "$1"; test "$FAIL" != "$1"; }
 make() { echo "$1"; test "$FAIL" != "$1"; }
 """
-        for fail in ("profile", "skills"):
+        for fail, expected in [
+            ("profile", ["profile", "rust", "sim-janitor"]),
+            ("skills", ["profile", "skills", "rust", "sim-janitor"]),
+        ]:
             result = subprocess.run(["/bin/bash", "-c", stubs + tail], cwd=self.root,
                                     env={"HOME": str(self.root), "FAIL": fail,
                                          "BOOTSTRAP_PROFILE": "personal"},
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("make skills", result.stderr)
-            expected = ["profile"] + (["skills"] if fail == "skills" else [])
-            self.assertEqual(result.stdout.splitlines(), expected + ["rust", "sim-janitor"])
+            self.assertEqual(result.stdout.splitlines(), expected)
