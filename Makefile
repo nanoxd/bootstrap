@@ -1,4 +1,4 @@
-.PHONY: install audit brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops sim-janitor sim-janitor-uninstall test
+.PHONY: install audit brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
@@ -54,6 +54,9 @@ git-signing:
 
 repos:
 	./repos
+
+t3-fleet:
+	/usr/bin/python3 -B t3-fleet
 
 t3-ops:
 	@if [ -x "$(HOME)/dev/t3-ops/install.sh" ]; then "$(HOME)/dev/t3-ops/install.sh"; \

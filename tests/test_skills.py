@@ -84,8 +84,8 @@ skl() { echo "$1"; test "$FAIL" != "$1"; }
 make() { echo "$1"; test "$FAIL" != "$1"; }
 """
         for fail, expected in [
-            ("profile", ["profile", "rust", "sim-janitor"]),
-            ("skills", ["profile", "skills", "rust", "sim-janitor"]),
+            ("profile", ["profile", "rust", "sim-janitor", "t3-fleet"]),
+            ("skills", ["profile", "skills", "rust", "sim-janitor", "t3-fleet"]),
         ]:
             result = subprocess.run(["/bin/bash", "-c", stubs + tail], cwd=self.root,
                                     env={"HOME": str(self.root), "FAIL": fail,

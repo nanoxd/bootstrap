@@ -112,6 +112,19 @@ profile adds Amp Beta, macUSB, Meta Muse, Grok Bot, Rex snapshots and 2Do.
 Bootstrap keeps existing copies of Ardia, Muse, Grok Bot, Rex and 2Do in
 `/Applications`. On a fresh Mac, 2Do requires App Store access and a license.
 
+### T3 Fleet
+
+Both profiles run `make t3-fleet` after simulator setup. The target reads the
+`t3-fleet` entry from the private agent-config repository manifest. It clones
+only that entry if missing and reuses an existing checkout with the same origin
+without pulling. After updating the checkout, rerun the target.
+
+Fleet's installer selects the collector or hub by hostname, installs its
+LaunchAgent and writes `~/.local/bin/fleet-feedback`. Hosts unknown to Fleet
+and manifests without a Fleet entry skip installation. Set `FLEET_CLI` to
+override the detected T3 executable. Run the target again after installing
+T3 if its CLI wasn't available during setup.
+
 ### Agent preferences
 
 After GitHub authentication, bootstrap clones or updates the private

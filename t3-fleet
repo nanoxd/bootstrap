@@ -1,0 +1,50 @@
+"""Install Fleet from the persistent checkout named by the private manifest."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+def main():
+    home = Path.home()
+    config = Path(os.getenv("AGENT_CONFIG_DIR", home / "dev/agent-config"))
+    manifest = Path(os.getenv("REPOS_MANIFEST", config / "repos.tsv"))
+    root = Path(os.getenv("DEV_DIR", home / "dev")) / "t3-fleet"
+    if not manifest.is_file():
+        sys.exit("Missing repository manifest. Run make agent-config first.")
+    urls = [row.split("\t", 1)[1] for row in manifest.read_text().splitlines()
+            if row.startswith("t3-fleet\t")]
+    if not urls:
+        print("No t3-fleet entry in the private manifest. Skipping Fleet.")
+        return
+    if len(urls) != 1 or not urls[0]:
+        sys.exit("Expected one t3-fleet clone URL.")
+    if not root.exists():
+        root.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--", urls[0], str(root)], check=True)
+    if not (root / ".git").exists() or not (root / "install.py").is_file():
+        sys.exit(f"Expected a Fleet checkout at {root}")
+    origin = subprocess.check_output(["git", "config", "--get", "remote.origin.url"],
+                                     cwd=root, text=True).strip()
+    if origin != urls[0]:
+        sys.exit(f"Fleet origin at {root} differs from the private manifest.")
+
+    # The installer owns host eligibility, service roles and the feedback wrapper.
+    env = os.environ.copy()
+    env["PATH"] = f"{home}/.local/bin:/opt/homebrew/bin:{env['PATH']}"
+    cli = shutil.which("t3", path=env["PATH"])
+    if cli:
+        env.setdefault("FLEET_CLI", cli)
+    result = subprocess.run([sys.executable, "install.py"], cwd=root, env=env,
+                            stderr=subprocess.PIPE, text=True)
+    if result.returncode == 1 and result.stderr.strip() == "Unrecognized fleet host":
+        print("Skipping Fleet on this unrecognized host.")
+        return
+    sys.stderr.write(result.stderr)
+    sys.exit(result.returncode)
+
+
+if __name__ == "__main__":
+    main()
