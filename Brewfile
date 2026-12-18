@@ -13,6 +13,9 @@ brew 'golangci-lint'
 brew 'go-task'
 
 # Rust
+# The repository is named cargo-gc rather than homebrew-cargo-gc.
+tap 'leostera/cargo-gc', 'https://github.com/leostera/cargo-gc'
+brew 'leostera/cargo-gc/cargo-gc', trusted: true
 brew 'cargo-update'
 brew 'cargo-nextest'
 brew 'cargo-outdated'
