@@ -1,4 +1,4 @@
-.PHONY: install brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops sim-janitor sim-janitor-uninstall test
+.PHONY: install audit brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
@@ -6,6 +6,9 @@ SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),--locked)
 
 install:
 	./setup
+
+audit:
+	/usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)"
 
 brew:
 	brew bundle --verbose --file=./Brewfile

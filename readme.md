@@ -45,6 +45,24 @@ toolchains, agent state and `~/dev`, from Spotlight with
 [mdexclude](https://github.com/mattt/mdexclude). The list lives at the top of
 `spotlight-exclusions`. Rerun it on its own with `make spotlight-exclusions`.
 
+### Audit an existing Mac
+
+```sh
+make audit                             # server profile
+BOOTSTRAP_PROFILE=personal make audit   # base and personal together
+```
+
+The audit reads local Homebrew and Cargo records, checks setup files, runs
+`skl doctor`, and compares Spotlight exclusions and optional macOS preferences.
+The personal profile also checks App Store IDs, 1Password and repository paths.
+Homebrew extras exclude known dependencies. An extra means the selected profile
+doesn't declare it. Keep any extras you use.
+
+Differences are informational. An incomplete audit exits nonzero and identifies
+the unavailable checks. The audit doesn't install, update or remove anything.
+It checks presence, without verifying package versions, repository contents,
+running services or account access.
+
 ### Agent skills
 
 Run `make skills` for routine maintenance. It preserves the saved profile,

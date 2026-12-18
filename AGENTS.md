@@ -24,6 +24,7 @@ make install           # Same as above - full installation
 
 ### Individual Components
 ```bash
+make audit             # Read-only local comparison for BOOTSTRAP_PROFILE
 make brew              # Install Homebrew packages from Brewfile
 make fish-plugins      # Restore Fisher and declared Fish plugins
 make agent-config      # Sync private agent instructions and portable settings
@@ -80,6 +81,7 @@ brew bundle list --all --file=Brewfile.personal   # Parse a Brewfile without che
 ## Development Guidelines
 
 ### Adding New Packages
+Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Rust tools**: Prefer a Homebrew formula in `Brewfile`. Add to `Cargofile` only if `brew info <name>` finds nothing.
 - **Other binaries**: Add install logic directly in `setup`

@@ -1,0 +1,196 @@
+"""Compare local installation records with bootstrap without running installers."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+
+HOME = Path.home()
+
+
+def lines(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=30,
+                            env=dict(os.environ, HOMEBREW_NO_AUTO_UPDATE="1",
+                                     HOMEBREW_NO_ANALYTICS="1"))
+    if result.returncode:
+        raise ValueError(f"{' '.join(args)} exited {result.returncode}")
+    return result.stdout.splitlines()
+
+
+def manifests(personal):
+    # Read the literal declarations used here without evaluating Ruby or shell.
+    packages = {"brew": set(), "cask": set()}
+    apps = {}
+    for filename in ["Brewfile"] + (["Brewfile.personal"] if personal else []):
+        for number, raw in enumerate(Path(filename).read_text().splitlines(), 1):
+            line = raw.strip()
+            if not line or line.startswith(("#", "tap ")):
+                continue
+            pkg = re.fullmatch(r"(brew|cask) '([^']+)'(?:, trusted: true)?", line)
+            app = re.fullmatch(r"mas '([^']+)', id: (\d+)", line)
+            if pkg:
+                packages[pkg[1]].add(pkg[2])
+            elif app:
+                apps[app[2]] = app[1]
+            else:
+                raise ValueError(f"Unsupported declaration in {filename}:{number}")
+    return packages, apps
+
+
+def report(label, expected, installed, requested=None, names=None, status="installed"):
+    extras = (installed if requested is None else requested) - expected
+    print(f"{label}: {len(expected & installed)}/{len(expected)} {status}")
+    for kind, items in (("Missing", expected - installed), ("Extra", extras)):
+        for item in sorted(items):
+            print(f"  {kind}: {names[item] if names else item}")
+
+
+def formulae(expected):
+    installed = set(lines("brew", "list", "--formula", "--full-name"))
+    requested = set(lines("brew", "list", "--formula", "--full-name", "--installed-on-request"))
+    # Local opt links resolve aliases such as openssl -> openssl@4 offline.
+    opt = Path(lines("brew", "--prefix")[0]) / "opt"
+    for name in expected - installed:
+        link = opt / name
+        if "/" not in name and link.is_symlink() and link.exists():
+            target = link.resolve().parent.name
+            if target in installed:
+                installed.add(name)
+                requested.discard(target)
+    report("Formulae", expected, installed, requested)
+    if "uv" in expected - installed and os.access(HOME / ".local/bin/uv", os.X_OK):
+        print("  Standalone uv is available in ~/.local/bin")
+
+
+def casks(expected):
+    installed = set(lines("brew", "list", "--cask", "--full-name"))
+    room = Path(lines("brew", "--caskroom")[0])
+    requested = set()
+    for name in installed - expected:
+        receipt = room / name.split("/")[-1] / ".metadata/INSTALL_RECEIPT.json"
+        if not receipt.exists() or json.loads(receipt.read_text()).get("installed_on_request", True):
+            requested.add(name)
+    report("Casks", expected, installed, requested)
+
+
+def app_store(apps):
+    installed = {}
+    for row in lines("mas", "list"):
+        match = re.fullmatch(r"\s*(\d+)\s+(.+?)\s+\(.*\)\s*", row)
+        if not match:
+            raise ValueError("Unrecognized mas list output")
+        if match[1] != "0":
+            installed[match[1]] = match[2]
+    names = {key: f"{name} ({key})" for key, name in {**apps, **installed}.items()}
+    report("App Store", set(apps), set(installed), names=names)
+
+
+def cargo():
+    expected = set(re.findall(r"^cargo_install '([^']+)'$", Path("Cargofile").read_text(), re.M))
+    receipt = Path(os.getenv("CARGO_HOME", HOME / ".cargo")) / ".crates2.json"
+    crates = json.loads(receipt.read_text())["installs"] if receipt.exists() else {}
+    # setup installs dot separately from the Cargofile.
+    report("Cargo", expected | {"dot"}, {key.split()[0] for key in crates})
+
+
+def repositories():
+    config = Path(os.getenv("AGENT_CONFIG_DIR", HOME / "dev/agent-config"))
+    manifest = Path(os.getenv("REPOS_MANIFEST", config / "repos.tsv"))
+    dev = Path(os.getenv("DEV_DIR", HOME / "dev"))
+    paths = {row.split("\t")[0] for row in manifest.read_text().splitlines()
+             if row and not row.startswith("#")}
+    report("Repository paths", paths, {path for path in paths if (dev / path).exists()})
+
+
+def setup_files(personal):
+    local = HOME / ".local/bin"
+    checks = {name: os.access(local / name, os.X_OK) for name in ("codex", "claude", "sim-janitor")}
+    checks["sim-janitor LaunchAgent"] = (HOME / "Library/LaunchAgents/dev.nanoxd.sim-janitor.plist").is_file()
+    if personal:
+        checks["1Password"] = any((base / "Applications/1Password.app").is_dir()
+                                  for base in (Path("/"), HOME))
+    report("Setup files", set(checks), {name for name, ok in checks.items() if ok})
+
+
+def skills():
+    result = subprocess.run(["skl", "doctor"], capture_output=True, text=True, timeout=30)
+    if not result.returncode:
+        print("Skills: healthy")
+        return
+    summary = re.search(r"\d+ problem\(s\) found", result.stdout + result.stderr)
+    if not summary:
+        raise ValueError(f"skl doctor exited {result.returncode}")
+    print(f"Skills: {summary[0]} (run skl doctor for details)")
+
+
+def spotlight():
+    folders = Path("spotlight-exclusions").read_text().split("folders=(", 1)[1].split(")", 1)[0]
+    expected = {str(HOME / name) for name in shlex.split(folders, comments=True)
+                if (HOME / name).is_dir()}
+    report("Spotlight exclusions", expected, set(lines("mdexclude", "list")), set(), status="excluded")
+
+
+def preferences():
+    # Inspect literal writes only. Never source macOS or evaluate shell expansions.
+    differences = []
+    total = 0
+    for line in Path("macOS").read_text().splitlines():
+        if not line.strip().startswith(("defaults ", "plist_set ")):
+            continue
+        fields = shlex.split(line)
+        if fields[0] == "defaults":
+            index = fields.index("write")
+            domain, key, kind, expected = fields[index + 1:]
+            command = ["defaults", *fields[1:index], "read", domain, key]
+        else:
+            _, domain, key, kind, expected = fields
+            command = ["/usr/libexec/PlistBuddy", "-c", "Print " + key, os.path.expanduser(domain)]
+        if expected == "$(sysctl -n hw.ncpu)":
+            expected = lines("sysctl", "-n", "hw.ncpu")[0]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+        actual = result.stdout.strip() if result.returncode == 0 else "unset or unreadable"
+        if kind in ("bool", "-bool"):
+            values = {"1": "true", "0": "false", "yes": "true", "no": "false"}
+            actual = values.get(actual.lower(), actual.lower())
+            expected = values.get(expected.lower(), expected.lower())
+        total += 1
+        if actual != expected:
+            differences.append(f"  {domain} {key}: {actual} (expected {expected})")
+    print(f"Optional macOS preferences: {total - len(differences)}/{total} match")
+    for difference in differences:
+        print(difference)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("profile", choices=("server", "personal"))
+    personal = parser.parse_args().profile == "personal"
+    print("Bootstrap audit (personal)" if personal else "Bootstrap audit (server)")
+    try:
+        packages, apps = manifests(personal)
+    except (ValueError, OSError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    checks = [("Formulae", formulae, packages["brew"]), ("Casks", casks, packages["cask"]),
+              ("Cargo", cargo), ("Setup files", setup_files, personal)]
+    if personal:
+        checks.extend([("App Store", app_store, apps), ("Repository paths", repositories)])
+    checks.extend([("Skills", skills), ("Spotlight exclusions", spotlight),
+                   ("Optional macOS preferences", preferences)])
+    failed = False
+    for label, check, *args in checks:
+        try:
+            check(*args)
+        except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired) as error:
+            print(f"{label}: unavailable ({error})")
+            failed = True
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,97 @@
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+class AuditTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.home = Path(scratch.name).resolve()
+        self.script = Path(__file__).resolve().parents[1] / "audit"
+        self.write("Brewfile", "brew 'openssl'\nbrew 'dev/tools/foo', trusted: true\ncask 'browser'\n")
+        self.write("Brewfile.personal", "brew 'mas'\nmas 'Editor', id: 123\nmas 'Table Tool', id: 456\n")
+        self.write("Cargofile", "cargo_install 'example'\n")
+        self.write(".cargo/.crates2.json", '{"installs":{"example 1.0 (registry)":{}}}')
+        self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
+        self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
+        self.write(".cache/file", "")
+        self.write("macOS", """defaults write com.apple.dock autohide -bool true
+defaults -currentHost write NSGlobalDomain tap -int 1
+: > forbidden
+""")
+        self.write("Cellar/openssl@4/4.1/bin/openssl", "")
+        (self.home / "opt").mkdir()
+        (self.home / "opt/openssl").symlink_to("../Cellar/openssl@4/4.1")
+        self.write("Caskroom/helper/.metadata/INSTALL_RECEIPT.json", '{"installed_on_request":false}')
+        self.tool("brew", '''
+case "$*" in
+  "list --formula --full-name") printf '%s\\n' openssl@4 foo dep tmux ;;
+  "list --formula --full-name --installed-on-request") printf '%s\\n' openssl@4 foo tmux ;;
+  "list --cask --full-name") printf '%s\\n' browser helper ;;
+  --prefix) echo "$HOME" ;;
+  --caskroom) echo "$HOME/Caskroom" ;;
+  *) exit 9 ;;
+esac''')
+        self.tool("mas", '''test "$*" = list || exit 9
+echo "  123   Renamed Editor  (2)"
+echo "  789   Table Tool  (1)"
+echo "    0   Local Build  (1)"''')
+        self.tool("mdexclude", 'test "$*" = list || exit 9; echo "$HOME/.cache"')
+        self.tool("skl", 'test "$*" = doctor || exit 9')
+        self.tool("defaults", '''case "$*" in
+  "read com.apple.dock autohide") echo 0 ;;
+  "-currentHost read NSGlobalDomain tap") echo 1 ;;
+  *) exit 9 ;;
+esac''')
+
+    def write(self, path, contents):
+        path = self.home / path
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(contents)
+
+    def tool(self, name, body):
+        self.write(name, "#!/bin/sh\n" + body + "\n")
+        (self.home / name).chmod(0o755)
+
+    def audit(self, profile="server"):
+        return subprocess.run(["/usr/bin/python3", "-B", str(self.script), profile],
+                              cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home)},
+                              capture_output=True, text=True)
+
+    def test_aliases_and_dependencies_do_not_hide_wrong_tap(self):
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Missing: dev/tools/foo", result.stdout)
+        self.assertIn("Extra: tmux", result.stdout)
+        for unwanted in ("openssl", "Extra: dep", "Extra: helper", "App Store", "Missing: mas",
+                         "Repository paths", "Missing: example"):
+            self.assertNotIn(unwanted, result.stdout)
+
+    def test_personal_matches_ids_even_when_names_change_or_collide(self):
+        result = self.audit("personal")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Missing: mas", result.stdout)
+        self.assertIn("App Store: 1/2", result.stdout)
+        self.assertIn("Missing: Table Tool", result.stdout)
+        self.assertNotIn("Missing: Editor", result.stdout)
+        self.assertNotIn("Local Build", result.stdout)
+        self.assertIn("Missing: apps/test", result.stdout)
+
+    def test_failed_inventory_does_not_report_false_absences_or_stop_other_checks(self):
+        self.tool("brew", "exit 2")
+        result = self.audit()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Formulae: unavailable", result.stdout)
+        self.assertNotIn("Missing: openssl", result.stdout)
+        self.assertIn("Missing: dot", result.stdout)
+
+    def test_settings_are_read_without_running_setup_scripts(self):
+        result = self.audit()
+        self.assertIn("autohide: false (expected true)", result.stdout)
+        self.assertIn("1/2 match", result.stdout)
+        self.assertIn(f"Missing: {self.home}/dev", result.stdout)
+        self.assertNotIn("nonexistent", result.stdout)
+        self.assertFalse((self.home / "forbidden").exists())
