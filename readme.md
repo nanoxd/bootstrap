@@ -97,14 +97,18 @@ listed in the dotfiles with `make fish-plugins`, then runs `mise install` to ins
 Node from the global mise config. Homebrew may install another Node as a formula
 dependency. The shell configuration gives mise's selected version precedence.
 
-Codex CLI, Claude Code, and uv use their standalone installers, outside
-Homebrew. Existing installations in `~/.local/bin` are kept. Claude Code updates
-automatically. Update Codex with its [standalone installer](https://learn.chatgpt.com/docs/codex/cli)
-and uv with `uv self update`.
+Codex CLI and Claude Code use their standalone installers. Existing installations
+in `~/.local/bin` are kept. Claude Code updates automatically. Update Codex with
+its [standalone installer](https://learn.chatgpt.com/docs/codex/cli).
+Homebrew installs uv, with the standalone installer as a fallback.
 
 T3 Code Nightly remains in the personal Brewfile for initial installation and
-uses its own updater afterward. Rex Beta is installed manually through the
-[official testing program](https://www.superlogical.com/rex/docs/installation).
+uses its own updater afterward.
+
+Both profiles include croc, Android command-line tools and Ardia. The personal
+profile adds Amp Beta, macUSB, Meta Muse, Grok Bot, Rex snapshots and 2Do.
+Bootstrap keeps existing copies of Ardia, Muse, Grok Bot, Rex and 2Do in
+`/Applications`. On a fresh Mac, 2Do requires App Store access and a license.
 
 ### Agent preferences
 

@@ -65,6 +65,7 @@ brew 'awscli'
 brew 'actionlint'
 brew 'cmake'
 brew 'mosh'
+brew 'croc'
 brew 'nmap'
 brew 'oha'
 brew 'playwright-cli'
@@ -108,9 +109,11 @@ brew 'esptool'
 
 # Headless-friendly casks — services and background daemons safe on servers
 cask '1password-cli'
+cask 'android-commandlinetools'
 cask 'orbstack'
 
 # Apps installed on every machine, servers included
+cask 'ardia' unless File.directory?('/Applications/Ardia.app')
 cask 'font-iosevka-nerd-font'
 cask 'google-chrome'
 cask 'screens-connect'

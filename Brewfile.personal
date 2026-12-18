@@ -6,6 +6,7 @@ brew 'ampcode/tap/ampcode', trusted: true
 
 ### Casks ###
 cask 'alfred'
+cask 'ampcode/tap/amp@beta', trusted: true
 cask 'android-studio'
 cask 'arc'
 cask 'bambu-studio'
@@ -16,6 +17,7 @@ cask 'discord'
 cask 'firefox'
 cask 'fork'
 cask 'forklift'
+cask 'grok-bot' unless File.directory?('/Applications/Grok Bot.app')
 cask 'hammerspoon'
 cask 'anomalyco/tap/hex', trusted: true
 cask 'iina'
@@ -24,16 +26,16 @@ cask 'itsycal'
 cask 'karabiner-elements'
 cask 'keepingyouawake'
 cask 'localsend'
+cask 'macusb'
 cask 'maestral'
 cask 'mole-app'
-cask 'muesli'
+cask 'muse' unless File.directory?('/Applications/Muse.app')
 cask 'notion'
-cask 'postico'
 cask 'proxyman'
 cask 'prusaslicer'
 cask 'quicklook-video'
+cask 'rex-app@snapshot' unless File.directory?('/Applications/Rex.app')
 cask 'spotify'
-cask 'syncthing-app'
 cask 't3-code@nightly'
 cask 'tuist'
 cask 'veracrypt'
@@ -42,6 +44,7 @@ cask 'zoom'
 
 ### MAS ###
 mas '1Password for Safari', id: 1569813296
+mas '2Do', id: 477670270 unless File.directory?('/Applications/2Do.app')
 mas 'AdGuard', id: 1440147259
 mas 'Brother P-touch Editor', id: 1453365242
 mas 'Brother Transfer Express', id: 1627217996

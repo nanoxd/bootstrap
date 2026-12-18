@@ -80,6 +80,22 @@ esac''')
         self.assertNotIn("Local Build", result.stdout)
         self.assertIn("Missing: apps/test", result.stdout)
 
+    def test_standalone_apps_satisfy_only_their_own_declarations(self):
+        self.write("Brewfile.personal", """cask 'chat' unless File.directory?('Chat Bot.app')
+cask 'editor' unless File.directory?('Editor.app')
+mas 'Tasks', id: 1234 unless File.directory?('Tasks.app')
+""")
+        (self.home / "Chat Bot.app").mkdir()
+        (self.home / "Tasks.app").mkdir()
+        result = self.audit("personal")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Missing: editor", result.stdout)
+        self.assertIn("Standalone: Chat Bot.app", result.stdout)
+        self.assertIn("Standalone: Tasks.app", result.stdout)
+        self.assertNotIn("Missing: chat", result.stdout)
+        self.assertNotIn("Missing: Tasks", result.stdout)
+        self.assertNotIn("Extra: 1234", result.stdout)
+
     def test_failed_inventory_does_not_report_false_absences_or_stop_other_checks(self):
         self.tool("brew", "exit 2")
         result = self.audit()

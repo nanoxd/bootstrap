@@ -25,11 +25,15 @@ def manifests(personal):
     # Read the literal declarations used here without evaluating Ruby or shell.
     packages = {"brew": set(), "cask": set()}
     apps = {}
+    present = {}
     for filename in ["Brewfile"] + (["Brewfile.personal"] if personal else []):
         for number, raw in enumerate(Path(filename).read_text().splitlines(), 1):
             line = raw.strip()
             if not line or line.startswith(("#", "tap ")):
                 continue
+            guard = re.search(r" unless File\.directory\?\('([^']+\.app)'\)$", line)
+            if guard:
+                line = line[:guard.start()]
             pkg = re.fullmatch(r"(brew|cask) '([^']+)'(?:, trusted: true)?", line)
             app = re.fullmatch(r"mas '([^']+)', id: (\d+)", line)
             if pkg:
@@ -38,12 +42,18 @@ def manifests(personal):
                 apps[app[2]] = app[1]
             else:
                 raise ValueError(f"Unsupported declaration in {filename}:{number}")
-    return packages, apps
+            if guard and Path(guard[1]).is_dir():
+                present[pkg[2] if pkg else app[2]] = guard[1]
+    return packages, apps, present
 
 
-def report(label, expected, installed, requested=None, names=None, status="installed"):
+def report(label, expected, installed, requested=None, names=None, status="installed", present=None):
     extras = (installed if requested is None else requested) - expected
+    standalone = (expected & set(present or {})) - installed
+    installed = installed | standalone
     print(f"{label}: {len(expected & installed)}/{len(expected)} {status}")
+    for item in sorted(standalone):
+        print(f"  Standalone: {present[item]}")
     for kind, items in (("Missing", expected - installed), ("Extra", extras)):
         for item in sorted(items):
             print(f"  {kind}: {names[item] if names else item}")
@@ -66,7 +76,7 @@ def formulae(expected):
         print("  Standalone uv is available in ~/.local/bin")
 
 
-def casks(expected):
+def casks(expected, present):
     installed = set(lines("brew", "list", "--cask", "--full-name"))
     room = Path(lines("brew", "--caskroom")[0])
     requested = set()
@@ -74,10 +84,10 @@ def casks(expected):
         receipt = room / name.split("/")[-1] / ".metadata/INSTALL_RECEIPT.json"
         if not receipt.exists() or json.loads(receipt.read_text()).get("installed_on_request", True):
             requested.add(name)
-    report("Casks", expected, installed, requested)
+    report("Casks", expected, installed, requested, present=present)
 
 
-def app_store(apps):
+def app_store(apps, present):
     installed = {}
     for row in lines("mas", "list"):
         match = re.fullmatch(r"\s*(\d+)\s+(.+?)\s+\(.*\)\s*", row)
@@ -86,7 +96,7 @@ def app_store(apps):
         if match[1] != "0":
             installed[match[1]] = match[2]
     names = {key: f"{name} ({key})" for key, name in {**apps, **installed}.items()}
-    report("App Store", set(apps), set(installed), names=names)
+    report("App Store", set(apps), set(installed), names=names, present=present)
 
 
 def cargo():
@@ -171,15 +181,15 @@ def main():
     personal = parser.parse_args().profile == "personal"
     print("Bootstrap audit (personal)" if personal else "Bootstrap audit (server)")
     try:
-        packages, apps = manifests(personal)
+        packages, apps, present = manifests(personal)
     except (ValueError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
 
-    checks = [("Formulae", formulae, packages["brew"]), ("Casks", casks, packages["cask"]),
+    checks = [("Formulae", formulae, packages["brew"]), ("Casks", casks, packages["cask"], present),
               ("Cargo", cargo), ("Setup files", setup_files, personal)]
     if personal:
-        checks.extend([("App Store", app_store, apps), ("Repository paths", repositories)])
+        checks.extend([("App Store", app_store, apps, present), ("Repository paths", repositories)])
     checks.extend([("Skills", skills), ("Spotlight exclusions", spotlight),
                    ("Optional macOS preferences", preferences)])
     failed = False
