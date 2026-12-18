@@ -26,6 +26,7 @@ make install           # Same as above - full installation
 ```bash
 make audit             # Read-only local comparison for BOOTSTRAP_PROFILE
 make brew              # Install Homebrew packages from Brewfile
+make muse              # Install signed Meta Muse directly (included in personal make brew)
 make fish-plugins      # Restore Fisher and declared Fish plugins
 make agent-config      # Sync private agent instructions and portable settings
 make skills            # Sync skills, mirror provider links and run skl doctor

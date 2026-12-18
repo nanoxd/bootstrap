@@ -112,6 +112,15 @@ profile adds Amp Beta, macUSB, Meta Muse, Grok Bot, Rex snapshots and 2Do.
 Bootstrap keeps existing copies of Ardia, Muse, Grok Bot, Rex and 2Do in
 `/Applications`. On a fresh Mac, 2Do requires App Store access and a license.
 
+### Meta Muse
+
+`BOOTSTRAP_PROFILE=personal make brew` also runs `make muse`. Run the latter
+on its own to install Muse without Homebrew. The installer gets a fresh
+download URL from [Meta’s production feed](https://www.facebook.com/endo/release/appcast.xml?channel=production).
+It verifies Meta’s signature before mounting the disk image, then checks the
+app’s signature, bundle identifier and Gatekeeper assessment before moving it
+to `/Applications`. Existing copies are left to Muse’s own updater.
+
 ### T3 Fleet
 
 Both profiles run `make t3-fleet` after simulator setup. The target reads the

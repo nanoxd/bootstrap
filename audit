@@ -121,6 +121,7 @@ def setup_files(personal):
     checks = {name: os.access(local / name, os.X_OK) for name in ("codex", "claude", "sim-janitor")}
     checks["sim-janitor LaunchAgent"] = (HOME / "Library/LaunchAgents/dev.nanoxd.sim-janitor.plist").is_file()
     if personal:
+        checks["Muse"] = Path("/Applications/Muse.app").is_dir()
         checks["1Password"] = any((base / "Applications/1Password.app").is_dir()
                                   for base in (Path("/"), HOME))
     report("Setup files", set(checks), {name for name, ok in checks.items() if ok})

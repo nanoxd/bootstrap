@@ -1,0 +1,66 @@
+"""Install Meta Muse from its production Sparkle feed without replacing an app."""
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+FEED = "https://www.facebook.com/endo/release/appcast.xml?channel=production"
+META = 'anchor apple generic and certificate leaf[subject.OU] = "V9WTTPBFK9"'
+MUSE = META + ' and identifier "com.meta.endo"'
+
+
+def download_url(feed):
+    for enclosure in ET.parse(feed).findall("./channel/item/enclosure"):
+        url = enclosure.get("url", "")
+        parsed = urllib.parse.urlsplit(url)
+        if (parsed.scheme == "https" and (parsed.hostname or "").endswith(".fbcdn.net")
+                and parsed.path.endswith(".dmg")):
+            return url
+    raise ValueError("Meta's feed has no supported Muse disk image")
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def install(applications):
+    target = applications / "Muse.app"
+    if target.is_dir():
+        print(f"Keeping existing {target}")
+        return
+    with tempfile.TemporaryDirectory(dir=applications, prefix=".muse-") as folder:
+        stage = Path(folder)
+        image = stage / "Muse.dmg"
+        mount = stage / "volume"
+        mount.mkdir()
+        with urllib.request.urlopen(FEED, timeout=30) as feed:
+            url = download_url(feed)
+        with urllib.request.urlopen(url, timeout=120) as response, image.open("wb") as output:
+            shutil.copyfileobj(response, output)
+
+        run("codesign", "--verify", "--strict", "-R=" + META, image)
+        run("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen",
+            "-mountpoint", mount, image)
+        app = stage / target.name
+        try:
+            run("ditto", mount / target.name, app)
+        finally:
+            run("hdiutil", "detach", mount)
+        run("codesign", "--verify", "--strict", "--deep", "-R=" + MUSE, app)
+        run("spctl", "--assess", "--type", "execute", app)
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(target)
+        app.rename(target)
+        print(f"Installed {target}")
+
+
+if __name__ == "__main__":
+    try:
+        install(Path("/Applications"))
+    except (OSError, ValueError, ET.ParseError, subprocess.CalledProcessError) as error:
+        sys.exit(f"Muse installation failed: {error}")

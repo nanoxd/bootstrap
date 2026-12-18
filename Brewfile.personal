@@ -29,7 +29,6 @@ cask 'localsend'
 cask 'macusb'
 cask 'maestral'
 cask 'mole-app'
-cask 'muse' unless File.directory?('/Applications/Muse.app')
 cask 'notion'
 cask 'proxyman'
 cask 'prusaslicer'

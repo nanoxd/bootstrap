@@ -1,4 +1,4 @@
-.PHONY: install audit brew skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
+.PHONY: install audit brew muse skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
@@ -17,7 +17,11 @@ ifeq ($(BOOTSTRAP_PROFILE),personal)
 	@# is signed out, and one broken cask shouldn't block fish, signing or Rust.
 	brew bundle --verbose --file=./Brewfile.personal || \
 		printf '\nSome personal apps failed to install. Sign in to the App Store if mas apps failed, then run make brew again.\n'
+	$(MAKE) muse || printf '\nRun make muse again to retry the Muse installation.\n'
 endif
+
+muse:
+	/usr/bin/python3 -B install-muse
 
 skills:
 	@test -f "$(AGENT_CONFIG_DIR)/install.py" || { echo "Missing agent-config. Run make agent-config first." >&2; exit 1; }
