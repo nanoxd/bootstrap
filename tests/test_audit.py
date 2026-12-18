@@ -18,7 +18,7 @@ class AuditTests(unittest.TestCase):
         self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
         self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
         self.write(".cache/file", "")
-        self.write("macOS", """defaults write com.apple.dock autohide -bool true
+        self.write("macOS", """defaults write com.apple.dock autohide -bool "$dock_autohide"
 defaults -currentHost write NSGlobalDomain tap -int 1
 : > forbidden
 """)
@@ -108,6 +108,7 @@ mas 'Tasks', id: 1234 unless File.directory?('Tasks.app')
         result = self.audit()
         self.assertIn("autohide: false (expected true)", result.stdout)
         self.assertIn("1/2 match", result.stdout)
+        self.assertIn("2/2 match", self.audit("personal").stdout)
         self.assertIn(f"Missing: {self.home}/dev", result.stdout)
         self.assertNotIn("nonexistent", result.stdout)
         self.assertFalse((self.home / "forbidden").exists())

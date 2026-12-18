@@ -144,7 +144,7 @@ def spotlight():
     report("Spotlight exclusions", expected, set(lines("mdexclude", "list")), set(), status="excluded")
 
 
-def preferences():
+def preferences(personal):
     # Inspect literal writes only. Never source macOS or evaluate shell expansions.
     differences = []
     total = 0
@@ -159,6 +159,8 @@ def preferences():
         else:
             _, domain, key, kind, expected = fields
             command = ["/usr/libexec/PlistBuddy", "-c", "Print " + key, os.path.expanduser(domain)]
+        if expected == "$dock_autohide":
+            expected = "false" if personal else "true"
         if expected == "$(sysctl -n hw.ncpu)":
             expected = lines("sysctl", "-n", "hw.ncpu")[0]
         result = subprocess.run(command, capture_output=True, text=True, timeout=5)
@@ -191,7 +193,7 @@ def main():
     if personal:
         checks.extend([("App Store", app_store, apps, present), ("Repository paths", repositories)])
     checks.extend([("Skills", skills), ("Spotlight exclusions", spotlight),
-                   ("Optional macOS preferences", preferences)])
+                   ("Optional macOS preferences", preferences, personal)])
     failed = False
     for label, check, *args in checks:
         try:

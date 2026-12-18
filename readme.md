@@ -39,6 +39,8 @@ From an existing checkout, pass it to make the same way:
 To only run homebrew: `make brew` (honors `BOOTSTRAP_PROFILE`)
 
 The bootstrap leaves system preferences alone. Apply them with `make macOS`.
+Use `BOOTSTRAP_PROFILE=personal make macOS` to keep the Dock visible. The
+server profile enables auto-hide.
 
 It does exclude folders that churn but don't need indexing, such as caches,
 toolchains, agent state and `~/dev`, from Spotlight with

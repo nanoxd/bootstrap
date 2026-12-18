@@ -142,8 +142,12 @@ info "Dock"
 substep_info "Set the icon size of Dock items to 28 pixels"
   defaults write com.apple.dock tilesize -int 28
 
-substep_info "Automatically hide and show"
-  defaults write com.apple.dock autohide -bool true
+substep_info "Keep the Dock visible on personal Macs"
+  dock_autohide=true
+  if [ "${BOOTSTRAP_PROFILE:-server}" = personal ]; then
+    dock_autohide=false
+  fi
+  defaults write com.apple.dock autohide -bool "$dock_autohide"
 
 substep_info "Adjust hide/show animation timings"
   defaults write com.apple.dock autohide-delay -int 0
