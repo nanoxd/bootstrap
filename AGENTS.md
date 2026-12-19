@@ -26,6 +26,7 @@ make install           # Same as above - full installation
 ```bash
 make audit             # Read-only local comparison for BOOTSTRAP_PROFILE
 make brew              # Install Homebrew packages from Brewfile
+make cli               # Run standalone installers for BOOTSTRAP_PROFILE (CLI_ITEM selects one)
 make muse              # Install signed Meta Muse directly (included in personal make brew)
 make fish-plugins      # Restore Fisher and declared Fish plugins
 make agent-config      # Sync private agent instructions and portable settings
@@ -86,7 +87,7 @@ brew bundle list --all --file=Brewfile.personal   # Parse a Brewfile without che
 Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Rust tools**: Prefer a Homebrew formula in `Brewfile`. Add to `Cargofile` only if `brew info <name>` finds nothing.
-- **Other binaries**: Add install logic directly in `setup`
+- **Standalone installers**: Add an `Installer` entry to `cli_installs.py` so `make cli` and `make audit` use the same target. Use the early stage only for prerequisites of dotfile linking. Keep app-specific verification in a dedicated helper when needed.
 
 ### Testing Changes
 Always test scripts in isolation before running full bootstrap:

@@ -1,0 +1,93 @@
+"""Standalone command-line installers, in bootstrap order. Also read by audit."""
+
+import argparse
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Optional, Tuple
+
+
+@dataclass(frozen=True)
+class Installer:
+    name: str
+    stage: str
+    target: str  # command on PATH, executable path, or .app directory
+    command: Tuple[str, ...]
+    url: Optional[str] = None
+    personal: bool = False
+    verify_version: bool = False
+
+    def installed(self):
+        if self.target.endswith(".app"):
+            return Path(self.target).is_dir()
+        return shutil.which(os.path.expanduser(self.target)) is not None
+
+    def install(self):
+        if not self.installed():
+            print(f"Installing {self.name} ...", flush=True)
+            if self.url:
+                # Never execute a partial download. Keep the script out of shell startup files.
+                with tempfile.TemporaryDirectory() as folder:
+                    script = Path(folder) / "install.sh"
+                    subprocess.run(["curl", "--proto", "=https", "-fsSL", self.url,
+                                    "-o", script], check=True)
+                    subprocess.run([str(script) if arg == "{script}" else arg
+                                    for arg in self.command], check=True)
+            else:
+                subprocess.run(self.command, check=True)
+            if not self.installed():
+                raise RuntimeError(f"Installer did not provide {self.target}")
+        if self.verify_version:
+            subprocess.run([os.path.expanduser(self.target), "--version"], check=True)
+
+
+# Early dependencies must work before dotfiles, Brewfile packages, and cargo-gc.
+INSTALLERS = (
+    Installer("rustup", "early", "~/.cargo/bin/rustup",
+              ("sh", "{script}", "-y", "--no-modify-path", "--default-toolchain", "stable"),
+              "https://sh.rustup.rs"),
+    Installer("dot", "early", "dot",
+              ("cargo", "install", "--locked", "--git", "https://github.com/ubnt-intrepid/dot.git",
+               "--rev", "42504955722ca148a6749a7e02b70bb9fe760e7e")),
+    Installer("muse", "apps", "/Applications/Muse.app",
+              (sys.executable, "-B", str(Path(__file__).with_name("install-muse"))), personal=True),
+    Installer("codex", "tools", "~/.local/bin/codex",
+              ("env", "CODEX_NON_INTERACTIVE=1", "sh", "{script}"),
+              "https://chatgpt.com/codex/install.sh", verify_version=True),
+    Installer("claude", "tools", "~/.local/bin/claude",
+              ("bash", "{script}"), "https://claude.ai/install.sh", verify_version=True),
+    Installer("uv", "tools", "uv",
+              ("env", "UV_NO_MODIFY_PATH=1", f"UV_INSTALL_DIR={Path.home()}/.local/bin",
+               "sh", "{script}"), "https://astral.sh/uv/install.sh", verify_version=True),
+)
+
+
+def selected(profile):
+    return [item for item in INSTALLERS if not item.personal or profile == "personal"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("server", "personal"), default="server")
+    parser.add_argument("--stage", choices=("all", "early", "apps", "tools"), default="all")
+    parser.add_argument("--only", choices=[item.name for item in INSTALLERS])
+    args = parser.parse_args()
+    items = [item for item in selected(args.profile)
+             if args.stage in ("all", item.stage) and (not args.only or item.name == args.only)]
+    if args.only and not items:
+        parser.error("Installer is outside the selected profile or stage")
+    home = Path.home()
+    os.environ["PATH"] = f"{home}/.bin:{home}/.local/bin:{home}/.cargo/bin:{os.environ['PATH']}"
+    for item in items:
+        try:
+            item.install()
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+            sys.exit(f"{item.name} installation failed: {error}")
+
+
+if __name__ == "__main__":
+    main()

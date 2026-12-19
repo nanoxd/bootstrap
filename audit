@@ -9,6 +9,8 @@ import shlex
 import subprocess
 import sys
 
+import cli_installs
+
 HOME = Path.home()
 
 
@@ -103,8 +105,8 @@ def cargo():
     expected = set(re.findall(r"^cargo_install '([^']+)'$", Path("Cargofile").read_text(), re.M))
     receipt = Path(os.getenv("CARGO_HOME", HOME / ".cargo")) / ".crates2.json"
     crates = json.loads(receipt.read_text())["installs"] if receipt.exists() else {}
-    # setup installs dot separately from the Cargofile.
-    report("Cargo", expected | {"dot"}, {key.split()[0] for key in crates})
+    # The pinned dot installer also accepts an existing non-Cargo executable.
+    report("Cargo", expected, {key.split()[0] for key in crates} - {"dot"})
 
 
 def repositories():
@@ -118,10 +120,11 @@ def repositories():
 
 def setup_files(personal):
     local = HOME / ".local/bin"
-    checks = {name: os.access(local / name, os.X_OK) for name in ("codex", "claude", "sim-janitor")}
+    profile = "personal" if personal else "server"
+    checks = {item.name: item.installed() for item in cli_installs.selected(profile)}
+    checks["sim-janitor"] = os.access(local / "sim-janitor", os.X_OK)
     checks["sim-janitor LaunchAgent"] = (HOME / "Library/LaunchAgents/dev.nanoxd.sim-janitor.plist").is_file()
     if personal:
-        checks["Muse"] = Path("/Applications/Muse.app").is_dir()
         checks["1Password"] = any((base / "Applications/1Password.app").is_dir()
                                   for base in (Path("/"), HOME))
     report("Setup files", set(checks), {name for name, ok in checks.items() if ok})

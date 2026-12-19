@@ -36,7 +36,7 @@ BOOTSTRAP_PROFILE=personal /bin/bash -c "$(curl -fsSL https://raw.githubusercont
 From an existing checkout, pass it to make the same way:
 `BOOTSTRAP_PROFILE=personal make`.
 
-To only run homebrew: `make brew` (honors `BOOTSTRAP_PROFILE`)
+Run `make brew` for the selected Homebrew bundles and standalone apps.
 
 The bootstrap leaves system preferences alone. Apply them with `make macOS`.
 Use `BOOTSTRAP_PROFILE=personal make macOS` to keep the Dock visible. The
@@ -112,10 +112,31 @@ profile adds Amp Beta, macUSB, Meta Muse, Grok Bot, Rex snapshots and 2Do.
 Bootstrap keeps existing copies of Ardia, Muse, Grok Bot, Rex and 2Do in
 `/Applications`. On a fresh Mac, 2Do requires App Store access and a license.
 
-### Meta Muse
+### Standalone installers
 
-`BOOTSTRAP_PROFILE=personal make brew` also runs `make muse`. Run the latter
-on its own to install Muse without Homebrew. The installer gets a fresh
+Run all standalone installers for a profile or retry a single item.
+
+```sh
+make cli
+BOOTSTRAP_PROFILE=personal make cli
+make cli CLI_ITEM=codex
+BOOTSTRAP_PROFILE=personal make cli CLI_ITEM=muse
+```
+
+The installer list in `cli_installs.py` also supplies the presence checks for
+`make audit`. During full setup, the `early` stage installs rustup and the
+pinned dotfiles helper before linking dotfiles. The `apps` stage runs from
+`make brew` and includes Muse on personal Macs. The `tools` stage runs after
+mise and installs Codex, Claude Code and the uv fallback. To retry a stage,
+use `make cli CLI_STAGE=tools` with the appropriate profile.
+
+Homebrew and Xcode setup, mise runtimes, Cargofile packages and service
+installation keep their own steps. Running `make cli` alone leaves those
+steps and shell startup files untouched.
+
+#### Meta Muse
+
+`make muse` is a shortcut for installing only Muse without Homebrew. The installer gets a fresh
 download URL from [Meta’s production feed](https://www.facebook.com/endo/release/appcast.xml?channel=production).
 It verifies Meta’s signature before mounting the disk image, then checks the
 app’s signature, bundle identifier and Gatekeeper assessment before moving it

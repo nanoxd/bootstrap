@@ -98,15 +98,7 @@ if ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
   sudo xcodebuild -runFirstLaunch
 fi
 
-fancy_echo "Installing Rust ..."
-if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
-  # --no-modify-path keeps rustup out of the shell startup files, which the
-  # dotfiles own and have not been linked yet.
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --no-modify-path --default-toolchain stable
-else
-  fancy_echo "rustup already installed. Skipping ..."
-fi
+make cli CLI_STAGE=early
 rustup component add rust-analyzer rustfmt clippy
 
 # Prints "name<TAB>target" for each link the dotfiles make on macOS.
@@ -152,11 +144,6 @@ fancy_echo "Linking dotfiles ..."
 if [ ! -d "$DOTFILES" ]; then
   git clone "https://github.com/$DOTFILES_REPO.git" "$DOTFILES"
 fi
-if ! command -v dot >/dev/null 2>&1; then
-  # Pinned because this third-party code runs with full access to the account.
-  cargo install --locked --git https://github.com/ubnt-intrepid/dot.git \
-    --rev 42504955722ca148a6749a7e02b70bb9fe760e7e
-fi
 make_room_for_dotfiles
 dot link
 
@@ -175,37 +162,7 @@ make spotlight-exclusions || \
 fancy_echo "Installing mise runtimes ..."
 (cd "$HOME" && mise install)
 
-# Download completely before execution so an HTTP failure cannot look like a
-# successful empty installer. Keep temporary files and traps in a subshell.
-run_installer() (
-  set -e
-  installer="$(mktemp "${TMPDIR:-/tmp}/bootstrap-installer.XXXXXX")"
-  trap 'rm -f "$installer"' EXIT
-  curl -fsSL "$1" -o "$installer"
-  shift
-  "$@" "$installer"
-)
-
-# Standalone installs retain the vendors' update mechanisms. Dotfiles own PATH.
-install_developer_tools() {
-  if [ ! -x "$HOME/.local/bin/codex" ]; then
-    fancy_echo "Installing Codex CLI ..."
-    run_installer https://chatgpt.com/codex/install.sh env CODEX_NON_INTERACTIVE=1 sh
-  fi
-  if [ ! -x "$HOME/.local/bin/claude" ]; then
-    fancy_echo "Installing Claude Code ..."
-    run_installer https://claude.ai/install.sh bash
-  fi
-  if ! command -v uv >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/uv" ]; then
-    fancy_echo "Installing uv ..."
-    run_installer https://astral.sh/uv/install.sh env UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$HOME/.local/bin" sh
-  fi
-  "$HOME/.local/bin/codex" --version
-  "$HOME/.local/bin/claude" --version
-  uv --version
-}
-
-install_developer_tools
+make cli CLI_STAGE=tools
 
 fish_path="$(which fish)"
 if ! grep -Fq "$fish_path" /etc/shells; then
