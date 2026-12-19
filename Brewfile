@@ -23,7 +23,7 @@ brew 'cargo-outdated'
 brew 'lua'
 brew 'stylua'
 
-brew 'bun'
+brew 'oven-sh/bun/bun', trusted: true
 brew 'uv'
 
 # Version Manager
