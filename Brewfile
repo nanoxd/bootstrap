@@ -30,6 +30,7 @@ brew 'uv'
 brew 'mise'
 
 # Shells
+brew 'bash'
 brew 'fish'
 brew 'sheldon'
 
