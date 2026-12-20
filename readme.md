@@ -15,8 +15,11 @@ The OS interpreter still runs bootstrap. macOS uses ~/.local/bin and a
 login zsh fallback in ~/.zprofile. Fish uses the dotfiles PATH. Omarchy
 keeps a separate Python-only directory on PATH through ~/.bashrc and
 uwsm. Open a new shell after setup. Existing processes retain their PATH.
-For SSH commands that skip startup files use `bash -lc 'python3 -V'`.
-The audit checks both command names from a clean login PATH. Review
+Bare Omarchy SSH commands use mise shims. Bootstrap links
+`python@bootstrap-uv` to the stable uv bin directory's parent so patch
+upgrades need no relinking. Setup stops on conflicting global mise
+Python selections. The audit checks both command names from a clean
+login PATH and exercises the Omarchy shims without shell startup. Review
 symlinked startup files in their source checkout before integrating changes.
 
 ## Omarchy

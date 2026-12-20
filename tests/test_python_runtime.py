@@ -1,3 +1,6 @@
+import os
+import shutil
+from unittest.mock import patch
 from pathlib import Path
 import subprocess
 import tempfile
@@ -46,3 +49,44 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires Omarchy", result.stderr)
         self.assertEqual((self.home / "calls").read_text(), "-Q omarchy\n")
+
+
+@unittest.skipUnless(shutil.which("mise"), "requires mise")
+class MiseTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name).resolve()
+        self.bin = self.home / ".local/share/bootstrap/python/bin"
+        self.bin.mkdir(parents=True)
+        self.config = self.home / "config/config.toml"
+        self.config.parent.mkdir()
+        env = dict(HOME=str(self.home), PATH=os.environ["PATH"], MISE_OFFLINE="1",
+                   MISE_CONFIG_DIR=str(self.config.parent), MISE_DATA_DIR=str(self.home / "data"),
+                   MISE_CACHE_DIR=str(self.home / "cache"), MISE_STATE_DIR=str(self.home / "state"))
+        for context in (patch.dict(os.environ, env, clear=True),
+                        patch.multiple(runtime, HOME=self.home, BIN=self.bin)):
+            context.start()
+            self.addCleanup(context.stop)
+
+    def test_shims_follow_uv_patch_changes_after_repeated_setup(self):
+        self.config.write_text('[tools]\nnode = "26"\n')
+        for name in ("python", "python3"):
+            (self.bin / name).symlink_to(self.home / "interpreter")
+        interpreter = self.home / "interpreter"
+        interpreter.write_text("#!/bin/sh\necho first\n")
+        interpreter.chmod(0o755)
+        runtime.link_mise()
+        runtime.link_mise()
+        interpreter.write_text("#!/bin/sh\necho upgraded\n")
+        for name in ("python", "python3"):
+            result = subprocess.check_output([self.home / "data/shims" / name],
+                                             cwd=self.home, text=True)
+            self.assertEqual(result.strip(), "upgraded")
+        self.assertIn('node = "26"', self.config.read_text())
+
+    def test_preserves_uninstalled_global_choice(self):
+        self.config.write_text('[tools]\npython = "3.13"\n')
+        with self.assertRaisesRegex(ValueError, "Existing mise Python"):
+            runtime.link_mise()
+        self.assertEqual(self.config.read_text(), '[tools]\npython = "3.13"\n')
