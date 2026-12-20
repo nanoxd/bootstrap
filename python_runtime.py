@@ -16,17 +16,31 @@ LINUX_PATH = '''case ":$PATH:" in
     *":$HOME/.local/share/bootstrap/python/bin:"*) ;;
     *) export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH" ;;
 esac'''
-ZSH_PATH = '''if [[ -x "$HOME/.local/bin/python3" && "$(command -v python3)" == /usr/bin/python3 ]]; then
+# macOS path_helper (from /etc/zprofile) moves /usr/bin ahead of Homebrew in login
+# shells, so `zsh -lc`, which Codex uses, got Apple's python3, git and bash.
+ZSH_PATH = '''typeset -U path PATH
+path=(
+  "$HOME/.local/bin"(N-/)
+  "${HOMEBREW_PREFIX:-/opt/homebrew}"/bin(N-/)
+  "${HOMEBREW_PREFIX:-/opt/homebrew}"/sbin(N-/)
+  $path
+)'''
+# Earlier blocks that integrate() upgrades in place.
+ZSH_PATH_PREVIOUS = ('''if [[ -x "$HOME/.local/bin/python3" && "$(command -v python3)" == /usr/bin/python3 ]]; then
   path=("$HOME/.local/bin" "${(@)path:#$HOME/.local/bin}")
-fi'''
+fi''',)
 
 
-def integrate(file, snippet, first=False):
+def integrate(file, snippet, first=False, previous=()):
     if file.is_symlink():
         raise ValueError(f"Manage {file} in its source checkout")
     old = file.read_text() if file.exists() else ""
     if snippet in old:
         return
+    for earlier in previous:
+        if MARK + "\n" + earlier in old:
+            file.write_text(old.replace(MARK + "\n" + earlier, MARK + "\n" + snippet, 1))
+            return
     if MARK in old:
         raise ValueError(f"Review modified Python setup in {file}")
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -59,7 +73,7 @@ def install():
     subprocess.run(["uv", "python", "install", "--default", "--upgrade", VERSION],
                    env=env, check=True)
     if MAC:
-        integrate(HOME / ".zprofile", ZSH_PATH)
+        integrate(HOME / ".zprofile", ZSH_PATH, previous=ZSH_PATH_PREVIOUS)
     else:
         link_mise()
         integrate(HOME / ".bashrc", LINUX_PATH, first=True)
@@ -80,6 +94,13 @@ def audit():
         shims = HOME / ".local/share/mise/shims"
         checks.append(("Omarchy SSH PATH", ["/bin/bash", "--norc", "-c"],
                        dict(env, PATH=f"{shims}:/usr/bin:/bin", MISE_OFFLINE="1")))
+    brew = Path("/opt/homebrew/bin")
+    if MAC and brew.is_dir():
+        dirs = subprocess.check_output(["/bin/zsh", "-lc", 'printf "\\n%s" "$PATH"'], cwd=HOME,
+                                       env=env, text=True, timeout=30).splitlines()[-1].split(":")
+        if str(brew) not in dirs or ("/usr/bin" in dirs and dirs.index("/usr/bin") < dirs.index(str(brew))):
+            raise ValueError("/bin/zsh -lc puts /usr/bin ahead of /opt/homebrew/bin")
+        print("/bin/zsh -lc PATH", str(brew), "precedes /usr/bin")
     for label, command, environment in checks:
         for name in ("python3", "python"):
             output = subprocess.check_output([*command, f"{name} -I -S -c '{probe}'"],

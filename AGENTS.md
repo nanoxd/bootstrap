@@ -4,7 +4,7 @@ This file provides guidance to coding agents (Claude Code, Codex, and others) wh
 
 ## Repository Overview
 
-The Makefile dispatches install and audit to macOS or Omarchy. Keep macOS setup in setup and Linux provisioning in omarchy. Both use python_runtime.py for the user interpreter. Run make python-audit to check login shell resolution. Keep the system interpreter for bootstrap itself.
+The Makefile dispatches install and audit to macOS or Omarchy. Keep macOS setup in setup and Linux provisioning in omarchy. Both use python_runtime.py for the user interpreter. On macOS it also writes a ~/.zprofile block that puts ~/.local/bin and Homebrew ahead of the order path_helper leaves, because agents run commands through `zsh -lc`. Run make python-audit to check login shell resolution, including that Homebrew precedes /usr/bin. Keep the system interpreter for bootstrap itself.
 
 ## Key Commands
 

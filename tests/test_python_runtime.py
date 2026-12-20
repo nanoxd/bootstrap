@@ -39,6 +39,32 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             runtime.integrate(self.rc, runtime.LINUX_PATH)
 
+    def test_upgrades_previous_zsh_block_in_place(self):
+        zprofile = self.home / ".zprofile"
+        previous = runtime.ZSH_PATH_PREVIOUS[0]
+        zprofile.write_text(f"export BEFORE=1\n{runtime.MARK}\n{previous}\nexport AFTER=1\n")
+        for _ in range(2):
+            runtime.integrate(zprofile, runtime.ZSH_PATH, previous=runtime.ZSH_PATH_PREVIOUS)
+        text = zprofile.read_text()
+        self.assertNotIn(previous, text)
+        self.assertEqual(text.count(runtime.MARK), 1)
+        self.assertTrue(text.startswith("export BEFORE=1\n"))
+        self.assertTrue(text.endswith("export AFTER=1\n"))
+
+    @unittest.skipUnless(shutil.which("zsh"), "requires zsh")
+    def test_zsh_block_puts_homebrew_ahead_of_path_helper_order(self):
+        brew = self.home / "brew"
+        for d in (brew / "bin", brew / "sbin", self.home / ".local/bin"):
+            d.mkdir(parents=True)
+        zprofile = self.home / ".zprofile"
+        runtime.integrate(zprofile, runtime.ZSH_PATH)
+        # The order path_helper leaves: system directories first, Homebrew later.
+        result = subprocess.check_output(
+            [shutil.which("zsh"), "-c", f'. {zprofile}; . {zprofile}; print -r -- "$PATH"'],
+            env={"HOME": str(self.home), "HOMEBREW_PREFIX": str(brew),
+                 "PATH": f"/usr/bin:/bin:{brew}/bin:/missing"}, text=True)
+        self.assertEqual(result.strip(), f"{self.home}/.local/bin:{brew}/bin:{brew}/sbin:/usr/bin:/bin:/missing")
+
     def test_omarchy_refuses_other_linux_before_package_changes(self):
         pacman = self.home / "pacman"
         pacman.write_text('#!/bin/sh\necho "$@" >> "$HOME/calls"\nexit 1\n')
