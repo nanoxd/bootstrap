@@ -1,6 +1,41 @@
 # Bootstrap
 
-Automating Mac configuration to be as reproducible as possible.
+Reproducible macOS and Omarchy development environments.
+
+Run `make install` for the current platform, `make update` to fast-forward
+this checkout and reapply it, or `make audit` to report drift. A full install
+can change packages, configuration and services. To update only Python, run
+`make python`. Verify with `make python-audit`.
+
+## Python
+
+uv installs the newest 3.15 patch it knows about using its experimental
+`--default` option. Project scripts can request other versions with uv.
+The OS interpreter still runs bootstrap. macOS uses ~/.local/bin and a
+login zsh fallback in ~/.zprofile. Fish uses the dotfiles PATH. Omarchy
+keeps a separate Python-only directory on PATH through ~/.bashrc and
+uwsm. Open a new shell after setup. Existing processes retain their PATH.
+For SSH commands that skip startup files use `bash -lc 'python3 -V'`.
+The audit checks both command names from a clean login PATH. Review
+symlinked startup files in their source checkout before integrating changes.
+
+## Omarchy
+
+After installing Omarchy, run the same curl command below as the desktop
+user. Use the default worker profile or export `OMARCHY_PROFILE=workstation`
+for Java 21, Go and PostgreSQL clients. The workstation audit also expects
+an Android SDK with platform tools in ANDROID_HOME or ~/Android/Sdk.
+Keep SDK licenses, T3 Code installation and account sign-ins under user
+control. Start the T3 user service before installing Fleet. Private clones
+require GitHub access and the credentials used by the repository manifest.
+
+The Linux installer uses pacman for missing packages, keeps working Cargo
+and just providers, and uses mise for runtimes. It enables the Docker socket
+if needed, applies agent configuration, syncs locked skills, installs omabox
+if absent and runs the Fleet installer. It leaves existing desktop settings,
+agent account wrappers and shell choices alone. Use the Omarchy updater
+for system upgrades. The audit checks packages, commands and services.
+Run `./omarchy audit` to inspect just the Linux prerequisites.
 
 ## Usage
 

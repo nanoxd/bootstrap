@@ -22,7 +22,7 @@ set -e
 
 # Install the password manager before tools that need account credentials.
 # Keep the desktop app on its own updater, outside Homebrew.
-if [ "${BOOTSTRAP_PROFILE:-server}" = personal ]; then
+if [ "$(uname -s)" = Darwin ] && [ "${BOOTSTRAP_PROFILE:-server}" = personal ]; then
   if [ ! -d /Applications/1Password.app ] && [ ! -d "$HOME/Applications/1Password.app" ]; then
     printf '\nInstall 1Password from https://1password.com/downloads/mac/ and sign in.\n'
     if [ ! -t 0 ]; then
@@ -39,7 +39,12 @@ fi
 BOOTSTRAP_DIR="${BOOTSTRAP_DIR:-$HOME/dev/bootstrap}"
 BOOTSTRAP_REPO="nanoxd/bootstrap"
 
-if ! xcode-select -p >/dev/null 2>&1; then
+if [ "$(uname -s)" = Linux ]; then
+  command -v pacman >/dev/null && pacman -Q omarchy >/dev/null || { echo "Expected Omarchy" >&2; exit 1; }
+  if ! command -v make >/dev/null || ! command -v git >/dev/null; then
+    sudo pacman -S --needed git make
+  fi
+elif ! xcode-select -p >/dev/null 2>&1; then
   fancy_echo "Installing the Command Line Tools. Click Install in the dialog ..."
   xcode-select --install
   until xcode-select -p >/dev/null 2>&1; do

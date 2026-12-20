@@ -1,15 +1,33 @@
-.PHONY: install audit brew cli muse skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
+.PHONY: update python python-audit install audit brew cli muse skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 CLI_STAGE ?= all
 AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
 SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),--locked)
 
+ifeq ($(shell uname -s),Linux)
+install:
+	./omarchy install
+
+audit:
+	@status=0; ./omarchy audit || status=1; $(MAKE) python-audit || status=1; exit $$status
+else
 install:
 	./setup
 
 audit:
-	/usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)"
+	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) python-audit || status=1; exit $$status
+endif
+
+update:
+	git pull --ff-only
+	$(MAKE) install
+
+python:
+	/usr/bin/python3 -B python_runtime.py install
+
+python-audit:
+	/usr/bin/python3 -B python_runtime.py audit
 
 brew:
 	brew bundle --verbose --file=./Brewfile

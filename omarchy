@@ -1,0 +1,82 @@
+#!/bin/bash
+# Run after the base Omarchy installer, as the desktop user.
+set -euo pipefail
+cd "$(dirname "$0")"
+if ! command -v pacman >/dev/null || ! pacman -Q omarchy >/dev/null 2>&1; then
+  echo "This target requires Omarchy." >&2
+  exit 1
+fi
+export PATH="$PATH:$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/.cargo/bin"
+packages=(base-devel git github-cli mise-bin uv python docker docker-compose docker-buildx ripgrep tailscale)
+command -v cargo >/dev/null || packages+=(rust)
+command -v just >/dev/null || packages+=(just)
+case "${OMARCHY_PROFILE:-worker}" in
+  worker) ;;
+  workstation) packages+=(postgresql-libs) ;;
+  *) echo "Unknown OMARCHY_PROFILE (worker or workstation)" >&2; exit 1 ;;
+esac
+missing=()
+for package in "${packages[@]}"; do
+  pacman -Q "$package" >/dev/null 2>&1 || missing+=("$package")
+done
+
+case "${1:-}" in
+  audit)
+    failed=0
+    if (( ${#missing[@]} )); then
+      echo "Missing packages: ${missing[*]}"
+      failed=1
+    fi
+    for tool in bun node cargo rustc just gh uv docker skl t3 omabox; do
+      command -v "$tool" || { echo "Missing $tool"; failed=1; }
+    done
+    for unit in t3code.service t3-fleet.timer; do
+      systemctl --user is-active --quiet "$unit" || { echo "Inactive $unit"; failed=1; }
+    done
+    systemctl is-active --quiet docker.service docker.socket || { echo "Docker inactive"; failed=1; }
+    if [[ ${OMARCHY_PROFILE:-worker} == workstation ]]; then
+      test -x "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" || { echo "Missing Android platform tools"; failed=1; }
+      command -v java || { echo "Missing Java"; failed=1; }
+    fi
+    exit "$failed"
+    ;;
+  install)
+    if (( ${#missing[@]} )); then
+      sudo pacman -S --needed "${missing[@]}"
+    fi
+    systemctl is-active --quiet docker.service docker.socket || sudo systemctl enable --now docker.socket
+    # Preserve existing global version choices.
+    ensure_runtime() {
+      if ! (cd "$HOME" && mise where "$1") >/dev/null 2>&1; then
+        (cd "$HOME" && mise use -g "$1@$2")
+      fi
+    }
+    ensure_runtime bun 1.5.0
+    ensure_runtime node 26
+    if [[ ${OMARCHY_PROFILE:-worker} == workstation ]]; then
+      ensure_runtime java temurin-21
+      ensure_runtime go latest
+    fi
+    make python
+    export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH"
+    if ! command -v skl >/dev/null; then
+      cargo install --locked --git https://github.com/nanoxd/skl --tag v0.5.0
+    fi
+    gh auth status || gh auth login
+    make agent-config
+    if [[ ! -e "${SKL_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/skl}/profile" ]]; then
+      skl profile set "${BOOTSTRAP_PROFILE:-server}"
+    fi
+    make skills
+    if ! command -v omabox >/dev/null; then
+      if [[ ! -e "$HOME/dev/omabox" ]]; then
+        git clone https://github.com/diogochaves/omabox "$HOME/dev/omabox"
+      fi
+      (cd "$HOME/dev/omabox" && ./install.sh)
+    fi
+    command -v t3 >/dev/null || { echo "Install and sign in to T3 Code, then rerun make install." >&2; exit 1; }
+    make t3-fleet
+    make audit
+    ;;
+  *) echo "Usage: omarchy install|audit" >&2; exit 1 ;;
+esac

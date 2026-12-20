@@ -4,7 +4,7 @@ This file provides guidance to coding agents (Claude Code, Codex, and others) wh
 
 ## Repository Overview
 
-This is a macOS system bootstrap automation tool that configures a fresh Mac installation with a complete development environment. The project automates installation of development tools, applications, and system preferences using Homebrew, Rust toolchain, and custom scripts.
+The Makefile dispatches install and audit to macOS or Omarchy. Keep macOS setup in setup and Linux provisioning in omarchy. Both use python_runtime.py for the user interpreter. Run make python-audit to check login shell resolution. Keep the system interpreter for bootstrap itself.
 
 ## Key Commands
 
