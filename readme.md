@@ -76,7 +76,12 @@ From an existing checkout, pass it to make the same way:
 
 Run `make brew` for the selected Homebrew bundles and standalone apps.
 
-The bootstrap leaves system preferences alone. Apply them with `make macOS`.
+Both profiles keep desktop Macs awake on AC power, turn off displays after
+10 idle minutes, enable wake for network access and restart after power loss.
+MacBooks and unrecognized models skip this step. Run `make desktop-power`
+to reapply it or `make audit` to check it.
+
+Apply optional system preferences with `make macOS`.
 Use `BOOTSTRAP_PROFILE=personal make macOS` to keep the Dock visible. The
 server profile enables auto-hide.
 

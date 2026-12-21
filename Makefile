@@ -1,4 +1,4 @@
-.PHONY: update python python-audit install audit brew cli muse skills fish-plugins agent-config macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
+.PHONY: update python python-audit install audit brew cli muse skills fish-plugins agent-config desktop-power macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 CLI_STAGE ?= all
@@ -65,6 +65,9 @@ fish-plugins:
 
 agent-config:
 	./agent-config
+
+desktop-power:
+	/usr/bin/python3 -B desktop_power.py install
 
 macOS:
 	./macOS

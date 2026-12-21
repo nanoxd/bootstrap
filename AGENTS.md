@@ -31,6 +31,7 @@ make muse              # Install signed Meta Muse directly (included in personal
 make fish-plugins      # Restore Fisher and declared Fish plugins
 make agent-config      # Sync private agent instructions and portable settings
 make skills            # Sync skills, mirror provider links and run skl doctor
+make desktop-power     # Apply always-on AC settings on desktop Macs only
 make macOS             # Apply macOS system preferences
 make spotlight-exclusions  # Exclude churning folders (caches, toolchains) from Spotlight
 make rust              # Install Rust packages from Cargofile

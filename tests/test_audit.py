@@ -39,6 +39,8 @@ esac''')
 echo "  123   Renamed Editor  (2)"
 echo "  789   Table Tool  (1)"
 echo "    0   Local Build  (1)"''')
+        self.tool("system_profiler", """echo '{"SPHardwareDataType":[{"machine_name":"Mac mini"}]}'""")
+        self.tool("pmset", 'echo "AC Power:\n sleep 1\n displaysleep 10\n autorestart 0\n womp 1"')
         self.tool("mdexclude", 'test "$*" = list || exit 9; echo "$HOME/.cache"')
         self.tool("skl", 'test "$*" = doctor || exit 9')
         self.tool("defaults", '''case "$*" in
@@ -60,6 +62,13 @@ esac''')
         return subprocess.run(["/usr/bin/python3", "-B", str(self.script), profile],
                               cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home)},
                               capture_output=True, text=True)
+
+    def test_desktop_drift_is_read_only(self):
+        self.tool("sudo", 'echo called > forbidden')
+        result = self.audit()
+        self.assertIn("sleep=1 (expected 0)", result.stdout)
+        self.assertIn("autorestart=0 (expected 1)", result.stdout)
+        self.assertFalse((self.home / "forbidden").exists())
 
     def test_aliases_and_dependencies_do_not_hide_wrong_tap(self):
         result = self.audit()

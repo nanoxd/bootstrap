@@ -62,6 +62,8 @@ if ! "$socketfilterfw" --getglobalstate | grep -q 'State = [12]'; then
   sudo "$socketfilterfw" --setglobalstate on
 fi
 
+make desktop-power
+
 # Homebrew's installer only brings the Command Line Tools. Some formulas need
 # full Xcode to build or link, so switch to it before the Brewfile runs.
 fancy_echo "Installing latest Xcode ..."

@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 import cli_installs
+import desktop_power
 
 HOME = Path.home()
 
@@ -197,6 +198,7 @@ def main():
     if personal:
         checks.extend([("App Store", app_store, apps, present), ("Repository paths", repositories)])
     checks.extend([("Skills", skills), ("Spotlight exclusions", spotlight),
+                   ("Desktop power", desktop_power.check),
                    ("Optional macOS preferences", preferences, personal)])
     failed = False
     for label, check, *args in checks:
