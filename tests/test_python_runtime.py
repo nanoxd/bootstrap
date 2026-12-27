@@ -88,6 +88,8 @@ class MiseTests(unittest.TestCase):
         self.config = self.home / "config/config.toml"
         self.config.parent.mkdir()
         env = dict(HOME=str(self.home), PATH=os.environ["PATH"], MISE_OFFLINE="1",
+                   # Fleet may put temporary homes under a real mise project.
+                   MISE_CEILING_PATHS=str(self.home.parent),
                    MISE_CONFIG_DIR=str(self.config.parent), MISE_DATA_DIR=str(self.home / "data"),
                    MISE_CACHE_DIR=str(self.home / "cache"), MISE_STATE_DIR=str(self.home / "state"))
         for context in (patch.dict(os.environ, env, clear=True),

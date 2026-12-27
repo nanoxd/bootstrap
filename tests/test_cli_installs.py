@@ -13,6 +13,9 @@ class CliInstallTests(unittest.TestCase):
         self.log = self.home / "commands"
         self.bin = self.home / "bin"
         self.bin.mkdir()
+        # A system uv or Graphviz dot would skip the fresh-install paths.
+        for command in ("make", "env", "uname", "sh", "bash", "cat", "mkdir", "cp"):
+            (self.bin / command).symlink_to(shutil.which(command))
         for name in ("Makefile", "cli_installs.py"):
             shutil.copyfile(Path(__file__).resolve().parents[1] / name, self.home / name)
         # Keep even a wrongly scheduled app install inside this temporary home.
@@ -55,7 +58,7 @@ cp /usr/bin/true "$HOME/.cargo/bin/dot"
 
     def cli(self, *options, **env):
         return subprocess.run(["make", "cli", *options], cwd=self.home, capture_output=True, text=True,
-                              env=dict(HOME=str(self.home), PATH=f"{self.bin}:/usr/bin:/bin", **env))
+                              env=dict(HOME=str(self.home), PATH=str(self.bin), **env))
 
     def test_fresh_server_then_rerun_preserves_installs(self):
         result = self.cli()
