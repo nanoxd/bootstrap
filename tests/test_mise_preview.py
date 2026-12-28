@@ -84,8 +84,8 @@ brew 'new-unmirrored-formula'
         keys = ["brew:git", "brew:org/tools/cli", "brew:openssl", "brew:mise",
                 "brew:mas", "brew-cask:app", "brew-cask:browser"]
         managed, remaining = preview.split_bundle("brew 'git'\ncask 'browser'\n" + native, keys)
-        self.assertEqual(managed, ["brew:git", "brew-cask:browser"])
-        self.assertEqual(remaining, native)
+        self.assertEqual(managed, ["brew:git"])
+        self.assertEqual(remaining, "cask 'browser'\n" + native)
 
     def test_install_routes_and_errors(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -96,7 +96,8 @@ echo "$@" >> "$HOME/calls"
 cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
 if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi
 """,
-                "brew": 'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"',
+                "brew": 'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
+                        'if grep -q "mas .*TestFlight" "$HOME/calls"; then exit 17; fi',
                 "pacman": 'test "$*" = "-Q omarchy"',
             }.items():
                 binary = root / name
@@ -124,13 +125,18 @@ mise_packages.main()
             self.assertIn("apply --manager brew --dry-run", calls)
             self.assertNotIn("--yes", calls)
             self.assertNotIn("bundle", calls)
+            self.assertNotIn("postinstall", calls)
             status, calls = invoke("darwin", "install", "brew:git")
             self.assertNotEqual(status, 0)
             self.assertNotIn("bundle", calls)
-            status, calls = invoke("darwin", "install", "brew-cask:alfred")
+            status, calls = invoke("darwin", "install")
             self.assertEqual(status, 0)
             self.assertEqual(calls.count("bundle --verbose --file=-"), 2)
+            self.assertEqual(calls.count("postinstall librsvg"), 1)
             self.assertIn("mas 'TestFlight'", calls)
+            self.assertIn("cask '1password-cli'", calls)
+            self.assertIn("cask 'alfred'", calls)
+            self.assertNotIn("brew-cask:", calls)
             self.assertIn("brew 'openssl'", calls)
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)

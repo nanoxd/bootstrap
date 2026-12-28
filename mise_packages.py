@@ -68,11 +68,11 @@ def split_bundle(source, keys):
     """Only migrate unconditional, first-party packages shared by both manifests."""
     managed, native = [], []
     for line in source.splitlines():
-        match = re.fullmatch(r"(brew|cask) '([a-zA-Z0-9@+_.-]+)'", line)
+        # mise's cask receipts are invisible to brew list and the native audit.
+        # Keep casks, aliases, mise itself and the App Store prerequisite in Bundle.
+        match = re.fullmatch(r"brew '([a-zA-Z0-9@+_.-]+)'", line)
         if match:
-            manager = "brew" if match[1] == "brew" else "brew-cask"
-            key = f"{manager}:{match[2]}"
-            # Homebrew handles aliases, mise itself and the App Store prerequisite.
+            key = f"brew:{match[1]}"
             if key in keys and key not in ("brew:openssl", "brew:mise", "brew:mas"):
                 managed.append(key)
                 continue
@@ -101,6 +101,13 @@ def install(platform, profile, keys, run, dry_run):
             if filename == "Brewfile" or dry_run:
                 raise
             print("Some personal mise packages failed. Retry make brew.", file=sys.stderr)
+        # mise can install librsvg without registering its GdkPixbuf SVG loader.
+        if "brew:librsvg" in managed:
+            if dry_run:
+                print("brew postinstall librsvg")
+            else:
+                subprocess.run(["brew", "postinstall", "librsvg"], check=True,
+                               stdin=subprocess.DEVNULL)
         if dry_run:
             print(f"Remaining {filename} entries for Homebrew Bundle:")
             print(native)
@@ -143,7 +150,7 @@ def main():
             subprocess.run([mise, "bootstrap", *command], cwd=tmp, env=env, check=True)
 
         if args.action in ("install", "dry-run"):
-            # Cask installers need the user's home. Keep mise's configuration
+            # Installers need the user's home. Keep mise's configuration
             # separate, but retain package receipts across installs.
             env["HOME"] = str(Path.home())
             install(sys.platform, profile, keys, run, args.action == "dry-run")

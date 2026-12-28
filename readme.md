@@ -141,8 +141,9 @@ PACKAGE_BACKEND=mise make brew       # macOS packages and standalone apps
 PACKAGE_BACKEND=mise make install    # full setup on either platform
 ```
 
-On macOS, mise installs missing unconditional first-party formulae and casks.
-Homebrew Bundle still handles taps, trusted packages, guarded apps, OpenSSL,
+On macOS, mise installs missing unconditional first-party formulae. Homebrew
+Bundle handles all casks so `brew list` and `make audit` can read their
+receipts. Bundle also handles taps, trusted packages, OpenSSL,
 mise itself, mas and App Store purchases. Personal package failures remain
 best effort. On Omarchy, mise applies the selected pacman packages. Runtime,
 service and standalone installer steps are unchanged.
