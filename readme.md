@@ -108,6 +108,38 @@ the unavailable checks. The audit doesn't install, update or remove anything.
 It checks presence, without verifying package versions, repository contents,
 running services or account access.
 
+### Preview packages with mise
+
+With mise 2026.12.15 or newer, compare the proposed package configuration
+with the machine before migrating any installation steps.
+
+```sh
+make mise-plan                         # proposed changes
+make mise-status                       # individual package states
+BOOTSTRAP_PROFILE=personal make mise-plan   # macOS
+OMARCHY_PROFILE=workstation make mise-plan  # Omarchy
+```
+
+The server and worker defaults use the macOS and Omarchy base tables in
+`provisioning/`. Personal and workstation add their respective tables.
+The preview skips guarded casks when their apps exist and respects existing
+Cargo and just providers on Omarchy. It runs in a temporary mise configuration
+and may fetch cask metadata. Neither target applies changes.
+
+Keep the Brewfiles and Omarchy package lists authoritative. Update the
+matching TOML entries alongside them and run `make test` to check parity.
+Use `{}` for any installed version. Tap setup and trust, App Store IDs,
+Cargo crates, runtime versions and standalone installers stay with the
+existing scripts. Use `make audit` for local checks, including Homebrew
+aliases that mise may report as missing (for example `openssl@4` for
+`openssl`). An unknown result means mise could not check the package.
+
+Compare both profiles on each platform before moving installation to mise.
+Resolve discrepancies first, then migrate machine settings and audit checks
+separately. Keep the existing entry points until fresh installs and repeat
+runs pass on disposable hosts. To stop using this preview, omit the two
+optional targets. There is no machine configuration to undo.
+
 ### Agent skills
 
 Run `make skills` for routine maintenance. It preserves the saved profile,
