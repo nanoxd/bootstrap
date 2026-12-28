@@ -402,6 +402,20 @@ A successful install or migration selects mise on later bootstrap runs.
 `make dotfiles-audit` checks the selected targets offline. Seeded files may
 differ. Changing profiles never prunes files.
 
+Before and after a restart, use the same profile to verify the running tools.
+For a personal Mac, run `BOOTSTRAP_PROFILE=personal make dotfiles-verify`.
+The command checks the deployment, runs the Python and Bun audits, starts
+shells and selected tools, and checks for changes to managed paths and Git
+status during the run. It previews a repeat apply without deploying files.
+A failed check returns a nonzero exit code. Review skipped checks separately.
+
+Verification uses the network for GitHub access and for AWS identity when
+a credentials file, access key or profile is present. Use `make dotfiles-audit`
+for an offline check. The 1Password check lists registered accounts without
+opening the vault. The tmux check parses configuration without running plugins.
+Neovim starts with automatic plugin installation and update checks disabled.
+Check GUI behavior such as keyboard remapping separately after login.
+
 On a Mac with the old directory links, quit apps that write to these folders
 and back up the home first. Allow space for copies of all three directories.
 Use the same profile as the original installation.

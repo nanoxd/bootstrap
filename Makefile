@@ -134,3 +134,7 @@ mise-macos-status mise-macos-dry-run:
 .PHONY: dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore
 dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore:
 	@/usr/bin/python3 -B dotfiles.py $@
+
+.PHONY: dotfiles-verify
+dotfiles-verify:
+	@BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py
