@@ -108,3 +108,7 @@ test:
 .PHONY: mise-plan mise-status mise-dry-run
 mise-plan mise-status mise-dry-run:
 	@/usr/bin/python3 -B mise_packages.py $(@:mise-%=%)
+
+.PHONY: mise-macos-status mise-macos-dry-run
+mise-macos-status mise-macos-dry-run:
+	@/usr/bin/python3 -B macos_preferences.py $(@:mise-macos-%=%)

@@ -1,4 +1,5 @@
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -18,7 +19,7 @@ class AuditTests(unittest.TestCase):
         self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
         self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
         self.write(".cache/file", "")
-        self.write("macOS", """defaults write com.apple.dock autohide -bool "$dock_autohide"
+        self.write("macOS", """preference com.apple.dock autohide -bool "$dock_autohide"
 defaults -currentHost write NSGlobalDomain tap -int 1
 : > forbidden
 """)
@@ -121,3 +122,14 @@ mas 'Tasks', id: 1234 unless File.directory?('Tasks.app')
         self.assertIn(f"Missing: {self.home}/dev", result.stdout)
         self.assertNotIn("nonexistent", result.stdout)
         self.assertFalse((self.home / "forbidden").exists())
+
+    @unittest.skipUnless(Path("/usr/libexec/PlistBuddy").exists(), "macOS only")
+    def test_finder_snapshot_is_audited_against_live_preferences(self):
+        self.write("macOS", """plist_set "$finder_snapshot" :DesktopViewSettings:IconViewSettings:arrangeBy string name
+defaults import com.apple.finder - < "$finder_snapshot"
+""")
+        plist = self.home / "Library/Preferences/com.apple.finder.plist"
+        plist.parent.mkdir(parents=True, exist_ok=True)
+        plist.write_bytes(plistlib.dumps({"DesktopViewSettings": {
+            "IconViewSettings": {"arrangeBy": "name"}}}))
+        self.assertIn("Optional macOS preferences: 1/1 match", self.audit().stdout)

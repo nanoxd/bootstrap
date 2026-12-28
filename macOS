@@ -54,144 +54,169 @@ plist_set() {
 # Close System Settings so it can't overwrite what we write
 osascript -e 'tell application "System Settings" to quit'
 
+# Only literal preference calls below are eligible for the mise batch.
+# On failure replay the whole batch natively so one bad key cannot stop setup.
+mise_applied=0
+if [ "${MACOS_BACKEND:-native}" = mise ]; then
+  if /usr/bin/python3 -B "$(dirname "$0")/macos_preferences.py" apply; then
+    mise_applied=1
+  else
+    printf 'mise preferences failed. Retrying with defaults.\n' >&2
+  fi
+fi
+
+preference() {
+  if [ "$mise_applied" = 0 ]; then
+    command defaults write "$@"
+  fi
+}
+
 # Trackpad {{{
 info "Trackpad"
 
 substep_info "Enable tap to click for this user and for the login screen"
-  defaults write com.apple.AppleMultitouchTrackpad Clicking -bool true
-  defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
+  preference com.apple.AppleMultitouchTrackpad Clicking -bool true
+  preference com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
   defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-  defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+  preference NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 # }}}
 
 # Keyboard {{{
 info "Keyboard"
 substep_info "Enable full access for all controls"
-  defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
+  preference NSGlobalDomain AppleKeyboardUIMode -int 3
 
 substep_info "Set a blazingly fast repeat rate"
-  defaults write NSGlobalDomain KeyRepeat -int 2
-  defaults write NSGlobalDomain InitialKeyRepeat -int 15
+  preference NSGlobalDomain KeyRepeat -int 2
+  preference NSGlobalDomain InitialKeyRepeat -int 15
 
 substep_info "Disable press-and-hold for keys in favor of key repeat"
-  defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
+  preference NSGlobalDomain ApplePressAndHoldEnabled -bool false
 
 substep_info "Disable auto-correct"
-  defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
+  preference NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
 
 substep_info "Disable smart quotes and dashes"
-  defaults write NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false
-  defaults write NSGlobalDomain NSAutomaticDashSubstitutionEnabled -bool false
+  preference NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false
+  preference NSGlobalDomain NSAutomaticDashSubstitutionEnabled -bool false
 # }}}
 
 # Finder {{{
 info "Finder"
 
 substep_info "Avoid creating .DS_Store files on external volumes"
-  defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
-  defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+  preference com.apple.desktopservices DSDontWriteNetworkStores -bool true
+  preference com.apple.desktopservices DSDontWriteUSBStores -bool true
 
 substep_info "Show All Files"
-  defaults write com.apple.finder AppleShowAllFiles -bool true
+  preference com.apple.finder AppleShowAllFiles -bool true
 
 substep_info "Show Status Bar"
-  defaults write com.apple.finder ShowStatusBar -bool true
+  preference com.apple.finder ShowStatusBar -bool true
 
 substep_info "Show Path Bar"
-  defaults write com.apple.finder ShowPathbar -bool true
+  preference com.apple.finder ShowPathbar -bool true
 
 substep_info "Search Current Folder By Default"
-  defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
+  preference com.apple.finder FXDefaultSearchScope -string "SCcf"
 
 substep_info "Display all file extensions and disable rename warning"
-  defaults write NSGlobalDomain AppleShowAllExtensions -bool true
-  defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false
+  preference NSGlobalDomain AppleShowAllExtensions -bool true
+  preference com.apple.finder FXEnableExtensionChangeWarning -bool false
 
 substep_info "Show icons for hard drives, servers, and removable media on the desktop"
-  defaults write com.apple.finder ShowExternalHardDrivesOnDesktop -bool true
-  defaults write com.apple.finder ShowHardDrivesOnDesktop -bool true
-  defaults write com.apple.finder ShowMountedServersOnDesktop -bool true
-  defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool true
-
-substep_info "Show Info on icon views"
-  plist_set ~/Library/Preferences/com.apple.finder.plist :DesktopViewSettings:IconViewSettings:showItemInfo bool true
-  plist_set ~/Library/Preferences/com.apple.finder.plist :FK_StandardViewSettings:IconViewSettings:showItemInfo bool true
-  plist_set ~/Library/Preferences/com.apple.finder.plist :StandardViewSettings:IconViewSettings:showItemInfo bool true
-
-substep_info "Sort by name"
-  plist_set ~/Library/Preferences/com.apple.finder.plist :DesktopViewSettings:IconViewSettings:arrangeBy string name
-  plist_set ~/Library/Preferences/com.apple.finder.plist :FK_StandardViewSettings:IconViewSettings:arrangeBy string name
-  plist_set ~/Library/Preferences/com.apple.finder.plist :StandardViewSettings:IconViewSettings:arrangeBy string name
+  preference com.apple.finder ShowExternalHardDrivesOnDesktop -bool true
+  preference com.apple.finder ShowHardDrivesOnDesktop -bool true
+  preference com.apple.finder ShowMountedServersOnDesktop -bool true
+  preference com.apple.finder ShowRemovableMediaOnDesktop -bool true
 
 substep_info "Use list view in windows"
-  defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
+  preference com.apple.finder FXPreferredViewStyle -string "Nlsv"
 
 substep_info "Keep folders on top when sorting"
-  defaults write com.apple.finder _FXSortFoldersFirst -bool true
+  preference com.apple.finder _FXSortFoldersFirst -bool true
 
 substep_info "Empty the Trash after 30 days and skip the confirmation"
-  defaults write com.apple.finder FXRemoveOldTrashItems -bool true
-  defaults write com.apple.finder WarnOnEmptyTrash -bool false
+  preference com.apple.finder FXRemoveOldTrashItems -bool true
+  preference com.apple.finder WarnOnEmptyTrash -bool false
+
+# Edit a snapshot, then publish through the preferences service. Direct
+# edits to Finder's live plist can be overwritten by its cached defaults.
+finder_snapshot="$(mktemp "${TMPDIR:-/tmp}/bootstrap-finder.XXXXXX")"
+if [ -n "$finder_snapshot" ] && defaults export com.apple.finder - > "$finder_snapshot"; then
+  substep_info "Show Info on icon views"
+  plist_set "$finder_snapshot" :DesktopViewSettings:IconViewSettings:showItemInfo bool true
+  plist_set "$finder_snapshot" :FK_StandardViewSettings:IconViewSettings:showItemInfo bool true
+  plist_set "$finder_snapshot" :StandardViewSettings:IconViewSettings:showItemInfo bool true
+
+  substep_info "Sort by name"
+  plist_set "$finder_snapshot" :DesktopViewSettings:IconViewSettings:arrangeBy string name
+  plist_set "$finder_snapshot" :FK_StandardViewSettings:IconViewSettings:arrangeBy string name
+  plist_set "$finder_snapshot" :StandardViewSettings:IconViewSettings:arrangeBy string name
+
+  defaults import com.apple.finder - < "$finder_snapshot"
+fi
+[ -z "$finder_snapshot" ] || rm -f "$finder_snapshot"
 
 substep_info "Save to disk instead of iCloud"
-  defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
+  preference NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
 # }}}
 
 # Dock {{{
 info "Dock"
 substep_info "Set the icon size of Dock items to 28 pixels"
-  defaults write com.apple.dock tilesize -int 28
+  preference com.apple.dock tilesize -int 28
 
 substep_info "Keep the Dock visible on personal Macs"
   dock_autohide=true
   if [ "${BOOTSTRAP_PROFILE:-server}" = personal ]; then
     dock_autohide=false
   fi
-  defaults write com.apple.dock autohide -bool "$dock_autohide"
+  preference com.apple.dock autohide -bool "$dock_autohide"
 
 substep_info "Adjust hide/show animation timings"
-  defaults write com.apple.dock autohide-delay -int 0
+  preference com.apple.dock autohide-delay -int 0
   defaults write com.apple.dock autohide-time-modifier -float 0.4
 
 substep_info "Only display open apps"
-  defaults write com.apple.dock static-only -bool true
+  preference com.apple.dock static-only -bool true
 # }}}
 
 # Mission Control {{{
 info "Mission Control"
 substep_info "Don't rearrange by use"
-  defaults write com.apple.dock mru-spaces -bool false
+  preference com.apple.dock mru-spaces -bool false
 # }}}
 
 # Xcode {{{
 info "Xcode"
 substep_info "See how long a build takes"
-  defaults write com.apple.dt.Xcode ShowBuildOperationDuration -bool true
+  preference com.apple.dt.Xcode ShowBuildOperationDuration -bool true
 
 substep_info "Use all cores to build"
   defaults write com.apple.dt.Xcode IDEBuildOperationMaxNumberOfConcurrentCompileTasks -int "$(sysctl -n hw.ncpu)"
 
 substep_info "Increase number of concurrent tasks"
-  defaults write com.apple.dt.Xcode BuildSystemScheduleInherentlyParallelCommandsExclusively -bool NO
+  preference com.apple.dt.Xcode BuildSystemScheduleInherentlyParallelCommandsExclusively -bool NO
 
 substep_info "Use Focused Editor"
-  defaults write com.apple.dt.Xcode IDEEditorCoordinatorTarget_Click -string "FocusedEditor"
+  preference com.apple.dt.Xcode IDEEditorCoordinatorTarget_Click -string "FocusedEditor"
 
 substep_info "Trim whitespace"
-  defaults write com.apple.dt.Xcode DVTTextEditorTrimTrailingWhitespace -bool true
-  defaults write com.apple.dt.Xcode DVTTextEditorTrimWhitespaceOnlyLines -bool true
+  preference com.apple.dt.Xcode DVTTextEditorTrimTrailingWhitespace -bool true
+  preference com.apple.dt.Xcode DVTTextEditorTrimWhitespaceOnlyLines -bool true
 # }}}
 
 # Print {{{
 info "Print"
 substep_info "Automatically quit printer app once the print jobs complete"
-  defaults write com.apple.print.PrintingPrefs "Quit When Finished" -bool true
+  preference com.apple.print.PrintingPrefs "Quit When Finished" -bool true
 # }}}
 
 # Time Machine {{{
 info "Time Machine"
 substep_info "Prevent from prompting to use new hard drives as backup volume"
-  defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true
+  preference com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true
 # }}}
 
 # Photos {{{
@@ -205,15 +230,15 @@ substep_info "Prevent from opening automatically when devices are plugged in"
 # Itsycal {{{
 info "Itsycal"
 substep_info "Configure display"
-  defaults write com.mowglii.ItsycalApp ClockFormat -string "h:mm a"
-  defaults write com.mowglii.ItsycalApp ShowMonthInIcon -bool true
-  defaults write com.mowglii.ItsycalApp ShowDayOfWeekInIcon -bool true
+  preference com.mowglii.ItsycalApp ClockFormat -string "h:mm a"
+  preference com.mowglii.ItsycalApp ShowMonthInIcon -bool true
+  preference com.mowglii.ItsycalApp ShowDayOfWeekInIcon -bool true
 # }}}
 
 # VS Code {{{
 info "VS Code"
 substep_info "Allow key repeat for Vim"
-  defaults write com.microsoft.VSCode ApplePressAndHoldEnabled -bool false
+  preference com.microsoft.VSCode ApplePressAndHoldEnabled -bool false
 # }}}
 
 for app in "cfprefsd" \

@@ -154,15 +154,19 @@ def preferences(personal):
     differences = []
     total = 0
     for line in Path("macOS").read_text().splitlines():
-        if not line.strip().startswith(("defaults ", "plist_set ")):
+        if not line.strip().startswith(("defaults write ", "defaults -currentHost write ", "plist_set ", "preference ")):
             continue
         fields = shlex.split(line)
+        if fields[0] == "preference":
+            fields = ["defaults", "write", *fields[1:]]
         if fields[0] == "defaults":
             index = fields.index("write")
             domain, key, kind, expected = fields[index + 1:]
             command = ["defaults", *fields[1:index], "read", domain, key]
         else:
             _, domain, key, kind, expected = fields
+            if domain == "$finder_snapshot":
+                domain = "~/Library/Preferences/com.apple.finder.plist"
             command = ["/usr/libexec/PlistBuddy", "-c", "Print " + key, os.path.expanduser(domain)]
         if expected == "$dock_autohide":
             expected = "false" if personal else "true"

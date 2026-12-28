@@ -85,6 +85,19 @@ Apply optional system preferences with `make macOS`.
 Use `BOOTSTRAP_PROFILE=personal make macOS` to keep the Dock visible. The
 server profile enables auto-hide.
 
+To preview the subset of preferences supported by mise, run
+`make mise-macos-status` or `make mise-macos-dry-run`. Both accept
+`BOOTSTRAP_PROFILE=personal`. Neither closes apps or changes preferences.
+
+Use `MACOS_BACKEND=mise make macOS` to apply the full preference set with
+mise handling the literal `preference` declarations in `macOS`. The script
+generates a temporary configuration from those declarations and retries
+them with native writes if mise fails. It still closes System Settings and
+restarts the same apps as the default path. Host-specific writes, nested
+Finder keys, the CPU count and the floating-point Dock timing stay native.
+Omit `MACOS_BACKEND` to use the original installer. Package selection and
+service installation are independent of this option.
+
 It does exclude folders that churn but don't need indexing, such as caches,
 toolchains, agent state and `~/dev`, from Spotlight with
 [mdexclude](https://github.com/mattt/mdexclude). The list lives at the top of
