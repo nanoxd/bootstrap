@@ -12,10 +12,16 @@ import tempfile
 ROOT = Path(__file__).resolve().parent / "provisioning"
 MINIMUM = (2026, 12, 15)
 APPS = {
+    "brew-cask:chatgpt": "/Applications/ChatGPT.app",
     "brew-cask:ardia": "/Applications/Ardia.app",
     "brew-cask:grok-bot": "/Applications/Grok Bot.app",
     "brew-cask:rex-app@snapshot": "/Applications/Rex.app",
 }
+
+
+def supported_version(version):
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
+    return bool(match and tuple(map(int, match.groups())) >= MINIMUM)
 
 
 def selected(platform, profile, path):
@@ -145,8 +151,7 @@ def main():
                    MISE_CEILING_PATHS=tmp, MISE_SELF_UPDATE_AVAILABLE="0",
                    HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
         version = subprocess.check_output([mise, "--version"], cwd=tmp, env=env, text=True)
-        match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
-        if not match or tuple(map(int, match.groups())) < MINIMUM:
+        if not supported_version(version):
             parser.error("Install mise 2026.12.15 or newer")
 
         def run(group, command):

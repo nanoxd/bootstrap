@@ -20,6 +20,13 @@ def status(config, *parts):
                    MISE_OFFLINE="1", MISE_CONFIG_DIR=tmp, MISE_CEILING_PATHS=tmp,
                    MISE_SYSTEM_CONFIG_DIR=tmp + "/etc", HOMEBREW_NO_AUTO_UPDATE="1",
                    HOMEBREW_NO_ANALYTICS="1")
+        if parts == ("packages",):
+            version = subprocess.run(["mise", "--version"], cwd=tmp, env=env,
+                                     capture_output=True, text=True, timeout=10)
+            if version.returncode or not mise_packages.supported_version(version.stdout):
+                minimum = ".".join(map(str, mise_packages.MINIMUM))
+                raise ValueError(f"mise {minimum} or newer required for installation "
+                                 f"(found {version.stdout.strip() or 'unknown'})")
         result = subprocess.run(["mise", "bootstrap", *parts, "status", "--json"],
                                 env=env, cwd=tmp, text=True, capture_output=True, timeout=30)
         if result.returncode:

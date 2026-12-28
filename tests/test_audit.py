@@ -138,6 +138,7 @@ defaults import com.apple.finder - < "$finder_snapshot"
         self.write("Brewfile", "brew 'git'\ncask 'browser'\n")
         self.tool("mise", """
 case "$*" in
+  --version) echo 2026.12.15 ;;
   "bootstrap packages status --json")
     echo '{"brew":{"available":true,"packages":[{"package":"git","state":"installed"}]}}' ;;
   "bootstrap macos defaults status --json")
@@ -149,3 +150,29 @@ esac""")
         self.assertIn("mise and Homebrew disagree on git", result.stdout)
         self.assertIn("Casks: 1/1 installed", result.stdout)
         self.assertIn("missing 1 preference results", result.stdout)
+
+    def test_alternate_tap_explains_mise_presence_without_satisfying_core(self):
+        self.write("Brewfile", "brew 'xcsift'\n")
+        self.write("macOS", "")
+        self.tool("brew", """case "$*" in
+  "list --formula"*) echo vendor/tools/xcsift ;;
+  --prefix|--caskroom) echo "$HOME" ;;
+esac""")
+        self.tool("mise", """case "$*" in
+  --version) echo 2026.12.16 ;;
+  "bootstrap packages status --json")
+    echo '{"brew":{"available":true,"packages":[{"package":"xcsift","state":"installed"}]}}' ;;
+  "bootstrap macos defaults status --json")
+    echo '{"macos_defaults":{"available":true,"entries":[]}}' ;;
+esac""")
+        result = self.audit(AUDIT_BACKEND="mise")
+        self.assertIn("Missing: xcsift (other source: vendor/tools/xcsift)", result.stdout)
+        self.assertNotIn("Formulae: unavailable", result.stdout)
+
+    def test_xcode_skill_lock_mismatch_keeps_doctor_findings(self):
+        self.tool("skl", 'echo "invalid-cache: example"; echo "2 problem(s) found"; exit 1')
+        self.tool("xcodebuild", 'echo "Xcode 27.3"')
+        self.write(".config/skl/skills.lock", '[sources.xcode]\nversion = """\nXcode 27.1\nBuild version 123"""\n')
+        output = self.audit().stdout
+        self.assertIn("Skills: 2 problem(s)", output)
+        self.assertIn("lock records Xcode 27.1, selected Xcode 27.3", output)

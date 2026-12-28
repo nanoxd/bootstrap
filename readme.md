@@ -122,7 +122,9 @@ service installation are independent of this option.
 It does exclude folders that churn but don't need indexing, such as caches,
 toolchains, agent state and `~/dev`, from Spotlight with
 [mdexclude](https://github.com/mattt/mdexclude). The list lives at the top of
-`spotlight-exclusions`. Rerun it on its own with `make spotlight-exclusions`.
+`spotlight-exclusions`. Setup applies exclusions at the end so it includes
+directories created by installers. For directories created later, rerun
+`make spotlight-exclusions`.
 
 ### Audit an existing Mac
 
@@ -136,6 +138,11 @@ The audit reads local Homebrew and Cargo records, checks setup files, runs
 The personal profile also checks App Store IDs, 1Password and repository paths.
 Homebrew extras exclude known dependencies. An extra means the selected profile
 doesn't declare it. Keep any extras you use.
+If a formula has the right name but comes from a different tap, the audit
+reports the other source and leaves the requested formula missing.
+When the skills cache has errors, the audit compares the Xcode version in
+the skills lock with the selected Xcode. Different releases can export
+different skills. Check the selected Xcode before refreshing the lock.
 
 Differences are informational. An incomplete audit exits nonzero and identifies
 the unavailable checks. The audit doesn't install, update or remove anything.
@@ -144,7 +151,8 @@ running services or account access.
 
 ### Audit with mise on macOS and Omarchy
 
-The audit uses offline JSON status in a temporary configuration. On macOS
+The audit checks the installer minimum mise version and uses offline JSON
+status in a temporary configuration. On macOS
 it compares core formulae with Homebrew records and checks the 43 supported
 preferences in one batch. Homebrew still supplies cask receipts, taps,
 aliases and extras. Native checks cover the remaining preferences.
