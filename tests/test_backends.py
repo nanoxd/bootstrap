@@ -25,7 +25,7 @@ fi''')
         self.tool("provider", 'echo "mise $*" >> calls')
         self.tool("macOS", 'echo "preferences $MACOS_BACKEND" >> calls')
         (self.home / "audit").write_text('import os; print("audit", os.environ["AUDIT_BACKEND"])')
-        for script in ("cli_installs.py", "python_runtime.py"):
+        for script in ("cli_installs.py", "python_runtime.py", "bun_runtime.py"):
             (self.home / script).write_text("")
         (self.home / "mise_packages.py").write_text(
             'import subprocess, sys\nsubprocess.run(["mise", sys.argv[1]], check=True)\n')

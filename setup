@@ -157,6 +157,7 @@ make fish-plugins
 
 fancy_echo "Installing mise runtimes ..."
 (cd "$HOME" && mise install)
+make bun
 
 make cli CLI_STAGE=tools
 make python

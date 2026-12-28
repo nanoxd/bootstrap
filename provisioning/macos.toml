@@ -15,7 +15,6 @@
 "brew:cargo-outdated" = {}
 "brew:lua" = {}
 "brew:stylua" = {}
-"brew:oven-sh/bun/bun" = {}
 "brew:uv" = {}
 "brew:mise" = {}
 "brew:bash" = {}

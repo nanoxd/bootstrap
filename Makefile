@@ -1,4 +1,4 @@
-.PHONY: update python python-audit install audit brew cli muse skills fish-plugins agent-config desktop-power macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
+.PHONY: update bun bun-audit python python-audit install audit brew cli muse skills fish-plugins agent-config desktop-power macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
 # Intel Macs retain native Homebrew. Pass the same selection to nested makes.
@@ -21,18 +21,24 @@ install:
 	./omarchy install
 
 audit:
-	@status=0; ./omarchy audit || status=1; $(MAKE) python-audit || status=1; exit $$status
+	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; exit $$status
 else
 install:
 	./setup
 
 audit:
-	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) python-audit || status=1; exit $$status
+	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; exit $$status
 endif
 
 update:
 	git pull --ff-only
 	$(MAKE) install
+
+bun:
+	/usr/bin/python3 -B bun_runtime.py install
+
+bun-audit:
+	/usr/bin/python3 -B bun_runtime.py audit
 
 python:
 	/usr/bin/python3 -B python_runtime.py install
