@@ -121,6 +121,23 @@ the unavailable checks. The audit doesn't install, update or remove anything.
 It checks presence, without verifying package versions, repository contents,
 running services or account access.
 
+### Audit with mise on macOS and Omarchy
+
+Run `AUDIT_BACKEND=mise make audit` with mise 2026.12.15 or newer.
+The existing profile variables apply. This option is independent of the
+installation backend. Omit it for the original audit.
+
+The audit uses offline JSON status in a temporary configuration. On macOS
+it compares core formulae with Homebrew records and checks the 43 supported
+preferences in one batch. Homebrew still supplies cask receipts, taps,
+aliases and extras. Native checks cover the remaining preferences.
+On Omarchy, mise checks pacman packages while the script still checks
+commands and services. Python resolution runs with either backend.
+
+Missing or conflicting inventory results, unavailable managers and invalid
+responses fail the audit. Ordinary Mac drift remains informational. Missing
+Omarchy prerequisites still fail. The audit never applies a mise plan.
+
 ### Preview and try package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration

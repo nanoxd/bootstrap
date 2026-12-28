@@ -64,6 +64,10 @@ def resolve_openssl(keys, prefix):
             keys[keys.index("brew:openssl")] = "brew:" + name
 
 
+def core_formula(name):
+    return "/" not in name and name not in ("openssl", "mise", "mas")
+
+
 def split_bundle(source, keys):
     """Only migrate unconditional, first-party packages shared by both manifests."""
     managed, native = [], []
@@ -73,7 +77,7 @@ def split_bundle(source, keys):
         match = re.fullmatch(r"brew '([a-zA-Z0-9@+_.-]+)'", line)
         if match:
             key = f"brew:{match[1]}"
-            if key in keys and key not in ("brew:openssl", "brew:mise", "brew:mas"):
+            if key in keys and core_formula(match[1]):
                 managed.append(key)
                 continue
         native.append(line)

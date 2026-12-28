@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 
-def configuration(script, profile):
+def preference_tables(script, profile):
     if profile not in ("server", "personal"):
         raise ValueError("Expected server or personal profile")
     tables = {}
@@ -37,11 +37,19 @@ def configuration(script, profile):
         entries[key] = value
     if not tables:
         raise ValueError("No preferences found")
+    return tables
+
+
+def render(tables):
     rows = []
     for domain, entries in tables.items():
         rows.append(f"[bootstrap.settings.macos.defaults.{json.dumps(domain)}]")
         rows.extend(f"{json.dumps(k)} = {json.dumps(v)}" for k, v in entries.items())
     return "\n".join(rows) + "\n"
+
+
+def configuration(script, profile):
+    return render(preference_tables(script, profile))
 
 
 def main():

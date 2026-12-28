@@ -59,9 +59,9 @@ esac''')
         self.write(name, "#!/bin/sh\n" + body + "\n")
         (self.home / name).chmod(0o755)
 
-    def audit(self, profile="server"):
+    def audit(self, profile="server", **env):
         return subprocess.run(["/usr/bin/python3", "-B", str(self.script), profile],
-                              cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home)},
+                              cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home), **env},
                               capture_output=True, text=True)
 
     def test_desktop_drift_is_read_only(self):
@@ -133,3 +133,19 @@ defaults import com.apple.finder - < "$finder_snapshot"
         plist.write_bytes(plistlib.dumps({"DesktopViewSettings": {
             "IconViewSettings": {"arrangeBy": "name"}}}))
         self.assertIn("Optional macOS preferences: 1/1 match", self.audit().stdout)
+
+    def test_mise_cross_check_disagreement_and_incomplete_settings_fail_audit(self):
+        self.write("Brewfile", "brew 'git'\ncask 'browser'\n")
+        self.tool("mise", """
+case "$*" in
+  "bootstrap packages status --json")
+    echo '{"brew":{"available":true,"packages":[{"package":"git","state":"installed"}]}}' ;;
+  "bootstrap macos defaults status --json")
+    echo '{"macos_defaults":{"available":true,"entries":[]}}' ;;
+  *) exit 9 ;;
+esac""")
+        result = self.audit(AUDIT_BACKEND="mise")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("mise and Homebrew disagree on git", result.stdout)
+        self.assertIn("Casks: 1/1 installed", result.stdout)
+        self.assertIn("missing 1 preference results", result.stdout)
