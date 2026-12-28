@@ -18,7 +18,7 @@ class AuditTests(unittest.TestCase):
         self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
         self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
         self.write(".cache/file", "")
-        self.write("macOS", """defaults write com.apple.dock autohide -bool "$dock_autohide"
+        self.write("macOS", """preference com.apple.dock autohide -bool "$dock_autohide"
 defaults -currentHost write NSGlobalDomain tap -int 1
 : > forbidden
 """)
