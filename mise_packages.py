@@ -19,6 +19,11 @@ APPS = {
 }
 
 
+def supported_version(version):
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
+    return bool(match and tuple(map(int, match.groups())) >= MINIMUM)
+
+
 def selected(platform, profile, path):
     if platform == "darwin":
         base, default, extra = "macos", "server", "personal"
@@ -146,8 +151,7 @@ def main():
                    MISE_CEILING_PATHS=tmp, MISE_SELF_UPDATE_AVAILABLE="0",
                    HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
         version = subprocess.check_output([mise, "--version"], cwd=tmp, env=env, text=True)
-        match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
-        if not match or tuple(map(int, match.groups())) < MINIMUM:
+        if not supported_version(version):
             parser.error("Install mise 2026.12.15 or newer")
 
         def run(group, command):

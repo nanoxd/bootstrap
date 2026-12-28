@@ -62,7 +62,7 @@ def report(label, expected, installed, requested=None, names=None, status="insta
         print(f"  Standalone: {present[item]}")
     for kind, items in (("Missing", expected - installed), ("Extra", extras)):
         for item in sorted(items):
-            print(f"  {kind}: {names[item] if names else item}")
+            print(f"  {kind}: {names.get(item, item) if names else item}")
 
 
 def formulae(expected):
@@ -77,7 +77,15 @@ def formulae(expected):
             if target in installed:
                 installed.add(name)
                 requested.discard(target)
-    report("Formulae", expected, installed, requested)
+    # A matching basename explains mise status, but does not establish provenance.
+    alternatives = {}
+    for name in expected - installed:
+        matches = sorted(pkg for pkg in installed if pkg.split("/")[-1] == name.split("/")[-1])
+        if matches:
+            alternatives[name] = ", ".join(matches)
+    report("Formulae", expected, installed, requested,
+           names={name: f"{name} (other source: {alternatives[name]})"
+                  if name in alternatives else name for name in expected})
     if "uv" in expected - installed and os.access(HOME / ".local/bin/uv", os.X_OK):
         print("  Standalone uv is available in ~/.local/bin")
     if USE_MISE:
@@ -85,8 +93,8 @@ def formulae(expected):
         # core names that the installer delegates to mise.
         core = {name for name in expected if mise_packages.core_formula(name)}
         found = mise_audit.installed("brew", core)
-        if found != installed & core:
-            conflicts = sorted(found ^ (installed & core))
+        conflicts = sorted((found ^ (installed & core)) - alternatives.keys())
+        if conflicts:
             raise ValueError("mise and Homebrew disagree on " + ", ".join(conflicts))
 
 
@@ -151,6 +159,18 @@ def skills():
     if not summary:
         raise ValueError(f"skl doctor exited {result.returncode}")
     print(f"Skills: {summary[0]} (run skl doctor for details)")
+    lock = Path(os.getenv("XDG_CONFIG_HOME") or HOME / ".config") / "skl/skills.lock"
+    if "invalid-cache:" in result.stdout + result.stderr and lock.is_file():
+        section = re.search(r"^\[sources\.xcode\]$(.*?)(?=^\[|\Z)", lock.read_text(), re.M | re.S)
+        version = re.search(r"^Xcode [0-9.]+$", section[1], re.M) if section else None
+        if version:
+            try:
+                current = lines("xcodebuild", "-version")
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                return
+            if current and current[0] != version[0]:
+                print(f"  Skill lock records {version[0]}, selected {current[0]}. "
+                      "Xcode exports can vary by version.")
 
 
 def spotlight():

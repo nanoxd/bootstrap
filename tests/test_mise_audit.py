@@ -22,6 +22,7 @@ class MiseAuditTests(unittest.TestCase):
 
     def response(self, command, data):
         self.tool.write_text(f"""#!/bin/sh
+if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
 test "$*" = "bootstrap {command} status --json" || exit 10
 test "$MISE_OFFLINE" = 1 && test -z "$MISE_ENV$MISE_GLOBAL_CONFIG_FILE" || exit 11
 test "$MISE_CONFIG_DIR" = "$PWD" && test -f config.toml || exit 12
@@ -66,3 +67,10 @@ preference NSGlobalDomain KeyRepeat -int 2"""
                 mise_audit.preferences(script, False)
             with self.assertRaisesRegex(ValueError, "missing"):
                 mise_audit.preferences(script + "\npreference test extra -int 1", True)
+
+    def test_old_mise_cannot_report_install_readiness(self):
+        self.tool.write_text('#!/bin/sh\ntest "$*" = --version || exit 1\necho 2026.12.14\n')
+        self.tool.chmod(0o755)
+        with patch.dict(os.environ, self.env, clear=True):
+            with self.assertRaisesRegex(ValueError, "2026.12.15.*found 2026.12.14"):
+                mise_audit.installed("brew", {"git"})
