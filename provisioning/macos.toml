@@ -48,7 +48,7 @@
 "brew:ack" = {}
 "brew:just" = {}
 "brew:awscli" = {}
-"brew:actionlint" = {}
+"brew-cask:jdx/arbitre/arbitre" = {}
 "brew:cmake" = {}
 "brew:mosh" = {}
 "brew:croc" = {}
