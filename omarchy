@@ -16,14 +16,18 @@ case "${OMARCHY_PROFILE:-worker}" in
   *) echo "Unknown OMARCHY_PROFILE (worker or workstation)" >&2; exit 1 ;;
 esac
 missing=()
-for package in "${packages[@]}"; do
-  pacman -Q "$package" >/dev/null 2>&1 || missing+=("$package")
-done
+if [[ ${1:-} != audit || ${AUDIT_BACKEND:-native} != mise ]]; then
+  for package in "${packages[@]}"; do
+    pacman -Q "$package" >/dev/null 2>&1 || missing+=("$package")
+  done
+fi
 
 case "${1:-}" in
   audit)
     failed=0
-    if (( ${#missing[@]} )); then
+    if [[ ${AUDIT_BACKEND:-native} == mise ]]; then
+      /usr/bin/python3 -B mise_audit.py "${packages[@]}" || failed=1
+    elif (( ${#missing[@]} )); then
       echo "Missing packages: ${missing[*]}"
       failed=1
     fi

@@ -11,8 +11,11 @@ import sys
 
 import cli_installs
 import desktop_power
+import mise_audit
+import mise_packages
 
 HOME = Path.home()
+USE_MISE = os.getenv("AUDIT_BACKEND") == "mise"
 
 
 def lines(*args):
@@ -77,6 +80,14 @@ def formulae(expected):
     report("Formulae", expected, installed, requested)
     if "uv" in expected - installed and os.access(HOME / ".local/bin/uv", os.X_OK):
         print("  Standalone uv is available in ~/.local/bin")
+    if USE_MISE:
+        # Keep exact tap identities and aliases from Homebrew. Check the same
+        # core names that the opt-in installer delegates to mise.
+        core = {name for name in expected if mise_packages.core_formula(name)}
+        found = mise_audit.installed("brew", core)
+        if found != installed & core:
+            conflicts = sorted(found ^ (installed & core))
+            raise ValueError("mise and Homebrew disagree on " + ", ".join(conflicts))
 
 
 def casks(expected, present):
@@ -153,11 +164,15 @@ def preferences(personal):
     # Inspect literal writes only. Never source macOS or evaluate shell expansions.
     differences = []
     total = 0
-    for line in Path("macOS").read_text().splitlines():
+    script = Path("macOS").read_text()
+    for line in script.splitlines():
         if not line.strip().startswith(("defaults write ", "defaults -currentHost write ", "plist_set ", "preference ")):
             continue
         fields = shlex.split(line)
         if fields[0] == "preference":
+            if USE_MISE:
+                total += 1
+                continue
             fields = ["defaults", "write", *fields[1:]]
         if fields[0] == "defaults":
             index = fields.index("write")
@@ -181,6 +196,8 @@ def preferences(personal):
         total += 1
         if actual != expected:
             differences.append(f"  {domain} {key}: {actual} (expected {expected})")
+    if USE_MISE:
+        differences.extend(mise_audit.preferences(script, personal))
     print(f"Optional macOS preferences: {total - len(differences)}/{total} match")
     for difference in differences:
         print(difference)
