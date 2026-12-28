@@ -57,7 +57,7 @@ osascript -e 'tell application "System Settings" to quit'
 # Only literal preference calls below are eligible for the mise batch.
 # On failure replay the whole batch natively so one bad key cannot stop setup.
 mise_applied=0
-if [ "${MACOS_BACKEND:-native}" = mise ]; then
+if [ "${MACOS_BACKEND:-${BOOTSTRAP_BACKEND:-mise}}" = mise ]; then
   if /usr/bin/python3 -B "$(dirname "$0")/macos_preferences.py" apply; then
     mise_applied=1
   else

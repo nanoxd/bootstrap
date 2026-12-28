@@ -1,6 +1,17 @@
 .PHONY: update python python-audit install audit brew cli muse skills fish-plugins agent-config desktop-power macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
+# Intel Macs retain native Homebrew. Pass the same selection to nested makes.
+HOST_PLATFORM := $(shell uname -s)-$(shell uname -m)
+BOOTSTRAP_BACKEND ?= $(if $(filter Darwin-x86_64,$(HOST_PLATFORM)),native,mise)
+PACKAGE_BACKEND ?= $(BOOTSTRAP_BACKEND)
+AUDIT_BACKEND ?= $(BOOTSTRAP_BACKEND)
+MACOS_BACKEND ?= $(BOOTSTRAP_BACKEND)
+export BOOTSTRAP_BACKEND PACKAGE_BACKEND AUDIT_BACKEND MACOS_BACKEND
+BACKENDS := $(BOOTSTRAP_BACKEND) $(PACKAGE_BACKEND) $(AUDIT_BACKEND) $(MACOS_BACKEND)
+ifneq ($(words $(filter native mise,$(BACKENDS))),4)
+$(error Each backend must be mise or native)
+endif
 CLI_STAGE ?= all
 AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
 SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),--locked)
@@ -32,6 +43,7 @@ python-audit:
 brew:
 ifeq ($(PACKAGE_BACKEND),mise)
 	@test "$$(uname -s)" = Darwin || { echo "make brew requires macOS"; exit 1; }
+	@command -v mise >/dev/null || brew install mise
 	/usr/bin/python3 -B mise_packages.py install
 else
 	brew bundle --verbose --file=./Brewfile
