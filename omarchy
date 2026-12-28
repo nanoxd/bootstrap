@@ -68,6 +68,9 @@ case "${1:-}" in
       fi
     fi
     systemctl is-active --quiet docker.service docker.socket || sudo systemctl enable --now docker.socket
+    if [[ -f $HOME/.bootstrap-dotfiles/active || ${DOTFILES_BACKEND:-} == mise ]]; then
+      make dotfiles
+    fi
     # Preserve existing global version choices.
     ensure_runtime() {
       if ! (cd "$HOME" && mise where "$1") >/dev/null 2>&1; then

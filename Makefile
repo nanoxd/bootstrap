@@ -21,13 +21,13 @@ install:
 	./omarchy install
 
 audit:
-	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; exit $$status
+	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-audit || status=1; fi; exit $$status
 else
 install:
 	./setup
 
 audit:
-	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; exit $$status
+	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-audit || status=1; fi; exit $$status
 endif
 
 update:
@@ -130,3 +130,7 @@ mise-plan mise-status mise-dry-run:
 .PHONY: mise-macos-status mise-macos-dry-run
 mise-macos-status mise-macos-dry-run:
 	@/usr/bin/python3 -B macos_preferences.py $(@:mise-macos-%=%)
+
+.PHONY: dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore
+dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore:
+	@/usr/bin/python3 -B dotfiles.py $@

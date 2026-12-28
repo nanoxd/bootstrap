@@ -67,7 +67,10 @@ INSTALLERS = (
 
 
 def selected(profile):
-    return [item for item in INSTALLERS if not item.personal or profile == "personal"]
+    mise_dot = (os.getenv("DOTFILES_BACKEND") == "mise" or
+                (Path.home() / ".bootstrap-dotfiles/active").is_file())
+    return [item for item in INSTALLERS if (not item.personal or profile == "personal")
+            and not (mise_dot and item.name == "dot")]
 
 
 def main():

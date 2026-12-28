@@ -1,0 +1,126 @@
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from dotfiles import entries
+
+
+class DotfilesTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        self.repo = self.home / ".dotfiles"
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        (self.repo / "config/fish").mkdir(parents=True)
+        (self.repo / "config/fish/config.fish").write_text("shared")
+        (self.repo / "config/settings").write_text("default")
+        (self.repo / "deploy.tsv").write_text(
+            "all\tfiles\tconfig/fish\t.config/fish\n"
+            "all\tseed\tconfig/settings\t.config/settings\n"
+            "mac\tseed\tconfig/settings\t.aws/config\n"
+            "mac\tseed\tconfig/settings\t.pi/file\n"
+            "personal\tlink\tconfig/settings\tLibrary/App Support/test\n"
+            "workstation\tlink\tconfig/settings\t.editor\n")
+        subprocess.run(["git", "-C", self.repo, "add", "config", "deploy.tsv"], check=True)
+        (self.repo / "config/fish/private").write_text("local")
+        self.config = self.home / ".config"
+
+    def command(self, action, success=True):
+        result = subprocess.run([sys.executable, "-B", "dotfiles.py", "dotfiles" + action],
+                                env=dict(HOME=str(self.home), PATH=os.environ["PATH"]),
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode == 0, success, result.stderr + result.stdout)
+
+    def test_profiles(self):
+        def paths(platform, profile):
+            return {str(p.relative_to(self.home)) for p in
+                    entries(self.repo, self.home, platform, profile)}
+        base = {".config/fish/config.fish", ".config/settings"}
+        self.assertEqual(paths("linux", "worker"), base)
+        self.assertEqual(paths("linux", "workstation"), base | {".editor"})
+        base.update({".aws/config", ".pi/file"})
+        self.assertEqual(paths("darwin", "server"), base)
+        self.assertEqual(paths("darwin", "personal"), base | {"Library/App Support/test"})
+
+    def test_conflicts_stop_before_writes(self):
+        self.config.mkdir()
+        target = self.config / "settings"
+        target.symlink_to("missing")
+        self.command("", False)
+        self.assertEqual(os.readlink(target), "missing")
+        self.assertFalse((self.config / "fish").exists())
+        target.unlink()
+        (self.config / "fish").mkdir()
+        link = self.config / "fish/config.fish"
+        link.write_text("mine")
+        self.command("", False)
+        self.assertEqual(link.read_text(), "mine")
+        self.assertFalse(target.exists())
+
+    def test_backend_selection(self):
+        command = [sys.executable, "-B", "-c",
+                   "import cli_installs; print([i.name for i in cli_installs.selected('server')])"]
+        env = dict(HOME=str(self.home), PATH=os.environ["PATH"])
+        self.assertIn("'dot'", subprocess.check_output(command, env=env, text=True))
+        (self.home / ".bootstrap-dotfiles").mkdir()
+        (self.home / ".bootstrap-dotfiles/active").touch()
+        result = subprocess.check_output(command, env=env, text=True)
+        self.assertNotIn("'dot'", result)
+        self.assertIn("'rustup'", result)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Mac migration")
+    def test_failed_apply_restores_all_links(self):
+        for name in ("aws", "pi", "config"):
+            (self.repo / name).mkdir(exist_ok=True)
+            (self.home / ("." + name)).symlink_to(self.repo / name)
+        bad = self.home / "mise"
+        bad.write_text("#!/bin/sh\nexit 1\n")
+        bad.chmod(0o755)
+        result = subprocess.run([sys.executable, "-B", "dotfiles.py", "dotfiles-migrate"],
+                                env=dict(HOME=str(self.home), PATH=str(self.home) + ":/usr/bin:/bin"),
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue((self.home / ".bootstrap-dotfiles/restored").exists(), result.stderr)
+        for name in ("aws", "pi", "config"):
+            self.assertEqual((self.home / ("." + name)).resolve(), self.repo / name)
+
+    @unittest.skipUnless(shutil.which("mise"), "mise integration")
+    def test_repeat_and_audit(self):
+        self.command("-plan")
+        self.command("-audit", False)
+        self.assertFalse(self.config.exists())
+        self.command("")
+        link = self.config / "fish/config.fish"
+        inode = link.lstat().st_ino
+        self.assertEqual(link.resolve(), self.repo / "config/fish/config.fish")
+        self.assertFalse((self.config / "fish/private").exists())
+        settings = self.config / "settings"
+        self.assertEqual(settings.read_text(), "default")
+        settings.write_text("mine")
+        self.command("")
+        self.command("-audit")
+        self.assertEqual(settings.read_text(), "mine")
+        self.assertEqual(link.lstat().st_ino, inode)
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
+    def test_migrate_and_restore(self):
+        for name in ("aws", "pi"):
+            (self.repo / name).mkdir()
+            (self.home / ("." + name)).symlink_to(self.repo / name)
+        self.config.symlink_to(self.repo / "config")
+        self.command("", False)
+        self.command("-migrate")
+        self.assertFalse(self.config.is_symlink())
+        self.assertTrue((self.config / "fish/config.fish").is_symlink())
+        self.assertEqual((self.config / "fish/private").read_text(), "local")
+        (self.config / "settings").write_text("later")
+        self.command("")
+        self.command("-restore")
+        self.assertTrue(self.config.is_symlink())
+        self.assertEqual((self.config / "settings").read_text(), "default")
+        self.assertEqual((self.home / ".bootstrap-dotfiles/.config.after/settings").read_text(), "later")

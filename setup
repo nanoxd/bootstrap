@@ -146,8 +146,13 @@ fancy_echo "Linking dotfiles ..."
 if [ ! -d "$DOTFILES" ]; then
   git clone "https://github.com/$DOTFILES_REPO.git" "$DOTFILES"
 fi
-make_room_for_dotfiles
-dot link
+if [ -f "$HOME/.bootstrap-dotfiles/active" ] || [ -f "$HOME/.bootstrap-dotfiles/pending" ] || [ "${DOTFILES_BACKEND:-}" = mise ]; then
+  command -v mise >/dev/null || brew install mise
+  make dotfiles
+else
+  make_room_for_dotfiles
+  dot link
+fi
 
 fancy_echo "Updating Homebrew formulas ..."
 brew update

@@ -389,10 +389,44 @@ brew bundle dump --force --file=./Brewfile
 
 ### Dotfiles
 
-The `setup` script installs dotfiles from
-[nanoxd/dotfiles](https://github.com/nanoxd/dotfiles) via
-[dot](https://github.com/ubnt-intrepid/dot). Change `DOTFILES_REPO` in
-`setup` to point at your own repo.
+The default Mac installer still uses [dot](https://github.com/ubnt-intrepid/dot).
+To try mise, use a [dotfiles](https://github.com/nanoxd/dotfiles) checkout
+with `deploy.tsv` in `~/.dotfiles`. Bootstrap never pulls over local edits.
+Use mise 2026.12.16 or newer. Set `BOOTSTRAP_PROFILE` (server or personal)
+or `OMARCHY_PROFILE` (worker or workstation) consistently across commands.
+
+For a fresh machine, `DOTFILES_BACKEND=mise make install` clones the checkout
+if missing. For an existing home with real directories, run `make dotfiles-plan`
+then `make dotfiles`. Resolve conflicting files and foreign links yourself.
+A successful install or migration selects mise on later bootstrap runs.
+`make dotfiles-audit` checks the selected targets offline. Seeded files may
+differ. Changing profiles never prunes files.
+
+On a Mac with the old directory links, quit apps that write to these folders
+and back up the home first. Allow space for copies of all three directories.
+Use the same profile as the original installation.
+
+```sh
+export BOOTSTRAP_PROFILE=personal
+make dotfiles-plan
+make dotfiles-migrate
+make dotfiles-audit
+```
+
+Migration requires the original links for `~/.config`, `~/.aws` and `~/.pi`
+and all selected links outside them. It stages copies with ditto, preserves
+local files and switches the three roots to real directories. The original
+checkout still contains private state. Keep it and `~/.bootstrap-dotfiles`
+private. Never add ignored files to Git.
+
+If apply fails, bootstrap restores the original links. After interruption
+or to roll back a migration, run `make dotfiles-restore` with apps closed.
+It moves the newer directories to `~/.bootstrap-dotfiles/*.after` (hidden
+names) and reinstates the old links. Reconcile later local edits there.
+Linked source edits remain in Git's working tree. A staging failure before
+the journal exists leaves the original links intact. Inspect and move the
+backup directory aside before retrying a restored or failed migration.
+Restore only covers the three migrated roots, not a fresh install.
 
 ## Acknowledgments
 
