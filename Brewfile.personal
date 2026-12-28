@@ -8,7 +8,6 @@ brew 'ampcode/tap/ampcode', trusted: true
 cask 'alfred'
 cask 'ampcode/tap/amp@beta', trusted: true
 cask 'android-studio'
-cask 'arc'
 cask 'bambu-studio'
 cask 'chatgpt'
 cask 'claude'

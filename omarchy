@@ -41,7 +41,9 @@ case "${1:-}" in
     exit "$failed"
     ;;
   install)
-    if (( ${#missing[@]} )); then
+    if [[ ${PACKAGE_BACKEND:-native} == mise ]]; then
+      /usr/bin/python3 -B mise_packages.py install
+    elif (( ${#missing[@]} )); then
       sudo pacman -S --needed "${missing[@]}"
     fi
     systemctl is-active --quiet docker.service docker.socket || sudo systemctl enable --now docker.socket

@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import mise_preview as preview
+import mise_packages as preview
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def packages(config):
-    return re.findall(r'^"([^"]+)"', config, re.M)
+def packages(keys):
+    return re.findall(r'^"([^"]+)"', preview.render(keys), re.M)
 
 
 class PreviewTests(unittest.TestCase):
@@ -28,10 +28,10 @@ class PreviewTests(unittest.TestCase):
                 if "unless" in line:
                     guards[key] = line.split("'")[3]
             with patch.object(Path, "is_dir", return_value=False):
-                self.assertCountEqual(packages(preview.configuration("darwin", profile, "")), expected)
+                self.assertCountEqual(packages(preview.selected("darwin", profile, "")), expected)
         self.assertEqual(preview.APPS, guards)
         with patch.object(Path, "is_dir", return_value=True):
-            actual = packages(preview.configuration("darwin", "personal", ""))
+            actual = packages(preview.selected("darwin", "personal", ""))
             self.assertCountEqual(actual, set(expected) - set(guards))
 
     def test_omarchy_profiles_and_existing_providers(self):
@@ -39,19 +39,19 @@ class PreviewTests(unittest.TestCase):
         base = re.search(r"^packages=\(([^)]+)\)", script, re.M)[1].split()
         extras = re.findall(r"packages\+=\(([^)]+)\)", script)
         with tempfile.TemporaryDirectory() as path:
-            full = packages(preview.configuration("linux", "workstation", path))
+            full = packages(preview.selected("linux", "workstation", path))
             self.assertCountEqual(full, ["pacman:" + p for p in base + extras])
             for tool in ("cargo", "just"):
                 binary = Path(path) / tool
                 binary.touch(mode=0o755)
-            worker = packages(preview.configuration("linux", "worker", path))
+            worker = packages(preview.selected("linux", "worker", path))
             self.assertCountEqual(worker, ["pacman:" + p for p in base])
-            self.assertCountEqual(packages(preview.configuration("linux", "workstation", path)),
+            self.assertCountEqual(packages(preview.selected("linux", "workstation", path)),
                                   worker + ["pacman:postgresql-libs"])
 
     def test_reject_wrong_platform_profile(self):
         with self.assertRaises(ValueError):
-            preview.configuration("linux", "personal", "")
+            preview.selected("linux", "personal", "")
 
     def test_make_targets_isolate_config_and_restrict_commands(self):
         with tempfile.TemporaryDirectory() as path:
@@ -70,3 +70,92 @@ echo "$@"
                                     ("mise-status", "bootstrap packages status")):
                 output = subprocess.check_output(["make", "-s", target], cwd=ROOT, env=env, text=True)
                 self.assertEqual(output.strip(), command)
+
+    def test_bundle_routes_only_unconditional_core_packages(self):
+        native = """tap 'org/tools', 'https://example.org/tools'
+brew 'org/tools/cli', trusted: true
+brew 'openssl'
+brew 'mise'
+brew 'mas'
+cask 'app' unless File.directory?('/Applications/App.app')
+mas 'Editor', id: 123
+brew 'new-unmirrored-formula'
+"""
+        keys = ["brew:git", "brew:org/tools/cli", "brew:openssl", "brew:mise",
+                "brew:mas", "brew-cask:app", "brew-cask:browser"]
+        managed, remaining = preview.split_bundle("brew 'git'\ncask 'browser'\n" + native, keys)
+        self.assertEqual(managed, ["brew:git"])
+        self.assertEqual(remaining, "cask 'browser'\n" + native)
+
+    def test_install_routes_and_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, script in {
+                "mise": """if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
+echo "$@" >> "$HOME/calls"
+cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
+if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi
+""",
+                "brew": 'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
+                        'if grep -q "mas .*TestFlight" "$HOME/calls"; then exit 17; fi',
+                "pacman": 'test "$*" = "-Q omarchy"',
+            }.items():
+                binary = root / name
+                binary.write_text("#!/bin/sh\n" + script + "\n")
+                binary.chmod(0o755)
+
+            def invoke(platform, action, fail="never"):
+                log = root / "calls"
+                log.write_text("")
+                env = dict(HOME=directory, PATH=directory + ":/usr/bin:/bin",
+                           BOOTSTRAP_PROFILE="personal", OMARCHY_PROFILE="workstation")
+                (root / "fail").write_text(fail)
+                code = """import sys, os, types
+import mise_packages
+sys.platform = sys.argv.pop(1)
+os.uname = lambda: types.SimpleNamespace(machine="arm64")
+mise_packages.main()
+"""
+                result = subprocess.run(["/usr/bin/python3", "-B", "-c", code, platform, action],
+                                        cwd=ROOT, env=env, capture_output=True, text=True)
+                return result.returncode, log.read_text()
+
+            status, calls = invoke("darwin", "dry-run")
+            self.assertEqual(status, 0)
+            self.assertIn("apply --manager brew --dry-run", calls)
+            self.assertNotIn("--yes", calls)
+            self.assertNotIn("bundle", calls)
+            self.assertNotIn("postinstall", calls)
+            status, calls = invoke("darwin", "install", "brew:git")
+            self.assertNotEqual(status, 0)
+            self.assertNotIn("bundle", calls)
+            status, calls = invoke("darwin", "install")
+            self.assertEqual(status, 0)
+            self.assertEqual(calls.count("bundle --verbose --file=-"), 2)
+            self.assertEqual(calls.count("postinstall librsvg"), 1)
+            self.assertIn("mas 'TestFlight'", calls)
+            self.assertIn("cask '1password-cli'", calls)
+            self.assertIn("cask 'alfred'", calls)
+            self.assertNotIn("brew-cask:", calls)
+            self.assertIn("brew 'openssl'", calls)
+            self.assertNotIn('"brew:openssl"', calls)
+            self.assertNotIn("brew 'git'", calls)
+            status, calls = invoke("linux", "install")
+            self.assertEqual(status, 0)
+            self.assertIn("apply --manager pacman --yes", calls)
+            self.assertIn('"pacman:postgresql-libs"', calls)
+            self.assertNotIn("brew", calls)
+
+    def test_openssl_alias_must_point_to_an_existing_versioned_keg(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory)
+            link = prefix / "opt/openssl"
+            link.parent.mkdir()
+            keg = prefix / "Cellar/openssl@4/4.1.1"
+            link.symlink_to(keg)
+            keys = ["brew:openssl", "brew:git"]
+            preview.resolve_openssl(keys, prefix)
+            self.assertEqual(keys[0], "brew:openssl")
+            keg.mkdir(parents=True)
+            preview.resolve_openssl(keys, prefix)
+            self.assertEqual(keys, ["brew:openssl@4", "brew:git"])

@@ -30,12 +30,17 @@ python-audit:
 	/usr/bin/python3 -B python_runtime.py audit
 
 brew:
+ifeq ($(PACKAGE_BACKEND),mise)
+	@test "$$(uname -s)" = Darwin || { echo "make brew requires macOS"; exit 1; }
+	/usr/bin/python3 -B mise_packages.py install
+else
 	brew bundle --verbose --file=./Brewfile
 ifeq ($(BOOTSTRAP_PROFILE),personal)
 	@# Personal apps shouldn't stop the bootstrap. mas fails when the App Store
 	@# is signed out, and one broken cask shouldn't block fish, signing or Rust.
 	brew bundle --verbose --file=./Brewfile.personal || \
 		printf '\nSome personal apps failed to install. Sign in to the App Store if mas apps failed, then run make brew again.\n'
+endif
 endif
 	$(MAKE) cli CLI_STAGE=apps || printf '\nRetry apps with BOOTSTRAP_PROFILE=$(BOOTSTRAP_PROFILE) make cli CLI_STAGE=apps.\n'
 
@@ -100,6 +105,6 @@ sim-janitor-uninstall:
 test:
 	/usr/bin/python3 -m unittest discover -s tests
 
-.PHONY: mise-plan mise-status
-mise-plan mise-status:
-	@/usr/bin/python3 -B mise_preview.py $(@:mise-%=%)
+.PHONY: mise-plan mise-status mise-dry-run
+mise-plan mise-status mise-dry-run:
+	@/usr/bin/python3 -B mise_packages.py $(@:mise-%=%)
