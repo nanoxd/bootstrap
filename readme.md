@@ -28,6 +28,18 @@ takes precedence over `BOOTSTRAP_BACKEND`. Omit overrides to return to the
 default. Package failures stop the base install so you can correct them
 before rerunning. Personal app failures remain best effort.
 
+## Bun
+
+Both platforms use mise for `bun` and `bunx`. Run `make bun` to install
+the global selection or default to 1.5.0 when none is configured. On macOS,
+bootstrap links both mise shims into `~/.local/bin` for noninteractive
+login shells and Fleet. Project pins still apply. Existing unrelated files
+are left in place and reported as conflicts.
+
+`make bun-audit` checks the mise binaries, shims and macOS links offline.
+Bootstrap leaves existing Homebrew copies linked for programs that call
+them by absolute path.
+
 ## Python
 
 uv installs the newest 3.15 patch it knows about using its experimental

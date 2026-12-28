@@ -74,7 +74,7 @@ case "${1:-}" in
         (cd "$HOME" && mise use -g "$1@$2")
       fi
     }
-    ensure_runtime bun 1.5.0
+    make bun
     ensure_runtime node 26
     if [[ ${OMARCHY_PROFILE:-worker} == workstation ]]; then
       ensure_runtime java temurin-21
