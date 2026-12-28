@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
-MINIMUM = (2026, 12, 16)
+MINIMUM = (2026, 12, 15)
 APPS = {
     "brew-cask:ardia": "/Applications/Ardia.app",
     "brew-cask:grok-bot": "/Applications/Grok Bot.app",
@@ -61,7 +61,7 @@ def main():
     config = configuration(sys.platform, profile, path)
     mise = shutil.which("mise", path=path)
     if not mise:
-        parser.error("Install mise 2026.12.16 or newer")
+        parser.error("Install mise 2026.12.15 or newer")
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(PATH=path, HOME=tmp, MISE_CONFIG_DIR=tmp, MISE_SYSTEM_CONFIG_DIR=tmp + "/etc",
                    MISE_CEILING_PATHS=tmp, MISE_SELF_UPDATE_AVAILABLE="0",
@@ -69,7 +69,7 @@ def main():
         version = subprocess.check_output([mise, "--version"], cwd=tmp, env=env, text=True)
         match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
         if not match or tuple(map(int, match.groups())) < MINIMUM:
-            parser.error("Install mise 2026.12.16 or newer")
+            parser.error("Install mise 2026.12.15 or newer")
         (Path(tmp) / "config.toml").write_text(config)
         command = ["plan", "--unprivileged"] if args.action == "plan" else ["packages", "status"]
         return subprocess.call([mise, "bootstrap", *command], cwd=tmp, env=env)

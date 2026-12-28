@@ -110,7 +110,7 @@ running services or account access.
 
 ### Preview packages with mise
 
-With mise 2026.12.16 or newer, compare the proposed package configuration
+With mise 2026.12.15 or newer, compare the proposed package configuration
 with the machine before migrating any installation steps.
 
 ```sh

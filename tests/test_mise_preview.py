@@ -57,7 +57,7 @@ class PreviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as path:
             tool = Path(path) / "mise"
             tool.write_text("""#!/bin/sh
-if [ "$1" = --version ]; then echo 2026.12.16; exit; fi
+if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
 test "$HOME" = "$MISE_CONFIG_DIR" && test -f "$HOME/config.toml" || exit 2
 test -z "$MISE_ENV" && test -z "$MISE_GLOBAL_CONFIG_FILE" || exit 3
 echo "$@"
