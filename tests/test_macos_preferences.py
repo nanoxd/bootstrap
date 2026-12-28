@@ -40,14 +40,22 @@ class MacDefaultsTests(unittest.TestCase):
                 'import sys\nsys.platform = "darwin"\n' +
                 (ROOT / "macos_preferences.py").read_text())
             for name in ("osascript", "killall", "defaults", "plistbuddy", "tput", "sysctl",
-                         "dirname", "mise"):
+                         "dirname", "mise", "mktemp", "rm"):
                 tool = home / name
                 tool.write_text("""#!/bin/sh
 case "${0##*/}" in
+  mktemp) echo "$HOME/snapshot" ;;
+  rm) /bin/rm "$@" ;;
   dirname) echo "$HOME" ;;
   sysctl) echo 12 ;;
   mise) echo "$*" >> "$HOME/log"; read result < "$HOME/result"; exit "$result" ;;
-  defaults|plistbuddy) echo "$*" >> "$HOME/log" ;;
+  defaults|plistbuddy)
+    echo "$*" >> "$HOME/log"
+    case "$1" in
+      export) echo preserved ;;
+      import) read marker; echo "imported $marker" >> "$HOME/log" ;;
+    esac ;;
+
 esac
 """)
                 tool.chmod(0o755)
@@ -69,3 +77,5 @@ esac
                     self.assertIn("autohide-time-modifier -float 0.4", calls)
                     self.assertIn("IDEBuildOperationMaxNumberOfConcurrentCompileTasks -int 12", calls)
                     self.assertIn("IconViewSettings:showItemInfo", calls)
+                    self.assertIn("imported preserved", calls)
+                    self.assertFalse((home / "snapshot").exists())

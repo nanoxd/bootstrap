@@ -130,16 +130,6 @@ substep_info "Show icons for hard drives, servers, and removable media on the de
   preference com.apple.finder ShowMountedServersOnDesktop -bool true
   preference com.apple.finder ShowRemovableMediaOnDesktop -bool true
 
-substep_info "Show Info on icon views"
-  plist_set ~/Library/Preferences/com.apple.finder.plist :DesktopViewSettings:IconViewSettings:showItemInfo bool true
-  plist_set ~/Library/Preferences/com.apple.finder.plist :FK_StandardViewSettings:IconViewSettings:showItemInfo bool true
-  plist_set ~/Library/Preferences/com.apple.finder.plist :StandardViewSettings:IconViewSettings:showItemInfo bool true
-
-substep_info "Sort by name"
-  plist_set ~/Library/Preferences/com.apple.finder.plist :DesktopViewSettings:IconViewSettings:arrangeBy string name
-  plist_set ~/Library/Preferences/com.apple.finder.plist :FK_StandardViewSettings:IconViewSettings:arrangeBy string name
-  plist_set ~/Library/Preferences/com.apple.finder.plist :StandardViewSettings:IconViewSettings:arrangeBy string name
-
 substep_info "Use list view in windows"
   preference com.apple.finder FXPreferredViewStyle -string "Nlsv"
 
@@ -149,6 +139,24 @@ substep_info "Keep folders on top when sorting"
 substep_info "Empty the Trash after 30 days and skip the confirmation"
   preference com.apple.finder FXRemoveOldTrashItems -bool true
   preference com.apple.finder WarnOnEmptyTrash -bool false
+
+# Edit a snapshot, then publish through the preferences service. Direct
+# edits to Finder's live plist can be overwritten by its cached defaults.
+finder_snapshot="$(mktemp "${TMPDIR:-/tmp}/bootstrap-finder.XXXXXX")"
+if [ -n "$finder_snapshot" ] && defaults export com.apple.finder - > "$finder_snapshot"; then
+  substep_info "Show Info on icon views"
+  plist_set "$finder_snapshot" :DesktopViewSettings:IconViewSettings:showItemInfo bool true
+  plist_set "$finder_snapshot" :FK_StandardViewSettings:IconViewSettings:showItemInfo bool true
+  plist_set "$finder_snapshot" :StandardViewSettings:IconViewSettings:showItemInfo bool true
+
+  substep_info "Sort by name"
+  plist_set "$finder_snapshot" :DesktopViewSettings:IconViewSettings:arrangeBy string name
+  plist_set "$finder_snapshot" :FK_StandardViewSettings:IconViewSettings:arrangeBy string name
+  plist_set "$finder_snapshot" :StandardViewSettings:IconViewSettings:arrangeBy string name
+
+  defaults import com.apple.finder - < "$finder_snapshot"
+fi
+[ -z "$finder_snapshot" ] || rm -f "$finder_snapshot"
 
 substep_info "Save to disk instead of iCloud"
   preference NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
