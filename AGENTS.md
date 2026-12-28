@@ -6,6 +6,12 @@ This file provides guidance to coding agents (Claude Code, Codex, and others) wh
 
 The Makefile dispatches install and audit to macOS or Omarchy. Keep macOS setup in setup and Linux provisioning in omarchy. Both use python_runtime.py for the user interpreter. On macOS it also writes a ~/.zprofile block that puts ~/.local/bin and Homebrew ahead of the order path_helper leaves, because agents run commands through `zsh -lc`. Run make python-audit to check login shell resolution, including that Homebrew precedes /usr/bin. Keep the system interpreter for bootstrap itself.
 
+On Apple Silicon and Omarchy, Make selects mise for packages, audit and
+optional Mac preferences. Keep `BOOTSTRAP_BACKEND=native` working for
+recovery. Mirror brew, cask and pacman changes in `provisioning/` and run
+`make test` for manifest parity. Keep casks under Homebrew so the audit
+can see receipts. The audit must stay offline and never install mise.
+
 ## Key Commands
 
 ### Full System Bootstrap

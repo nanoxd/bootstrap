@@ -1,0 +1,123 @@
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class BackendTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        for name in ("Makefile", "omarchy"):
+            shutil.copy(ROOT / name, self.home)
+        self.env = dict(HOME=tmp.name, PATH=tmp.name, OS_NAME="Darwin",
+                        CPU="arm64")
+        self.tool("uname", 'if [ "$1" = -s ]; then echo "$OS_NAME"; else echo "$CPU"; fi')
+        self.tool("brew", '''echo "brew $*" >> calls
+if [ "$*" = "install mise" ]; then
+  /bin/cp "$HOME/provider" "$HOME/mise"
+fi''')
+        self.tool("provider", 'echo "mise $*" >> calls')
+        self.tool("macOS", 'echo "preferences $MACOS_BACKEND" >> calls')
+        (self.home / "audit").write_text('import os; print("audit", os.environ["AUDIT_BACKEND"])')
+        for script in ("cli_installs.py", "python_runtime.py"):
+            (self.home / script).write_text("")
+        (self.home / "mise_packages.py").write_text(
+            'import subprocess, sys\nsubprocess.run(["mise", sys.argv[1]], check=True)\n')
+
+    def tool(self, name, body):
+        path = self.home / name
+        path.write_text("#!/bin/sh\nset -e\n" + body + "\n")
+        path.chmod(0o755)
+
+    def make(self, *args, **env):
+        log = self.home / "calls"
+        log.write_text("")
+        result = subprocess.run(["/usr/bin/make", "-s", *args], env=dict(self.env, **env),
+                                cwd=self.home, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return log.read_text().splitlines(), result.stdout
+
+    def test_first_and_repeat_mac_install(self):
+        calls, output = self.make("brew", "macOS", "audit")
+        self.assertEqual(calls, ["brew install mise", "mise install", "preferences mise"])
+        self.assertIn("audit mise", output)
+        self.assertEqual(self.make("brew")[0], ["mise install"])
+
+    def test_native_recovery_and_intel(self):
+        for env in (dict(BOOTSTRAP_BACKEND="native"), dict(CPU="x86_64")):
+            calls, output = self.make("brew", "macOS", "audit", **env)
+            self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "preferences native"])
+            self.assertIn("audit native", output)
+
+    def test_per_stage_override(self):
+        calls, output = self.make("brew", "macOS", "audit", PACKAGE_BACKEND="native")
+        self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "preferences mise"])
+        self.assertIn("audit mise", output)
+
+    def omarchy_tools(self):
+        # Only expose test executables, even on hosts with /usr/bin/mise.
+        self.tool("dirname", "echo .")
+        self.tool("pacman", 'test "$*" = "-Q omarchy"')
+        self.tool("sudo", '''echo "$*" >> calls
+/bin/cp "$HOME/provider" "$HOME/mise"''')
+        self.tool("systemctl", "exit 0")
+        self.tool("make", "exit 0")
+        for name in ("skl", "gh", "omabox", "t3"):
+            self.tool(name, "exit 0")
+
+    def test_omarchy_stages_missing_mise_before_packages(self):
+        self.omarchy_tools()
+        for expected in (["pacman -S --needed mise-bin", "mise install"], ["mise install"]):
+            log = self.home / "calls"
+            log.write_text("")
+            subprocess.run(["/bin/bash", "omarchy", "install"], cwd=self.home, check=True,
+                           env=dict(self.env, PATH=str(self.home)))
+            self.assertEqual(log.read_text().splitlines()[:len(expected)], expected)
+
+    def test_omabox_mirrors_on_install_and_repair(self):
+        self.omarchy_tools()
+        (self.home / "omabox").unlink()
+        for name in ("ln", "readlink"):
+            (self.home / name).symlink_to(shutil.which(name))
+        source = self.home / "dev/omabox/skill"
+        source.mkdir(parents=True)
+        shared, claude, codex = [
+            self.home / provider / "skills/omabox"
+            for provider in (".agents", ".claude", ".codex")]
+        for path in (shared, claude, codex):
+            path.parent.mkdir(parents=True)
+        self.tool("dev/omabox/install.sh", '''for provider in .agents .claude .codex; do
+  ln -s "$HOME/dev/omabox/skill" "$HOME/$provider/skills/omabox"
+done
+/bin/cp "$HOME/provider" "$HOME/omabox"''')
+
+        def install():
+            subprocess.run(["/bin/bash", "omarchy", "install"], cwd=self.home,
+                           check=True, env=self.env)
+
+        install()
+        self.assertEqual(shared.readlink(), source)
+        self.assertEqual(claude.readlink(), shared)
+        self.assertEqual(codex.readlink(), shared)
+        claude.unlink()
+        claude.symlink_to(source)
+        codex.unlink()
+        custom = self.home / "custom"
+        codex.symlink_to(custom)
+        self.tool("make", '''if [ "$1" = skills ]; then
+  test "$(readlink "$HOME/.claude/skills/omabox")" = "$HOME/.agents/skills/omabox"
+fi''')
+        install()
+        self.assertEqual(codex.readlink(), custom)
+        claude.unlink()
+        claude.parent.rmdir()
+        claude.parent.symlink_to(shared.parent)
+        self.tool("make", "exit 0")
+        install()
+        self.assertEqual(shared.readlink(), source)

@@ -7,6 +7,27 @@ this checkout and reapply it, or `make audit` to report drift. A full install
 can change packages, configuration and services. To update only Python, run
 `make python`. Verify with `make python-audit`.
 
+## Defaults and recovery
+
+Apple Silicon Macs and Omarchy use mise 2026.12.15 or newer for supported
+packages, offline audit checks and optional Mac preferences. The installer
+gets missing mise from Homebrew or pacman before applying packages. On
+Omarchy it also ensures system Python is present. The audit never installs
+prerequisites. If mise is too old, update it through its package manager
+or select the native path. Intel Macs retain the native Make targets.
+
+```sh
+BOOTSTRAP_BACKEND=native make audit     # inspect with the original checks
+BOOTSTRAP_BACKEND=native make install   # retry with the original installers
+```
+
+Native mode still uses mise for development runtimes. It leaves installed
+packages in place. You can override one stage with `PACKAGE_BACKEND`,
+`AUDIT_BACKEND` or `MACOS_BACKEND`. Each accepts `native` or `mise` and
+takes precedence over `BOOTSTRAP_BACKEND`. Omit overrides to return to the
+default. Package failures stop the base install so you can correct them
+before rerunning. Personal app failures remain best effort.
+
 ## Python
 
 uv installs the newest 3.15 patch it knows about using its experimental
@@ -89,13 +110,13 @@ To preview the subset of preferences supported by mise, run
 `make mise-macos-status` or `make mise-macos-dry-run`. Both accept
 `BOOTSTRAP_PROFILE=personal`. Neither closes apps or changes preferences.
 
-Use `MACOS_BACKEND=mise make macOS` to apply the full preference set with
+By default, `make macOS` applies the full preference set with
 mise handling the literal `preference` declarations in `macOS`. The script
 generates a temporary configuration from those declarations and retries
 them with native writes if mise fails. It still closes System Settings and
 restarts the same apps as the default path. Host-specific writes, nested
 Finder keys, the CPU count and the floating-point Dock timing stay native.
-Omit `MACOS_BACKEND` to use the original installer. Package selection and
+Use `MACOS_BACKEND=native` for native writes only. Package selection and
 service installation are independent of this option.
 
 It does exclude folders that churn but don't need indexing, such as caches,
@@ -123,10 +144,6 @@ running services or account access.
 
 ### Audit with mise on macOS and Omarchy
 
-Run `AUDIT_BACKEND=mise make audit` with mise 2026.12.15 or newer.
-The existing profile variables apply. This option is independent of the
-installation backend. Omit it for the original audit.
-
 The audit uses offline JSON status in a temporary configuration. On macOS
 it compares core formulae with Homebrew records and checks the 43 supported
 preferences in one batch. Homebrew still supplies cask receipts, taps,
@@ -138,15 +155,15 @@ Missing or conflicting inventory results, unavailable managers and invalid
 responses fail the audit. Ordinary Mac drift remains informational. Missing
 Omarchy prerequisites still fail. The audit never applies a mise plan.
 
-### Preview and try package installation with mise
+### Preview package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration
-with the machine before migrating any installation steps.
+with the machine before installing.
 
 ```sh
 make mise-plan                         # proposed changes
 make mise-status                       # individual package states
-make mise-dry-run                      # preview the opt-in installation split
+make mise-dry-run                      # preview which installer handles each package
 BOOTSTRAP_PROFILE=personal make mise-plan   # macOS
 OMARCHY_PROFILE=workstation make mise-plan  # Omarchy
 ```
@@ -163,14 +180,6 @@ The plan and status targets inspect the full mirrored inventory, including
 packages that stay with Homebrew. They follow an installed versioned OpenSSL
 keg through its Homebrew opt link.
 
-On an existing Apple Silicon Mac or Omarchy host with mise and system Python
-already installed, opt in per command. These commands change the machine.
-
-```sh
-PACKAGE_BACKEND=mise make brew       # macOS packages and standalone apps
-PACKAGE_BACKEND=mise make install    # full setup on either platform
-```
-
 On macOS, mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles all casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
@@ -178,11 +187,9 @@ mise itself, mas and App Store purchases. Personal package failures remain
 best effort. On Omarchy, mise applies the selected pacman packages. Runtime,
 service and standalone installer steps are unchanged.
 
-Omit `PACKAGE_BACKEND` to use the original installers, including on fresh
-machines. This does not undo previously installed packages. Keep the native
-lists and `provisioning/` tables in sync until fresh and repeat installations
-have been verified on disposable hosts. Use `{}` for any installed version
-and run `make test` to verify parity. Use `make audit` for local checks.
+Keep the native lists and `provisioning/` tables in sync for recovery and
+audit checks. Use `{}` for any installed version and run `make test` to
+verify parity.
 
 ### Agent skills
 

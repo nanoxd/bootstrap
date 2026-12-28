@@ -15,21 +15,29 @@ case "${OMARCHY_PROFILE:-worker}" in
   workstation) packages+=(postgresql-libs) ;;
   *) echo "Unknown OMARCHY_PROFILE (worker or workstation)" >&2; exit 1 ;;
 esac
-missing=()
-if [[ ${1:-} != audit || ${AUDIT_BACKEND:-native} != mise ]]; then
+# Keep direct invocation consistent with make, including the final audit.
+export BOOTSTRAP_BACKEND="${BOOTSTRAP_BACKEND:-mise}"
+package_backend="${PACKAGE_BACKEND:-$BOOTSTRAP_BACKEND}"
+audit_backend="${AUDIT_BACKEND:-$BOOTSTRAP_BACKEND}"
+
+missing_packages() {
+  missing=()
   for package in "${packages[@]}"; do
     pacman -Q "$package" >/dev/null 2>&1 || missing+=("$package")
   done
-fi
+}
 
 case "${1:-}" in
   audit)
     failed=0
-    if [[ ${AUDIT_BACKEND:-native} == mise ]]; then
+    if [[ $audit_backend == mise ]]; then
       /usr/bin/python3 -B mise_audit.py "${packages[@]}" || failed=1
-    elif (( ${#missing[@]} )); then
-      echo "Missing packages: ${missing[*]}"
-      failed=1
+    else
+      missing_packages
+      if (( ${#missing[@]} )); then
+        echo "Missing packages: ${missing[*]}"
+        failed=1
+      fi
     fi
     for tool in bun node cargo rustc just gh uv docker skl t3 omabox; do
       command -v "$tool" || { echo "Missing $tool"; failed=1; }
@@ -45,10 +53,19 @@ case "${1:-}" in
     exit "$failed"
     ;;
   install)
-    if [[ ${PACKAGE_BACKEND:-native} == mise ]]; then
+    if [[ $package_backend == mise ]]; then
+      prerequisites=()
+      [[ -x /usr/bin/python3 ]] || prerequisites+=(python)
+      command -v mise >/dev/null || prerequisites+=(mise-bin)
+      if (( ${#prerequisites[@]} )); then
+        sudo pacman -S --needed "${prerequisites[@]}"
+      fi
       /usr/bin/python3 -B mise_packages.py install
-    elif (( ${#missing[@]} )); then
-      sudo pacman -S --needed "${missing[@]}"
+    else
+      missing_packages
+      if (( ${#missing[@]} )); then
+        sudo pacman -S --needed "${missing[@]}"
+      fi
     fi
     systemctl is-active --quiet docker.service docker.socket || sudo systemctl enable --now docker.socket
     # Preserve existing global version choices.
@@ -69,6 +86,20 @@ case "${1:-}" in
       cargo install --locked --git https://github.com/nanoxd/skl --tag v0.5.0
     fi
     gh auth status || gh auth login
+    # Omabox setup links providers directly to its checkout. The agent-config
+    # mirror expects the shared link as the immediate target on the next sync.
+    mirror_omabox() {
+      local shared="$HOME/.agents/skills/omabox" source="$HOME/dev/omabox/skill" link
+      [[ -d $source && -L $shared && $(readlink "$shared") == "$source" ]] || return 0
+      for link in "$HOME"/{.claude,.codex}/skills/omabox; do
+        # A provider can already share the entire skills directory.
+        [[ -L ${link%/*} || ${link%/*} -ef ${shared%/*} ]] && continue
+        if [[ -L $link && $(readlink "$link") == "$source" ]]; then
+          ln -sfn "$shared" "$link"
+        fi
+      done
+    }
+    mirror_omabox
     make agent-config
     if [[ ! -e "${SKL_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/skl}/profile" ]]; then
       skl profile set "${BOOTSTRAP_PROFILE:-server}"
@@ -79,6 +110,7 @@ case "${1:-}" in
         git clone https://github.com/diogochaves/omabox "$HOME/dev/omabox"
       fi
       (cd "$HOME/dev/omabox" && ./install.sh)
+      mirror_omabox
     fi
     command -v t3 >/dev/null || { echo "Install and sign in to T3 Code, then rerun make install." >&2; exit 1; }
     make t3-fleet

@@ -61,7 +61,7 @@ esac''')
 
     def audit(self, profile="server", **env):
         return subprocess.run(["/usr/bin/python3", "-B", str(self.script), profile],
-                              cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home), **env},
+                              cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home), "AUDIT_BACKEND": "native", **env},
                               capture_output=True, text=True)
 
     def test_desktop_drift_is_read_only(self):
