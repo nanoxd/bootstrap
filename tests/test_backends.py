@@ -60,7 +60,7 @@ fi''')
         self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "preferences mise"])
         self.assertIn("audit mise", output)
 
-    def test_omarchy_stages_missing_mise_before_packages(self):
+    def omarchy_tools(self):
         # Only expose test executables, even on hosts with /usr/bin/mise.
         self.tool("dirname", "echo .")
         self.tool("pacman", 'test "$*" = "-Q omarchy"')
@@ -70,9 +70,54 @@ fi''')
         self.tool("make", "exit 0")
         for name in ("skl", "gh", "omabox", "t3"):
             self.tool(name, "exit 0")
+
+    def test_omarchy_stages_missing_mise_before_packages(self):
+        self.omarchy_tools()
         for expected in (["pacman -S --needed mise-bin", "mise install"], ["mise install"]):
             log = self.home / "calls"
             log.write_text("")
             subprocess.run(["/bin/bash", "omarchy", "install"], cwd=self.home, check=True,
                            env=dict(self.env, PATH=str(self.home)))
             self.assertEqual(log.read_text().splitlines()[:len(expected)], expected)
+
+    def test_omabox_mirrors_on_install_and_repair(self):
+        self.omarchy_tools()
+        (self.home / "omabox").unlink()
+        for name in ("ln", "readlink"):
+            (self.home / name).symlink_to(shutil.which(name))
+        source = self.home / "dev/omabox/skill"
+        source.mkdir(parents=True)
+        shared, claude, codex = [
+            self.home / provider / "skills/omabox"
+            for provider in (".agents", ".claude", ".codex")]
+        for path in (shared, claude, codex):
+            path.parent.mkdir(parents=True)
+        self.tool("dev/omabox/install.sh", '''for provider in .agents .claude .codex; do
+  ln -s "$HOME/dev/omabox/skill" "$HOME/$provider/skills/omabox"
+done
+/bin/cp "$HOME/provider" "$HOME/omabox"''')
+
+        def install():
+            subprocess.run(["/bin/bash", "omarchy", "install"], cwd=self.home,
+                           check=True, env=self.env)
+
+        install()
+        self.assertEqual(shared.readlink(), source)
+        self.assertEqual(claude.readlink(), shared)
+        self.assertEqual(codex.readlink(), shared)
+        claude.unlink()
+        claude.symlink_to(source)
+        codex.unlink()
+        custom = self.home / "custom"
+        codex.symlink_to(custom)
+        self.tool("make", '''if [ "$1" = skills ]; then
+  test "$(readlink "$HOME/.claude/skills/omabox")" = "$HOME/.agents/skills/omabox"
+fi''')
+        install()
+        self.assertEqual(codex.readlink(), custom)
+        claude.unlink()
+        claude.parent.rmdir()
+        claude.parent.symlink_to(shared.parent)
+        self.tool("make", "exit 0")
+        install()
+        self.assertEqual(shared.readlink(), source)
