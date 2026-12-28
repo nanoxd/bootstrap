@@ -12,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent / "provisioning"
 MINIMUM = (2026, 12, 15)
 APPS = {
+    "brew-cask:chatgpt": "/Applications/ChatGPT.app",
     "brew-cask:ardia": "/Applications/Ardia.app",
     "brew-cask:grok-bot": "/Applications/Grok Bot.app",
     "brew-cask:rex-app@snapshot": "/Applications/Rex.app",
