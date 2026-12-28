@@ -99,3 +99,7 @@ sim-janitor-uninstall:
 
 test:
 	/usr/bin/python3 -m unittest discover -s tests
+
+.PHONY: mise-plan mise-status
+mise-plan mise-status:
+	@/usr/bin/python3 -B mise_preview.py $(@:mise-%=%)

@@ -1,0 +1,14 @@
+[bootstrap.packages]
+"pacman:base-devel" = {}
+"pacman:git" = {}
+"pacman:github-cli" = {}
+"pacman:mise-bin" = {}
+"pacman:uv" = {}
+"pacman:python" = {}
+"pacman:docker" = {}
+"pacman:docker-compose" = {}
+"pacman:docker-buildx" = {}
+"pacman:ripgrep" = {}
+"pacman:tailscale" = {}
+"pacman:rust" = {}
+"pacman:just" = {}
