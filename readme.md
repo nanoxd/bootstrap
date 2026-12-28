@@ -108,7 +108,7 @@ the unavailable checks. The audit doesn't install, update or remove anything.
 It checks presence, without verifying package versions, repository contents,
 running services or account access.
 
-### Preview packages with mise
+### Preview and try package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration
 with the machine before migrating any installation steps.
@@ -116,6 +116,7 @@ with the machine before migrating any installation steps.
 ```sh
 make mise-plan                         # proposed changes
 make mise-status                       # individual package states
+make mise-dry-run                      # preview the opt-in installation split
 BOOTSTRAP_PROFILE=personal make mise-plan   # macOS
 OMARCHY_PROFILE=workstation make mise-plan  # Omarchy
 ```
@@ -126,19 +127,31 @@ The preview skips guarded casks when their apps exist and respects existing
 Cargo and just providers on Omarchy. It runs in a temporary mise configuration
 and may fetch cask metadata. Neither target applies changes.
 
-Keep the Brewfiles and Omarchy package lists authoritative. Update the
-matching TOML entries alongside them and run `make test` to check parity.
-Use `{}` for any installed version. Tap setup and trust, App Store IDs,
-Cargo crates, runtime versions and standalone installers stay with the
-existing scripts. Use `make audit` for local checks, including Homebrew
-aliases that mise may report as missing (for example `openssl@4` for
-`openssl`). An unknown result means mise could not check the package.
+The dry run asks mise to preview package installation. On macOS it also
+prints the remaining Homebrew Bundle declarations without evaluating them.
+The plan and status targets inspect the full mirrored inventory, including
+packages that stay with Homebrew. They follow an installed versioned OpenSSL
+keg through its Homebrew opt link.
 
-Compare both profiles on each platform before moving installation to mise.
-Resolve discrepancies first, then migrate machine settings and audit checks
-separately. Keep the existing entry points until fresh installs and repeat
-runs pass on disposable hosts. To stop using this preview, omit the two
-optional targets. There is no machine configuration to undo.
+On an existing Apple Silicon Mac or Omarchy host with mise and system Python
+already installed, opt in per command. These commands change the machine.
+
+```sh
+PACKAGE_BACKEND=mise make brew       # macOS packages and standalone apps
+PACKAGE_BACKEND=mise make install    # full setup on either platform
+```
+
+On macOS, mise installs missing unconditional first-party formulae and casks.
+Homebrew Bundle still handles taps, trusted packages, guarded apps, OpenSSL,
+mise itself, mas and App Store purchases. Personal package failures remain
+best effort. On Omarchy, mise applies the selected pacman packages. Runtime,
+service and standalone installer steps are unchanged.
+
+Omit `PACKAGE_BACKEND` to use the original installers, including on fresh
+machines. This does not undo previously installed packages. Keep the native
+lists and `provisioning/` tables in sync until fresh and repeat installations
+have been verified on disposable hosts. Use `{}` for any installed version
+and run `make test` to verify parity. Use `make audit` for local checks.
 
 ### Agent skills
 
