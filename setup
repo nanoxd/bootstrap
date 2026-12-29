@@ -106,45 +106,8 @@ if ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
   sudo xcodebuild -runFirstLaunch
 fi
 
-export DOTFILES_BACKEND="${DOTFILES_BACKEND:-${BOOTSTRAP_BACKEND:-mise}}"
 make cli CLI_STAGE=early
 rustup component add rust-analyzer rustfmt clippy
-
-# Prints "name<TAB>target" for each link the dotfiles make on macOS.
-dotfile_mappings() {
-  awk -F' = ' '
-    /^\[/ { section = $0; next }
-    /^#/ || NF != 2 { next }
-    section == "[general]" || section == "[darwin]" {
-      gsub(/"/, "", $1); gsub(/"/, "", $2); print $1 "\t" $2
-    }' "$DOTFILES/.mappings"
-}
-
-# dot link renames anything already sitting at a link target, so a ~/.config
-# that an app created first would lose its contents, such as gh's login.
-# Merge those directories into the repo without overwriting tracked files, then
-# move the originals aside so dot can link in their place.
-make_room_for_dotfiles() {
-  local name target source backup
-
-  dotfile_mappings | while IFS="$(printf '\t')" read -r name target; do
-    target="$HOME/${target#\~/}"
-    source="$DOTFILES/$name"
-
-    if [ -L "$target" ] || [ ! -e "$target" ] || [ ! -e "$source" ]; then
-      continue
-    fi
-
-    if [ -d "$target" ] && [ -d "$source" ]; then
-      fancy_echo "Merging existing %s into the dotfiles ..." "$target"
-      rsync -a --ignore-existing "$target/" "$source/"
-    fi
-
-    backup="$target.pre-dotfiles.$(date +%Y%m%d%H%M%S)"
-    fancy_echo "Moving existing %s to %s ..." "$target" "$backup"
-    mv "$target" "$backup"
-  done
-}
 
 # Cloned over HTTPS because the SSH key isn't on GitHub yet. git-signing needs
 # user.email from these dotfiles, so it runs later and the remote switches to
@@ -153,13 +116,8 @@ fancy_echo "Linking dotfiles ..."
 if [ ! -d "$DOTFILES" ]; then
   git clone "https://github.com/$DOTFILES_REPO.git" "$DOTFILES"
 fi
-if [ -f "$HOME/.bootstrap-dotfiles/active" ] || [ -f "$HOME/.bootstrap-dotfiles/pending" ] || [ "${DOTFILES_BACKEND:-}" = mise ]; then
-  command -v mise >/dev/null || brew install mise
-  make dotfiles
-else
-  make_room_for_dotfiles
-  dot link
-fi
+command -v mise >/dev/null || brew install mise
+make dotfiles
 
 fancy_echo "Updating Homebrew formulas ..."
 brew update

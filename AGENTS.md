@@ -19,7 +19,7 @@ Use `make macOS` only when applying preferences is requested.
 For default mise dotfiles, `dotfiles.py` validates literal declarations in
 the dotfiles checkout’s `deploy/config*.toml` and selects mise environments. Keep the isolation from live mise
 configuration and test migration and recovery only in disposable homes.
-Never run the legacy linker over an active or interrupted migration.
+All package backends use mise for dotfiles. Preserve migration and restore for old directory links.
 
 ## Key Commands
 

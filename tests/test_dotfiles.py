@@ -91,19 +91,6 @@ class DotfilesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected configuration"):
             entries(self.repo, self.home, "darwin", "server")
 
-    def test_backend_selection(self):
-        command = [sys.executable, "-B", "-c",
-                   "import cli_installs; print([i.name for i in cli_installs.selected('server')])"]
-        env = dict(HOME=str(self.home), PATH=os.environ["PATH"])
-        self.assertNotIn("'dot'", subprocess.check_output(command, env=env, text=True))
-        env["DOTFILES_BACKEND"] = "native"
-        self.assertIn("'dot'", subprocess.check_output(command, env=env, text=True))
-        (self.home / ".bootstrap-dotfiles").mkdir()
-        (self.home / ".bootstrap-dotfiles/active").touch()
-        result = subprocess.check_output(command, env=env, text=True)
-        self.assertNotIn("'dot'", result)
-        self.assertIn("'rustup'", result)
-
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
     def test_failed_apply_restores_all_links(self):
         for name in ("aws", "pi", "config"):

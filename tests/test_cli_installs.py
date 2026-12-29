@@ -13,7 +13,7 @@ class CliInstallTests(unittest.TestCase):
         self.log = self.home / "commands"
         self.bin = self.home / "bin"
         self.bin.mkdir()
-        # A system uv or Graphviz dot would skip the fresh-install paths.
+        # A system uv would skip the fresh-install paths.
         for command in ("make", "env", "uname", "sh", "bash", "cat", "mkdir", "cp"):
             (self.bin / command).symlink_to(shutil.which(command))
         for name in ("Makefile", "cli_installs.py"):
@@ -45,11 +45,6 @@ cp /usr/bin/true "$HOME/.local/bin/$name"
 SCRIPT
 exit "${DOWNLOAD_STATUS:-0}"
 """)
-        self.tool("cargo", """
-test -x "$HOME/.cargo/bin/rustup" || exit 1
-echo "$*" >> "$HOME/commands"
-cp /usr/bin/true "$HOME/.cargo/bin/dot"
-""")
 
     def tool(self, name, body):
         path = self.bin / name
@@ -60,26 +55,13 @@ cp /usr/bin/true "$HOME/.cargo/bin/dot"
         return subprocess.run(["make", "cli", *options], cwd=self.home, capture_output=True, text=True,
                               env=dict(HOME=str(self.home), PATH=str(self.bin), **env))
 
-    def test_mise_default_and_interrupted_migration_skip_legacy_linker(self):
-        result = self.cli("CLI_STAGE=early", "BOOTSTRAP_BACKEND=mise")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.home / ".cargo/bin/dot").exists())
-        state = self.home / ".bootstrap-dotfiles"
-        state.mkdir()
-        (state / "pending").touch()
-        result = self.cli("CLI_STAGE=early", "DOTFILES_BACKEND=native")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.home / ".cargo/bin/dot").exists())
-
     def test_fresh_server_then_rerun_preserves_installs(self):
-        result = self.cli("DOTFILES_BACKEND=native")
+        result = self.cli("BOOTSTRAP_BACKEND=native")
         self.assertEqual(result.returncode, 0, result.stderr)
-        again = self.cli("DOTFILES_BACKEND=native")
+        again = self.cli("BOOTSTRAP_BACKEND=native")
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertEqual(self.log.read_text().splitlines(), [
             "https://sh.rustup.rs", "executed",
-            "install --locked --git https://github.com/ubnt-intrepid/dot.git "
-            "--rev 42504955722ca148a6749a7e02b70bb9fe760e7e",
             "https://chatgpt.com/codex/install.sh", "executed",
             "https://claude.ai/install.sh", "executed",
             "https://astral.sh/uv/install.sh", "executed",

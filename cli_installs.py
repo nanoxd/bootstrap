@@ -50,9 +50,6 @@ INSTALLERS = (
     Installer("rustup", "early", "~/.cargo/bin/rustup",
               ("sh", "{script}", "-y", "--no-modify-path", "--default-toolchain", "stable"),
               "https://sh.rustup.rs"),
-    Installer("dot", "early", "dot",
-              ("cargo", "install", "--locked", "--git", "https://github.com/ubnt-intrepid/dot.git",
-               "--rev", "42504955722ca148a6749a7e02b70bb9fe760e7e")),
     Installer("muse", "apps", "/Applications/Muse.app",
               (sys.executable, "-B", str(Path(__file__).with_name("install-muse"))), personal=True),
     Installer("codex", "tools", "~/.local/bin/codex",
@@ -67,11 +64,7 @@ INSTALLERS = (
 
 
 def selected(profile):
-    mise_dot = (os.getenv("DOTFILES_BACKEND", os.getenv("BOOTSTRAP_BACKEND", "mise")) == "mise" or
-                (Path.home() / ".bootstrap-dotfiles/pending").exists() or
-                (Path.home() / ".bootstrap-dotfiles/active").is_file())
-    return [item for item in INSTALLERS if (not item.personal or profile == "personal")
-            and not (mise_dot and item.name == "dot")]
+    return [item for item in INSTALLERS if not item.personal or profile == "personal"]
 
 
 def main():

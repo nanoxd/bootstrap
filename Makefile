@@ -4,14 +4,12 @@ BOOTSTRAP_PROFILE ?= server
 # Intel Macs retain native Homebrew. Pass the same selection to nested makes.
 HOST_PLATFORM := $(shell uname -s)-$(shell uname -m)
 BOOTSTRAP_BACKEND ?= $(if $(filter Darwin-x86_64,$(HOST_PLATFORM)),native,mise)
-DOTFILES_BACKEND ?= $(BOOTSTRAP_BACKEND)
-export DOTFILES_BACKEND
 PACKAGE_BACKEND ?= $(BOOTSTRAP_BACKEND)
 AUDIT_BACKEND ?= $(BOOTSTRAP_BACKEND)
 MACOS_BACKEND ?= $(BOOTSTRAP_BACKEND)
 export BOOTSTRAP_BACKEND PACKAGE_BACKEND AUDIT_BACKEND MACOS_BACKEND
-BACKENDS := $(DOTFILES_BACKEND) $(BOOTSTRAP_BACKEND) $(PACKAGE_BACKEND) $(AUDIT_BACKEND) $(MACOS_BACKEND)
-ifneq ($(words $(filter native mise,$(BACKENDS))),5)
+BACKENDS := $(BOOTSTRAP_BACKEND) $(PACKAGE_BACKEND) $(AUDIT_BACKEND) $(MACOS_BACKEND)
+ifneq ($(words $(filter native mise,$(BACKENDS))),4)
 $(error Each backend must be mise or native)
 endif
 CLI_STAGE ?= all
@@ -23,13 +21,13 @@ install:
 	./omarchy install
 
 audit:
-	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-audit || status=1; fi; exit $$status
+	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; $(MAKE) dotfiles-audit || status=1; exit $$status
 else
 install:
 	./setup
 
 audit:
-	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-audit || status=1; fi; exit $$status
+	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; $(MAKE) dotfiles-audit || status=1; exit $$status
 endif
 
 update:
@@ -170,7 +168,7 @@ else
 	@command -v skl >/dev/null || /usr/bin/python3 -B mise_tools.py skl --dry-run
 endif
 endif
-	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || { test "$(DOTFILES_BACKEND)" = mise && test -d "$(HOME)/.dotfiles"; }; then $(MAKE) dotfiles-plan; fi
+	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test -d "$(HOME)/.dotfiles"; then $(MAKE) dotfiles-plan; fi
 ifeq ($(shell uname -s),Darwin)
 	@if ./mise-bootstrap macos command-line-tools apply --help >/dev/null 2>&1; then ./mise-bootstrap macos command-line-tools apply --dry-run; fi
 	@./mise-bootstrap firewall apply --dry-run

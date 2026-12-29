@@ -353,8 +353,7 @@ BOOTSTRAP_PROFILE=personal make cli CLI_ITEM=muse
 ```
 
 The installer list in `cli_installs.py` also supplies the presence checks for
-`make audit`. During full setup, the `early` stage installs rustup and the
-pinned dotfiles helper only for legacy installs. The `apps` stage runs from
+`make audit`. During full setup, the `early` stage installs rustup. The `apps` stage runs from
 `make brew` and includes Muse on personal Macs. The `tools` stage runs after
 mise and installs Codex, Claude Code and the uv fallback. To retry a stage,
 use `make cli CLI_STAGE=tools` with the appropriate profile.
@@ -479,8 +478,7 @@ brew bundle dump --force --file=./Brewfile
 
 ### Dotfiles
 
-Fresh Apple Silicon and Omarchy installs use mise by default. Native Mac
-recovery retains [dot](https://github.com/ubnt-intrepid/dot). Use a [dotfiles](https://github.com/nanoxd/dotfiles) checkout
+All profiles use mise for dotfiles, including native package recovery. Use a [dotfiles](https://github.com/nanoxd/dotfiles) checkout
 with `deploy/config.toml` in `~/.dotfiles`. Bootstrap never pulls over local edits.
 Use mise 2026.12.16 or newer. The pilot TSV alone is insufficient. Install
 the matching dotfiles release first and leave existing local edits intact.
