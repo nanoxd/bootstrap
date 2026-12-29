@@ -35,6 +35,11 @@ MAC_DEVELOPER = {
     "pi-coding-agent": "pi",
     "fd": "fd",
     "ripgrep": "ripgrep",
+    "fzf": "fzf",
+    "zoxide": "zoxide",
+    "starship": "starship",
+    "sheldon": "sheldon",
+    "eza": "eza",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {

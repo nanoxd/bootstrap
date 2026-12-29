@@ -82,6 +82,11 @@ class PreviewTests(unittest.TestCase):
                         "pi-coding-agent",
                         "fd",
                         "ripgrep",
+                        "fzf",
+                        "zoxide",
+                        "starship",
+                        "sheldon",
+                        "eza",
                         "stylua",
                         "hyperfine",
                         "oxipng",
@@ -193,7 +198,7 @@ case "$1" in
       else echo '[]'; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -279,6 +284,16 @@ mise_packages.main()
             self.assertNotIn("brew 'fd'", calls)
             self.assertIn("ls --global --json ripgrep", calls)
             self.assertNotIn("brew 'ripgrep'", calls)
+            self.assertIn("ls --global --json fzf", calls)
+            self.assertNotIn("brew 'fzf'", calls)
+            self.assertIn("ls --global --json zoxide", calls)
+            self.assertNotIn("brew 'zoxide'", calls)
+            self.assertIn("ls --global --json starship", calls)
+            self.assertNotIn("brew 'starship'", calls)
+            self.assertIn("ls --global --json sheldon", calls)
+            self.assertNotIn("brew 'sheldon'", calls)
+            self.assertIn("ls --global --json eza", calls)
+            self.assertNotIn("brew 'eza'", calls)
             self.assertIn("ls --global --json task", calls)
             self.assertNotIn("brew 'go-task'", calls)
             self.assertIn("ls --global --json github:nanoxd/skl", calls)
