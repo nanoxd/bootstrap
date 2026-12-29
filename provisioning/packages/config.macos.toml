@@ -13,11 +13,12 @@
 "brew:go-task" = {}
 "brew:leostera/cargo-gc/cargo-gc" = { env = "bundle" }
 "brew:cargo-update" = {}
-"brew:cargo-nextest" = {}
+"brew:cargo-nextest" = { env = "native" }
 "brew:cargo-outdated" = {}
 "brew:lua" = {}
 "brew:stylua" = {}
-"brew:uv" = {}
+"brew:uv" = { env = "native" }
+"brew:shellcheck" = { env = "native" }
 "brew:mise" = { env = "bundle" }
 "brew:bash" = {}
 "brew:fish" = {}
@@ -74,10 +75,10 @@
 "brew:oxipng" = {}
 "brew:potrace" = {}
 "brew:aria2" = {}
-"brew:swiftformat" = {}
-"brew:swiftlint" = {}
-"brew:xcbeautify" = {}
-"brew:xcsift" = {}
+"brew:swiftformat" = { env = "native" }
+"brew:swiftlint" = { env = "native" }
+"brew:xcbeautify" = { env = "native" }
+"brew:xcsift" = { env = "native" }
 "brew:xclogparser" = {}
 "brew:create-dmg" = {}
 "brew:xcodes" = {}

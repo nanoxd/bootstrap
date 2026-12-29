@@ -58,7 +58,7 @@ def openssl_env(path):
 
 
 def core_formula(name):
-    return "/" not in name and name not in ("openssl", "mise", "mas")
+    return "/" not in name and name not in ("openssl", "mise", "mas", *mise_tools.MAC_DEVELOPER)
 
 
 def split_bundle(source, group):
@@ -75,6 +75,8 @@ def split_bundle(source, group):
         # Keep casks, aliases and mise itself in Bundle.
         match = re.fullmatch(r"brew '([a-zA-Z0-9@+_.-]+)'", line)
         if match:
+            if match[1] in mise_tools.MAC_DEVELOPER:
+                continue
             key = f"brew:{match[1]}"
             if core_formula(match[1]) and f'"{key}" = {{}}' in manifest:
                 managed.append(key)
@@ -219,6 +221,7 @@ def main():
     else:
         run(None, ["plan", "--unprivileged"] if args.action == "plan" else ["packages", "status"])
     if sys.platform == "darwin" and args.action == "install":
+        mise_tools.install("developer", preview=False)
         mise_tools.install("arbitre", preview=False)
     if sys.platform == "darwin" and profile == "personal":
         app_store(mise, args.action, env)

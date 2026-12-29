@@ -10,7 +10,11 @@ from mise_shims import ensure_shims
 
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
+PORTABLE = ("uv", "shellcheck", "cargo-nextest")
+MAC_DEVELOPER = PORTABLE + ("swiftlint", "swiftformat", "xcbeautify", "xcsift")
 TOOLS = {
+    "portable": PORTABLE,
+    "developer": MAC_DEVELOPER,
     "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
     "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": ("cargo:https://github.com/nanoxd/skl",),
@@ -67,6 +71,8 @@ def install(profile, preview, directory=None):
         commands = [executable(tool) for tool in TOOLS[profile]]
         if profile == "bun":
             commands.append("bunx")
+        if "uv" in commands:
+            commands.append("uvx")
         if profile == "python":
             commands.append("python3")
         ensure_shims(home, data, commands, directory)

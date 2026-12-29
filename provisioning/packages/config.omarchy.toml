@@ -3,7 +3,7 @@
 "pacman:git" = {}
 "pacman:github-cli" = {}
 "pacman:mise-bin" = {}
-"pacman:uv" = {}
+"pacman:uv" = { env = "native" }
 "pacman:python" = {}
 "pacman:docker" = {}
 "pacman:docker-compose" = {}

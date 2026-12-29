@@ -24,6 +24,7 @@ brew 'lua'
 brew 'stylua'
 
 brew 'uv'
+brew 'shellcheck'
 
 # Version Manager
 brew 'mise'

@@ -98,6 +98,14 @@ esac''')
         self.assertIn("Missing: new", result.stdout)
         self.assertNotIn("Missing: apps/test", result.stdout)
 
+    def test_brew_receipt_does_not_satisfy_mise_developer_tool(self):
+        self.write("Brewfile", "brew 'swiftlint'\n")
+        self.tool("brew", 'echo swiftlint')
+        self.tool("mise", 'exit 1')
+        result = self.audit(AUDIT_BACKEND="mise")
+        self.assertIn("Mise developer tools: 0/1", result.stdout)
+        self.assertIn("Missing: swiftlint", result.stdout)
+
     def test_arbitre_cask_does_not_mask_missing_mise_selection(self):
         self.write("Brewfile", "cask 'jdx/arbitre/arbitre', trusted: true\n")
         self.tool("brew", 'echo jdx/arbitre/arbitre')
@@ -190,21 +198,21 @@ esac""")
         self.assertIn("missing 1 preference results", result.stdout)
 
     def test_alternate_tap_explains_mise_presence_without_satisfying_core(self):
-        self.write("Brewfile", "brew 'xcsift'\n")
+        self.write("Brewfile", "brew 'xclogparser'\n")
         self.write("macOS", "")
         self.tool("brew", """case "$*" in
-  "list --formula"*) echo vendor/tools/xcsift ;;
+  "list --formula"*) echo vendor/tools/xclogparser ;;
   --prefix|--caskroom) echo "$HOME" ;;
 esac""")
         self.tool("mise", """case "$*" in
   --version) echo 2026.12.16 ;;
   "bootstrap packages status --json")
-    echo '{"brew":{"available":true,"packages":[{"package":"xcsift","state":"installed"}]}}' ;;
+    echo '{"brew":{"available":true,"packages":[{"package":"xclogparser","state":"installed"}]}}' ;;
   "bootstrap macos defaults status --json")
     echo '{"macos_defaults":{"available":true,"entries":[]}}' ;;
 esac""")
         result = self.audit(AUDIT_BACKEND="mise")
-        self.assertIn("Missing: xcsift (other source: vendor/tools/xcsift)", result.stdout)
+        self.assertIn("Missing: xclogparser (other source: vendor/tools/xclogparser)", result.stdout)
         self.assertNotIn("Formulae: unavailable", result.stdout)
 
     def test_xcode_skill_lock_mismatch_keeps_doctor_findings(self):

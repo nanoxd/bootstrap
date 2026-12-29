@@ -70,6 +70,9 @@ class PreviewTests(unittest.TestCase):
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
             for line in (ROOT / filename).read_text().splitlines():
+                if line in {f"brew '{name}'" for name in (
+                        "swiftlint", "swiftformat", "xcbeautify", "xcsift", "cargo-nextest", "shellcheck", "uv")}:
+                    continue
                 if line.startswith("cask 'jdx/arbitre/arbitre'"):
                     continue
                 if line == "brew 'mas'" or not line.startswith(("brew ", "cask ")):
@@ -99,6 +102,7 @@ class PreviewTests(unittest.TestCase):
         script = (ROOT / "omarchy").read_text()
         base = re.search(r"^packages=\(([^)]+)\)", script, re.M)[1].split()
         extras = re.findall(r"packages\+=\(([^)]+)\)", script)
+        base.remove("uv")
         with tempfile.TemporaryDirectory() as path:
             full = packages(preview.package_env("linux", "workstation", path))
             self.assertCountEqual(full, ["pacman:" + p for p in base + extras])
@@ -162,14 +166,14 @@ brew 'new-unmirrored-formula'
                 "mise": """if [ "$1" = --version ]; then echo 2026.12.21; exit; fi
 echo "$@" >> "$HOME/calls"
 case "$1" in
-  ls) if test "$4" = arbitre; then
+  ls) if test "$4" != mas; then
         echo '[{"installed":true}]'
       elif test -f "$HOME/.config/mise/conf.d/mas.toml"; then
         echo '[{"installed":true}]'
       else echo '[]'; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in mas arbitre; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat xcbeautify xcsift; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -228,6 +232,9 @@ mise_packages.main()
             self.assertNotIn("mas 'TestFlight'", calls)
             self.assertNotIn("brew 'mas'", calls)
             self.assertIn("ls --global --json arbitre", calls)
+            for name in ("uv", "shellcheck", "swiftlint", "swiftformat", "xcbeautify", "xcsift", "cargo-nextest"):
+                self.assertIn(f"ls --global --json {name}", calls)
+                self.assertNotIn(f"brew '{name}'", calls)
             self.assertNotIn("jdx/arbitre", calls)
             self.assertLess(calls.index("bootstrap --only tools --yes"), calls.index("apply --manager mas --yes"))
             self.assertIn('"mas:899247664"', calls)

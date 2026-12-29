@@ -14,6 +14,7 @@ import cli_installs
 import desktop_power
 import mise_audit
 import mise_packages
+import mise_tools
 import repo_manifest
 
 HOME = Path.home()
@@ -65,6 +66,17 @@ def report(label, expected, installed, requested=None, names=None, status="insta
     for kind, items in (("Missing", expected - installed), ("Extra", extras)):
         for item in sorted(items):
             print(f"  {kind}: {names.get(item, item) if names else item}")
+
+
+def developer_tools(expected):
+    installed = set()
+    for name in expected:
+        binary = mise_packages.tool_binary("mise", name)
+        if binary and os.access(binary, os.X_OK):
+            installed.add(name)
+    report("Mise developer tools", expected, installed)
+    if expected - installed:
+        raise ValueError("Run make brew to install missing developer tools")
 
 
 def formulae(expected):
@@ -261,6 +273,11 @@ def main():
 
     checks = [("Formulae", formulae, packages["brew"]), ("Casks", casks, packages["cask"], present),
               ("Cargo", cargo), ("Setup files", setup_files, personal)]
+    if USE_MISE:
+        tools = packages["brew"].intersection(mise_tools.MAC_DEVELOPER)
+        packages["brew"].difference_update(tools)
+        if tools:
+            checks.append(("Mise tools", developer_tools, tools))
     if personal:
         checks.extend([("App Store", app_store, apps, present), ("Repository paths", repositories)])
     checks.extend([("Skills", skills), ("Spotlight exclusions", spotlight),

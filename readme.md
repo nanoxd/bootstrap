@@ -50,6 +50,15 @@ Only Omarchy's verified `bootstrap-uv` global alias is automatically switched.
 Other incompatible global selections stop installation for review.
 Run `make python-audit` to check both commands from a clean login PATH.
 
+## Developer tools
+
+Both Mac profiles and both Omarchy profiles use mise for uv (including
+uvx), ShellCheck and cargo-nextest. Macs also install SwiftLint, SwiftFormat,
+xcbeautify and xcsift. Fresh installs select the latest releases. Bootstrap
+respects existing global selections and leaves Homebrew copies in place.
+Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
+Native recovery retains the Homebrew formulae and Omarchy's pacman uv.
+
 ## Rust utilities and Omarchy runtimes
 
 On macOS, `make rust` installs `cargo-whatfeatures` and `proximity-sort`
@@ -313,7 +322,7 @@ dependency. The shell configuration gives mise's selected version precedence.
 Codex CLI and Claude Code use their standalone installers. Existing installations
 in `~/.local/bin` are kept. Claude Code updates automatically. Update Codex with
 its [standalone installer](https://learn.chatgpt.com/docs/codex/cli).
-Homebrew installs uv, with the standalone installer as a fallback.
+Mise installs uv. Native recovery uses Homebrew with a standalone fallback.
 
 T3 Code Nightly remains in the personal Brewfile for initial installation and
 uses its own updater afterward.

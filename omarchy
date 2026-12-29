@@ -6,7 +6,7 @@ if ! command -v pacman >/dev/null || ! pacman -Q omarchy >/dev/null 2>&1; then
   echo "This target requires Omarchy." >&2
   exit 1
 fi
-export PATH="$PATH:$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/.cargo/bin"
+export PATH="$HOME/.local/share/mise/shims:$PATH:$HOME/.local/bin:$HOME/.cargo/bin"
 packages=(base-devel git github-cli mise-bin uv python docker docker-compose docker-buildx ripgrep tailscale)
 command -v cargo >/dev/null || packages+=(rust)
 command -v just >/dev/null || packages+=(just)
@@ -31,7 +31,14 @@ case "${1:-}" in
   audit)
     failed=0
     if [[ $audit_backend == mise ]]; then
-      /usr/bin/python3 -B mise_audit.py "${packages[@]}" || failed=1
+      system_names=()
+      for package in "${packages[@]}"; do
+        [[ $package == uv ]] || system_names+=("$package")
+      done
+      /usr/bin/python3 -B mise_audit.py "${system_names[@]}" || failed=1
+      for tool in uv cargo-nextest shellcheck; do
+        MISE_OFFLINE=1 MISE_INSTALL_MISSING_TOOLS=0 mise -C "$HOME" which "$tool" || failed=1
+      done
     else
       missing_packages
       if (( ${#missing[@]} )); then

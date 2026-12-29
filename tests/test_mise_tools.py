@@ -55,6 +55,14 @@ esac
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
 
+    def test_portable_tools_keep_existing_uv_and_exclude_apple_tools(self):
+        result = self.run_tools("portable", PIN="uv")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "install uv", "bootstrap --only tools --yes shellcheck,cargo-nextest"])
+        self.assertCountEqual([p.name for p in self.config.iterdir()],
+                              ["bootstrap-shellcheck.toml", "bootstrap-cargo-nextest.toml"])
+
     def test_arbitre_default_and_repeat(self):
         for _ in range(2):
             result = self.run_tools("arbitre")
