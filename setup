@@ -168,7 +168,7 @@ make cli CLI_STAGE=tools
 make python
 
 if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
-  /usr/bin/python3 -B mise_resource.py login-shell apply
+  ./mise-bootstrap user apply --yes
 else
   fish_path="$(which fish)"
   if ! grep -Fq "$fish_path" /etc/shells; then

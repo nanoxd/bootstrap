@@ -1,0 +1,2 @@
+[bootstrap.repos]
+"{{env.REPO_TARGET}}" = { url = "{{env.REPO_URL}}", submodules = true }

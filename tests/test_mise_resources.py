@@ -31,17 +31,17 @@ class ResourceTests(unittest.TestCase):
 
     def test_resources_are_scoped(self):
         self.tool("mise", '''test -z "$MISE_ENV$MISE_GLOBAL_CONFIG_FILE" || exit 3
-test "$MISE_CONFIG_DIR" = "$PWD" || exit 4
+test "$PWD" = / || exit 4
 echo "$@"
-cat config.toml''')
-        for name, action, expected, declaration in (
-            ("login-shell", "apply", "user apply --yes", 'login_shell = "fish"'),
-            ("docker-socket", "plan", "services apply --dry-run", '[bootstrap.services."docker.socket"]'),
-            ("sim-janitor", "plan", "macos launchd-agents apply --dry-run", "start_interval = 300"),
+cat "$MISE_CONFIG_DIR/config.$2.toml"''')
+        for expected, declaration in (
+            ("user apply --yes", 'login_shell = "fish"'),
+            ("services apply --dry-run", '[bootstrap.services."docker.socket"]'),
+            ("macos launchd-agents apply --dry-run", "start_interval = 300"),
         ):
-            result = self.execute("/usr/bin/python3", "-B", "mise_resource.py", name, action)
+            result = self.execute("./mise-bootstrap", *expected.split())
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.splitlines()[0], "bootstrap " + expected)
+            self.assertEqual(result.stdout.splitlines()[0], "-E " + expected.split()[0] + " bootstrap " + expected)
             self.assertIn(declaration, result.stdout)
 
     def test_janitor_does_not_duplicate_existing_install(self):
@@ -50,7 +50,7 @@ cat config.toml''')
         self.tool("mise", 'echo "$@" >> "$HOME/calls"')
         result = self.execute("./sim-janitor-install")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().strip(), "bootstrap macos launchd-agents apply --yes")
+        self.assertEqual(self.log.read_text().strip(), "-E macos bootstrap macos launchd-agents apply --yes")
         self.assertTrue(os.access(self.home / ".local/bin/sim-janitor", os.X_OK))
         self.log.write_text("")
         result = self.execute("./sim-janitor-install", SIM_JANITOR_LOAD="0")

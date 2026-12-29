@@ -66,7 +66,7 @@ case "${1:-install}" in
 
     if [ "$label" = dev.mise.sim-janitor ]; then
       if [ "$load" = 1 ]; then
-        /usr/bin/python3 -B "$bootstrap_dir/mise_resource.py" sim-janitor apply
+        "$bootstrap_dir/mise-bootstrap" macos launchd-agents apply --yes
       fi
       exit 0
     fi

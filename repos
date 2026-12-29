@@ -16,7 +16,8 @@ if [ ! -f "$manifest" ]; then
 fi
 
 case "${1:-apply}" in
-  plan|apply) ;;
+  plan) flag=--dry-run ;;
+  apply) flag=--yes ;;
   *) echo "Usage: repos [plan|apply]" >&2; exit 64 ;;
 esac
 failed=()
@@ -34,7 +35,7 @@ while IFS=$'\t' read -r path url || [ -n "$path" ]; do
   fi
 
   if [ "${1:-apply}" = plan ] || [ "${BOOTSTRAP_BACKEND:-native}" = mise ]; then
-    if ! /usr/bin/python3 -B "$bootstrap_dir/mise_resource.py" repo "${1:-apply}" "$target" "$url" </dev/null; then
+    if ! REPO_TARGET="$target" REPO_URL="$url" "$bootstrap_dir/mise-bootstrap" repos apply "$flag" </dev/null; then
       failed+=("$path")
     fi
     continue

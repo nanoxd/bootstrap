@@ -143,11 +143,11 @@ dotfiles-verify:
 plan: mise-plan
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-plan; fi
 ifeq ($(shell uname -s),Darwin)
-	@/usr/bin/python3 -B mise_resource.py login-shell plan
-	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else /usr/bin/python3 -B mise_resource.py sim-janitor plan; fi
+	@./mise-bootstrap user apply --dry-run
+	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else ./mise-bootstrap macos launchd-agents apply --dry-run; fi
 	@if test "$(BOOTSTRAP_PROFILE)" = personal && test -f "$(AGENT_CONFIG_DIR)/repos.tsv"; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
 else
-	@systemctl is-active --quiet docker.service docker.socket || /usr/bin/python3 -B mise_resource.py docker-socket plan
+	@systemctl is-active --quiet docker.service docker.socket || ./mise-bootstrap services apply --dry-run
 endif
 
 verify: dotfiles-verify

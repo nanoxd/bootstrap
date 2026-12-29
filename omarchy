@@ -69,7 +69,7 @@ case "${1:-}" in
     fi
     if ! systemctl is-active --quiet docker.service docker.socket; then
       if [[ $BOOTSTRAP_BACKEND == mise ]]; then
-        /usr/bin/python3 -B mise_resource.py docker-socket apply
+        ./mise-bootstrap services apply --yes
       else
         sudo systemctl enable --now docker.socket
       fi
