@@ -62,7 +62,10 @@ brew 'restic'
 brew 'ack'
 brew 'just'
 brew 'awscli'
-brew 'actionlint'
+# Lints GitHub Actions workflows. The tap needs its URL because the repo is
+# named arbitre rather than homebrew-arbitre.
+tap 'jdx/arbitre', 'https://github.com/jdx/arbitre'
+cask 'jdx/arbitre/arbitre', trusted: true
 brew 'cmake'
 brew 'mosh'
 brew 'croc'

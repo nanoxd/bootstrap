@@ -50,7 +50,7 @@
 "brew:ack" = {}
 "brew:just" = {}
 "brew:awscli" = {}
-"brew:actionlint" = {}
+"brew-cask:jdx/arbitre/arbitre" = { env = "bundle" }
 "brew:cmake" = {}
 "brew:mosh" = {}
 "brew:croc" = {}
