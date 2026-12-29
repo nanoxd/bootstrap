@@ -1,33 +1,30 @@
 import os
+import shutil
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from macos_preferences import configuration
+from mise_audit import preference_targets, preferences
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class MacDefaultsTests(unittest.TestCase):
-    def test_typed_values_and_native_exceptions(self):
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "macOS mise status")
+    def test_checked_in_settings_match_native_fallback(self):
         script = (ROOT / "macOS").read_text()
-        server = configuration(script, "server")
-        self.assertIn('[bootstrap.settings.macos.defaults."com.apple.dock"]', server)
-        self.assertIn('"autohide" = true', server)
-        self.assertIn('"autohide" = false', configuration(script, "personal"))
-        self.assertIn('"KeyRepeat" = 2\n', server)
-        self.assertIn('"ClockFormat" = "h:mm a"', server)
-        self.assertIn('"Quit When Finished" = true', server)
-        self.assertIn('"BuildSystemScheduleInherentlyParallelCommandsExclusively" = false', server)
-        for native in ("disableHotPlug", "autohide-time-modifier", "showItemInfo",
-                       "IDEBuildOperationMaxNumberOfConcurrentCompileTasks"):
-            self.assertNotIn(native, server)
+        for personal in (False, True):
+            # Read-only status validates every domain, host, type and value
+            # against the independent native recovery script. Local drift is OK.
+            with self.subTest(personal=personal):
+                preferences(script, personal)
 
     def test_reject_expansions_and_duplicate_writes(self):
         for value in ('"$(date)"', '"{{ exec() }}"', 'A\npreference example key -string B'):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                configuration("preference example key -string " + value, "server")
+                preference_targets("preference example key -string " + value, False)
 
     def test_shell_dispatch_and_failure_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -35,10 +32,8 @@ class MacDefaultsTests(unittest.TestCase):
             # No host commands on PATH. Redirect the absolute plist writer too.
             script = (ROOT / "macOS").read_text().replace("/usr/libexec/PlistBuddy", "plistbuddy")
             (home / "macOS").write_text(script)
-            # Exercise the macOS dispatch on Linux without any real defaults writes.
-            (home / "macos_preferences.py").write_text(
-                'import sys\nsys.platform = "darwin"\n' +
-                (ROOT / "macos_preferences.py").read_text())
+            shutil.copy(ROOT / "mise-bootstrap", home)
+            shutil.copytree(ROOT / "provisioning/preferences", home / "provisioning/preferences")
             for name in ("osascript", "killall", "defaults", "plistbuddy", "tput", "sysctl",
                          "dirname", "mise", "mktemp", "rm"):
                 tool = home / name
@@ -48,7 +43,7 @@ case "${0##*/}" in
   rm) /bin/rm "$@" ;;
   dirname) echo "$HOME" ;;
   sysctl) echo 12 ;;
-  mise) echo "$*" >> "$HOME/log"; read result < "$HOME/result"; exit "$result" ;;
+  mise) test "$MISE_ENV" = personal || exit 4; echo "$*" >> "$HOME/log"; read result < "$HOME/result"; exit "$result" ;;
   defaults|plistbuddy)
     echo "$*" >> "$HOME/log"
     case "$1" in
@@ -73,7 +68,8 @@ esac
                                      backend == "mise")
                     self.assertEqual("write com.apple.dock autohide -bool false" in calls,
                                      backend == "native" or code == "1")
-                    self.assertIn("-currentHost write com.apple.ImageCapture", calls)
+                    self.assertEqual("-currentHost write com.apple.ImageCapture" in calls,
+                                     backend == "native" or code == "1")
                     self.assertIn("autohide-time-modifier -float 0.4", calls)
                     self.assertIn("IDEBuildOperationMaxNumberOfConcurrentCompileTasks -int 12", calls)
                     self.assertIn("IconViewSettings:showItemInfo", calls)

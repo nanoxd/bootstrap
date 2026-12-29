@@ -208,7 +208,8 @@ def preferences(personal):
             if USE_MISE:
                 total += 1
                 continue
-            fields = ["defaults", "write", *fields[1:]]
+            fields = (["defaults", "-currentHost", "write", *fields[2:]]
+                      if fields[1] == "-currentHost" else ["defaults", "write", *fields[1:]])
         if fields[0] == "defaults":
             index = fields.index("write")
             domain, key, kind, expected = fields[index + 1:]

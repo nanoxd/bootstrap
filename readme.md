@@ -122,12 +122,14 @@ To preview the subset of preferences supported by mise, run
 `make mise-macos-status` or `make mise-macos-dry-run`. Both accept
 `BOOTSTRAP_PROFILE=personal`. Neither closes apps or changes preferences.
 
-By default, `make macOS` applies the full preference set with
-mise handling the literal `preference` declarations in `macOS`. The script
-generates a temporary configuration from those declarations and retries
-them with native writes if mise fails. It still closes System Settings and
-restarts the same apps as the default path. Host-specific writes, nested
-Finder keys, the CPU count and the floating-point Dock timing stay native.
+By default, `make macOS` reads `[bootstrap.settings.macos]` directly from
+`provisioning/preferences/config.toml` and the selected profile. Personal
+Macs keep the Dock visible. Servers hide it automatically. Two entries use
+`host = "current"` for the trackpad and Image Capture. The script closes
+System Settings and restarts affected apps. It retries the batch with
+native writes if mise fails. Nested Finder keys, the CPU-dependent Xcode
+limit and the floating-point Dock timing stay native. Mise reads the
+existing 0.4 timing with extra precision and would rewrite it on reruns.
 Use `MACOS_BACKEND=native` for native writes only. Package selection and
 service installation are independent of this option.
 
@@ -164,8 +166,8 @@ running services or account access.
 ### Audit with mise on macOS and Omarchy
 
 The audit checks the installer minimum mise version and uses offline JSON
-status in a temporary configuration. On macOS
-it compares core formulae with Homebrew records and checks the 43 supported
+status for package inventories in a temporary configuration. On macOS
+it compares core formulae with Homebrew records and checks the 45 declared
 preferences in one batch. Homebrew still supplies cask receipts, taps,
 aliases and extras. Native checks cover the remaining preferences.
 On Omarchy, mise checks pacman packages while the script still checks

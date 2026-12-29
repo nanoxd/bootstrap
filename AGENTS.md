@@ -12,6 +12,10 @@ recovery. Mirror brew, cask and pacman changes in `provisioning/` and run
 `make test` for manifest parity. Keep casks under Homebrew so the audit
 can see receipts. The audit must stay offline and never install mise.
 
+Mirror literal `preference` calls in `macOS` and `provisioning/preferences/`.
+Keep the native fallback and check both profiles with `make mise-macos-dry-run`.
+Use `make macOS` only when applying preferences is requested.
+
 For opt-in mise dotfiles, `dotfiles.py` validates literal declarations in
 the dotfiles checkout’s `deploy/config*.toml` and selects mise environments. Keep the isolation from live mise
 configuration and test migration and recovery only in disposable homes.

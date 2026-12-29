@@ -24,8 +24,12 @@ class MiseAuditTests(unittest.TestCase):
         self.tool.write_text(f"""#!/bin/sh
 if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
 test "$*" = "bootstrap {command} status --json" || exit 10
-test "$MISE_OFFLINE" = 1 && test -z "$MISE_ENV$MISE_GLOBAL_CONFIG_FILE" || exit 11
-test "$MISE_CONFIG_DIR" = "$PWD" && test -f config.toml || exit 12
+test "$MISE_OFFLINE" = 1 && test -z "$MISE_GLOBAL_CONFIG_FILE" || exit 11
+if test "$2" = macos; then
+  test "$PWD" = / && test -f "$MISE_CONFIG_DIR/config.$MISE_ENV.toml" || exit 13
+else
+  test -z "$MISE_ENV" && test "$MISE_CONFIG_DIR" = "$PWD" && test -f config.toml || exit 12
+fi
 echo '{json.dumps(data)}'
 """)
         self.tool.chmod(0o755)

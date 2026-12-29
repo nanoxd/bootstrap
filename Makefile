@@ -128,8 +128,10 @@ mise-plan mise-status mise-dry-run:
 	@/usr/bin/python3 -B mise_packages.py $(@:mise-%=%)
 
 .PHONY: mise-macos-status mise-macos-dry-run
-mise-macos-status mise-macos-dry-run:
-	@/usr/bin/python3 -B macos_preferences.py $(@:mise-macos-%=%)
+mise-macos-status:
+	@./mise-bootstrap macos defaults status
+mise-macos-dry-run:
+	@./mise-bootstrap macos defaults apply --dry-run
 
 .PHONY: dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore
 dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore:

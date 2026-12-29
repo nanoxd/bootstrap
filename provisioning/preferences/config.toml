@@ -1,0 +1,75 @@
+[bootstrap.settings.macos.defaults."com.apple.AppleMultitouchTrackpad"]
+"Clicking" = true
+
+[bootstrap.settings.macos.defaults."com.apple.driver.AppleBluetoothMultitouch.trackpad"]
+"Clicking" = true
+
+[bootstrap.settings.macos.defaults."NSGlobalDomain"]
+"com.apple.mouse.tapBehavior" = 1
+"AppleKeyboardUIMode" = 3
+"KeyRepeat" = 2
+"InitialKeyRepeat" = 15
+"ApplePressAndHoldEnabled" = false
+"NSAutomaticSpellingCorrectionEnabled" = false
+"NSAutomaticQuoteSubstitutionEnabled" = false
+"NSAutomaticDashSubstitutionEnabled" = false
+"AppleShowAllExtensions" = true
+"NSDocumentSaveNewDocumentsToCloud" = false
+
+[bootstrap.settings.macos.defaults."com.apple.desktopservices"]
+"DSDontWriteNetworkStores" = true
+"DSDontWriteUSBStores" = true
+
+[bootstrap.settings.macos.defaults."com.apple.finder"]
+"AppleShowAllFiles" = true
+"ShowStatusBar" = true
+"ShowPathbar" = true
+"FXDefaultSearchScope" = "SCcf"
+"FXEnableExtensionChangeWarning" = false
+"ShowExternalHardDrivesOnDesktop" = true
+"ShowHardDrivesOnDesktop" = true
+"ShowMountedServersOnDesktop" = true
+"ShowRemovableMediaOnDesktop" = true
+"FXPreferredViewStyle" = "Nlsv"
+"_FXSortFoldersFirst" = true
+"FXRemoveOldTrashItems" = true
+"WarnOnEmptyTrash" = false
+
+[bootstrap.settings.macos.defaults."com.apple.dock"]
+"tilesize" = 28
+"autohide-delay" = 0
+"static-only" = true
+"mru-spaces" = false
+
+[bootstrap.settings.macos.defaults."com.apple.dt.Xcode"]
+"ShowBuildOperationDuration" = true
+"BuildSystemScheduleInherentlyParallelCommandsExclusively" = false
+"IDEEditorCoordinatorTarget_Click" = "FocusedEditor"
+"DVTTextEditorTrimTrailingWhitespace" = true
+"DVTTextEditorTrimWhitespaceOnlyLines" = true
+
+[bootstrap.settings.macos.defaults."com.apple.print.PrintingPrefs"]
+"Quit When Finished" = true
+
+[bootstrap.settings.macos.defaults."com.apple.TimeMachine"]
+"DoNotOfferNewDisksForBackup" = true
+
+[bootstrap.settings.macos.defaults."com.mowglii.ItsycalApp"]
+"ClockFormat" = "h:mm a"
+"ShowMonthInIcon" = true
+"ShowDayOfWeekInIcon" = true
+
+[bootstrap.settings.macos.defaults."com.microsoft.VSCode"]
+"ApplePressAndHoldEnabled" = false
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "NSGlobalDomain"
+key = "com.apple.mouse.tapBehavior"
+host = "current"
+value = 1
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.ImageCapture"
+key = "disableHotPlug"
+host = "current"
+value = true
