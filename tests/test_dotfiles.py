@@ -95,6 +95,8 @@ class DotfilesTests(unittest.TestCase):
         command = [sys.executable, "-B", "-c",
                    "import cli_installs; print([i.name for i in cli_installs.selected('server')])"]
         env = dict(HOME=str(self.home), PATH=os.environ["PATH"])
+        self.assertNotIn("'dot'", subprocess.check_output(command, env=env, text=True))
+        env["DOTFILES_BACKEND"] = "native"
         self.assertIn("'dot'", subprocess.check_output(command, env=env, text=True))
         (self.home / ".bootstrap-dotfiles").mkdir()
         (self.home / ".bootstrap-dotfiles/active").touch()

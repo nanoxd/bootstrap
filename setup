@@ -106,6 +106,7 @@ if ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
   sudo xcodebuild -runFirstLaunch
 fi
 
+export DOTFILES_BACKEND="${DOTFILES_BACKEND:-${BOOTSTRAP_BACKEND:-mise}}"
 make cli CLI_STAGE=early
 rustup component add rust-analyzer rustfmt clippy
 

@@ -75,7 +75,7 @@ case "${1:-}" in
         sudo systemctl enable --now docker.socket
       fi
     fi
-    if [[ -f $HOME/.bootstrap-dotfiles/active || ${DOTFILES_BACKEND:-} == mise ]]; then
+    if [[ -f $HOME/.bootstrap-dotfiles/active || -f $HOME/.bootstrap-dotfiles/pending || ${DOTFILES_BACKEND:-$BOOTSTRAP_BACKEND} == mise ]]; then
       make dotfiles
     fi
     make bun

@@ -67,7 +67,8 @@ INSTALLERS = (
 
 
 def selected(profile):
-    mise_dot = (os.getenv("DOTFILES_BACKEND") == "mise" or
+    mise_dot = (os.getenv("DOTFILES_BACKEND", os.getenv("BOOTSTRAP_BACKEND", "mise")) == "mise" or
+                (Path.home() / ".bootstrap-dotfiles/pending").exists() or
                 (Path.home() / ".bootstrap-dotfiles/active").is_file())
     return [item for item in INSTALLERS if (not item.personal or profile == "personal")
             and not (mise_dot and item.name == "dot")]

@@ -60,10 +60,21 @@ cp /usr/bin/true "$HOME/.cargo/bin/dot"
         return subprocess.run(["make", "cli", *options], cwd=self.home, capture_output=True, text=True,
                               env=dict(HOME=str(self.home), PATH=str(self.bin), **env))
 
-    def test_fresh_server_then_rerun_preserves_installs(self):
-        result = self.cli()
+    def test_mise_default_and_interrupted_migration_skip_legacy_linker(self):
+        result = self.cli("CLI_STAGE=early", "BOOTSTRAP_BACKEND=mise")
         self.assertEqual(result.returncode, 0, result.stderr)
-        again = self.cli()
+        self.assertFalse((self.home / ".cargo/bin/dot").exists())
+        state = self.home / ".bootstrap-dotfiles"
+        state.mkdir()
+        (state / "pending").touch()
+        result = self.cli("CLI_STAGE=early", "DOTFILES_BACKEND=native")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.home / ".cargo/bin/dot").exists())
+
+    def test_fresh_server_then_rerun_preserves_installs(self):
+        result = self.cli("DOTFILES_BACKEND=native")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        again = self.cli("DOTFILES_BACKEND=native")
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertEqual(self.log.read_text().splitlines(), [
             "https://sh.rustup.rs", "executed",

@@ -27,6 +27,7 @@ fi''')
         (self.home / "audit").write_text('import os; print("audit", os.environ["AUDIT_BACKEND"])')
         for script in ("cli_installs.py", "python_runtime.py", "bun_runtime.py"):
             (self.home / script).write_text("")
+        (self.home / "dotfiles.py").write_text('import sys; print(sys.argv[1])')
         (self.home / "mise_packages.py").write_text(
             'import subprocess, sys\nsubprocess.run(["mise", sys.argv[1]], check=True)\n')
 
@@ -47,6 +48,7 @@ fi''')
         calls, output = self.make("brew", "macOS", "audit")
         self.assertEqual(calls, ["brew install mise", "mise install", "preferences mise"])
         self.assertIn("audit mise", output)
+        self.assertIn("dotfiles-audit", output)
         self.assertEqual(self.make("brew")[0], ["mise install"])
 
     def test_native_recovery_and_intel(self):
@@ -59,6 +61,7 @@ fi''')
         calls, output = self.make("brew", "macOS", "audit", PACKAGE_BACKEND="native")
         self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "preferences mise"])
         self.assertIn("audit mise", output)
+        self.assertIn("dotfiles-audit", output)
 
     def omarchy_tools(self):
         # Only expose test executables, even on hosts with /usr/bin/mise.

@@ -139,7 +139,7 @@ mas 'Tasks', id: 1234 unless File.directory?('Tasks.app')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Formulae: unavailable", result.stdout)
         self.assertNotIn("Missing: openssl", result.stdout)
-        self.assertIn("Missing: dot", result.stdout)
+        self.assertIn("Missing: rustup", result.stdout)
 
     def test_settings_are_read_without_running_setup_scripts(self):
         result = self.audit()
