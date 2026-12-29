@@ -25,7 +25,7 @@
 "brew-cask:mole-app" = { env = "bundle" }
 "brew-cask:notion" = { env = "receipts" }
 "brew-cask:proxyman" = { env = "bundle" }
-"brew-cask:prusaslicer" = { env = "bundle" }
+"brew-cask:prusaslicer" = { env = "receipts" }
 "brew-cask:quicklook-video" = { env = "bundle" }
 "brew-cask:rex-app@snapshot" = { env = "install-rex-app" }
 "brew-cask:spotify" = { env = "receipts" }
