@@ -151,6 +151,32 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         self.assertIn("Exists: apps/ok", repeat.stdout)
         self.assertEqual((dev / "apps/ok/README").read_text(), "local edit")
 
+    @unittest.skipUnless(shutil.which("mise"), "requires mise")
+    def test_batch_uses_one_isolated_mise_invocation_and_skips_dirty_checkout(self):
+        source = self.home / "source"
+        subprocess.run(["git", "init", "-q", source], env=self.env, check=True)
+        dev = self.home / "dev"
+        existing = dev / "local"
+        subprocess.run(["git", "init", "-q", existing], env=self.env, check=True)
+        (existing / "README").write_text("mine")
+        manifest = dev / "agent-config/repos/config.toml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text("[bootstrap.repos]\n" + "".join(
+            f'"~/dev/{name}" = {{ url = "{source}", submodules = true }}\n'
+            for name in ("local", "one", "apps/two")))
+        (manifest.parent / "config.local.toml").write_text(
+            f'[bootstrap.repos]\n"~/dev/unrelated" = {{ url = "{source}" }}\n')
+        self.tool("mise", f'echo call >> "$HOME/calls"\nexec "{shutil.which("mise")}" "$@"')
+        for action in ("plan", "apply", "apply"):
+            result = self.execute("./repos", action)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.log.read_text().splitlines(), ["call"] if action == "plan" else ["call", "call"])
+            for name in ("one", "apps/two"):
+                self.assertEqual((dev / name / ".git").is_dir(), action != "plan")
+            self.assertFalse((dev / "unrelated").exists())
+            self.assertEqual((existing / "README").read_text(), "mine")
+            self.assertNotIn("failed", result.stderr.lower())
+
     def test_invalid_repo_manifest_stops_before_first_clone(self):
         manifest = self.home / "config.toml"
         manifest.write_text("""[bootstrap.repos]

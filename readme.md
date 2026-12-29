@@ -228,9 +228,11 @@ mise apply stops setup. Check with `./mise-bootstrap firewall status`.
 Fish activation stays in the dotfiles. On personal Macs, `make repos`,
 Fleet and the offline audit read `[bootstrap.repos]` from the private
 `~/dev/agent-config/repos/config.toml`. Older checkouts can still use
-`repos.tsv`. Bootstrap passes each missing repository to mise separately so
-a failed clone does not block the next one. Existing paths, including broken
-symlinks, remain untouched. Use `./repos plan` for a preview. Native recovery
+`repos.tsv`. Bootstrap gives mise one isolated copy of the missing TOML
+declarations. Existing paths, including broken symlinks, stay untouched.
+If mise stops at a failed clone, bootstrap retries only missing paths
+individually. TSV inventories and custom `DEV_DIR` destinations use individual
+clones from the start. Use `./repos plan` for a preview. Native recovery
 uses the same inventory with recursive Git clones.
 
 ### Preview package installation with mise

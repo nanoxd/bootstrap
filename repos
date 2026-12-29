@@ -4,8 +4,21 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
-from repo_manifest import manifest_path, repositories
+from repo_manifest import inventory, manifest_path
+
+
+def batch(rows, preview):
+    # A private snapshot excludes sibling configs and any paths we must leave alone.
+    with tempfile.TemporaryDirectory() as config:
+        (Path(config) / "config.toml").write_text("[bootstrap.repos]\n" + "\n".join(rows) + "\n")
+        env = {key: os.environ[key] for key in ("HOME", "PATH", "SSH_AUTH_SOCK", "USER", "LANG", "TERM")
+               if key in os.environ}
+        env.update(MISE_CONFIG_DIR=config, MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false",
+                   MISE_SELF_UPDATE_AVAILABLE="0", GIT_TERMINAL_PROMPT="0")
+        return subprocess.run(["mise", "bootstrap", "repos", "apply", "--dry-run" if preview else "--yes"],
+                              cwd="/", env=env, stdin=subprocess.DEVNULL).returncode
 
 
 def main():
@@ -17,21 +30,39 @@ def main():
         print("Skipping repository preview until agent-config is installed.")
         return
     dev = Path(os.getenv("DEV_DIR", Path.home() / "dev")).absolute()
-    failed = []
-    for name, url in repositories().items():
-        target = dev / name
-        if target.exists() or target.is_symlink():
+    use_mise = preview or os.getenv("BOOTSTRAP_BACKEND", "mise") == "mise"
+    missing = {}
+    for name, entry in inventory().items():
+        if os.path.lexists(dev / name):
             print(f"Exists: {name}")
+        else:
+            missing[name] = entry
+
+    # TSV and relocated destinations still need the single-clone adapter.
+    rows = [row for _, row in missing.values()]
+    if use_mise and rows and all(rows) and dev == Path.home() / "dev":
+        if not batch(rows, preview):
+            return
+        if preview:
+            sys.exit("Repository preview incomplete")
+        if len(rows) == 1:
+            print("Repository failed to clone. Retry make repos:", *missing, file=sys.stderr)
+            return
+        print("Repository batch failed. Retrying missing paths.", file=sys.stderr)
+
+    failed = []
+    for name, (url, _) in missing.items():
+        target = dev / name
+        if os.path.lexists(target):
             continue
-        if preview or os.getenv("BOOTSTRAP_BACKEND") == "mise":
+        if use_mise:
             command = [Path(__file__).resolve().with_name("mise-bootstrap"), "repos",
                        "apply", "--dry-run" if preview else "--yes"]
             env = dict(os.environ, REPO_TARGET=str(target), REPO_URL=url)
         else:
             command = ["git", "clone", "--recurse-submodules", "--", url, target]
             env = os.environ
-        result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL)
-        if result.returncode:
+        if subprocess.run(command, env=env, stdin=subprocess.DEVNULL).returncode:
             failed.append(name)
     if failed:
         if preview:

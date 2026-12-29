@@ -13,11 +13,15 @@ def manifest_path():
 
 
 def repositories():
+    return {name: url for name, (url, _) in inventory().items()}
+
+
+def inventory():
+    """Keep the original validated TOML rows for mise and URLs for native clients."""
     manifest = manifest_path()
     if not manifest.is_file():
         raise ValueError(f"Missing repository manifest: {manifest}. Run make agent-config first.")
-    # CLT Python 3.9 has no tomllib. Accept only the literal form we can
-    # reproduce when isolating a single clone, including during native recovery.
+    # CLT Python 3.9 has no tomllib. Allow literal recursive clones only.
     toml = manifest.suffix == ".toml"
     header = False
     entries = {}
@@ -36,9 +40,9 @@ def repositories():
         else:
             name, _, url = line.partition("\t")
         if (name in entries or any(part in ("", ".", "..") for part in name.split("/"))
-                or not url.strip() or url.startswith("-") or "{{" in name + url):
+                or not url.strip() or url.startswith("-") or any(marker in name + url for marker in ("{{", "{%", "{#"))):
             raise ValueError(f"Invalid or duplicate repository at {manifest}:{number}")
-        entries[name] = url
+        entries[name] = (url, line if toml else None)
     if toml and not header:
         raise ValueError(f"Missing [bootstrap.repos] in {manifest}")
     return entries
