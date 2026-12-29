@@ -31,6 +31,7 @@ def profile_defaults(group):
 
 PORTABLE = profile_defaults("portable")
 MAC_DEFAULTS = {**PORTABLE, **profile_defaults("macos"), **profile_defaults("shell")}
+DEFAULTS = {**MAC_DEFAULTS, **profile_defaults("runtimes")}
 FORMULAE = {"aqua:neovim/neovim": "neovim",
             "delta": "git-delta", "task": "go-task", "tree-sitter": "tree-sitter-cli",
             "pi": "pi-coding-agent", "github:pemistahl/grex": "grex", "github:hatoo/oha": "oha"}
@@ -75,7 +76,7 @@ def install(profile, preview, directory=None):
         target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
-        content = MAC_DEFAULTS.get(tool) or (CONFIG / f"config.{name}.toml").read_bytes()
+        content = DEFAULTS.get(tool) or (CONFIG / f"config.{name}.toml").read_bytes()
         defaults[name] = (target, content)
 
     if missing:
@@ -92,7 +93,7 @@ def install(profile, preview, directory=None):
             # Omarchy already requires mise, even without bootstrap support.
             command = ["mise", "install", *(["--dry-run"] if preview else [])]
         with tempfile.TemporaryDirectory() as scratch:
-            if profile in ("developer", "portable"):
+            if profile in ("developer", "portable", "worker", "workstation", "python", "bun"):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]

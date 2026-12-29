@@ -25,8 +25,8 @@ case "$1" in
   which)
     test "$MISE_OFFLINE" = 1
     echo "$PWD/.local/share/mise/installs/bun/1.4.5/bin/$2" ;;
-  bootstrap) test "$MISE_ENV" = bun
-    grep -q 'bun = "1.5.0"' "$MISE_CONFIG_DIR/config.bun.toml"
+  bootstrap) test -z "$MISE_ENV"
+    grep -q 'bun = "1.5.0"' "$MISE_CONFIG_DIR/config.toml"
     echo '[{"installed":true}]' > "$HOME/selection" ;;
   install) echo '[{"installed":true}]' > selection ;;
   reshim) mkdir -p .local/share/mise/shims
