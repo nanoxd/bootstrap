@@ -2,7 +2,7 @@
 "brew:ampcode/tap/ampcode" = { env = "bundle" }
 "brew-cask:alfred" = { env = "receipts" }
 "brew-cask:ampcode/tap/amp@beta" = { env = "bundle" }
-"brew-cask:android-studio" = { env = "bundle" }
+"brew-cask:android-studio" = { env = "receipts" }
 "brew-cask:bambu-studio" = { env = "receipts" }
 "brew-cask:chatgpt" = { env = "install-chatgpt" }
 "brew-cask:claude" = { env = "receipts" }
@@ -20,8 +20,8 @@
 "brew-cask:karabiner-elements" = { env = "bundle" }
 "brew-cask:keepingyouawake" = { env = "receipts" }
 "brew-cask:localsend" = { env = "receipts" }
-"brew-cask:macusb" = { env = "bundle" }
-"brew-cask:maestral" = { env = "bundle" }
+"brew-cask:macusb" = { env = "receipts" }
+"brew-cask:maestral" = { env = "receipts" }
 "brew-cask:mole-app" = { env = "bundle" }
 "brew-cask:notion" = { env = "receipts" }
 "brew-cask:proxyman" = { env = "bundle" }

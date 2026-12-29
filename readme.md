@@ -272,8 +272,9 @@ receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On Apple Silicon with mise 2026.12.21+ and Homebrew
 6.0.22+, mise installs Zed. Personal Macs also get Firefox, IINA, LocalSend,
 ImageOptim, KeepingYouAwake, Discord, Notion, Spotify, Fork, Hammerspoon,
-Alfred, Bambu Studio, Claude, CleanShot, ForkLift, Itsycal, PrusaSlicer and
-QuickLook Video this way. Bootstrap checks the fork and hs commands against their app bundles.
+Alfred, Bambu Studio, Claude, CleanShot, ForkLift, Itsycal, PrusaSlicer,
+QuickLook Video, macUSB, Maestral and Android Studio this way. Bootstrap checks
+the fork, hs, maestral and studio commands against their app bundles.
 It writes Homebrew metadata and bootstrap verifies the receipts with
 `brew list --cask`. Homebrew handles upgrades. Older versions and native
 recovery use Bundle for these applications.

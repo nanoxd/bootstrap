@@ -96,6 +96,8 @@ def split_bundle(source, group):
 
 
 CASK_COMMANDS = {
+    "maestral": (Path("/opt/homebrew/bin/maestral"), Path("/Applications/Maestral.app/Contents/MacOS/maestral-cli")),
+    "android-studio": (Path("/opt/homebrew/bin/studio"), Path("/Applications/Android Studio.app/Contents/MacOS/studio")),
     "fork": (Path("/opt/homebrew/bin/fork"), Path("/Applications/Fork.app/Contents/Resources/fork_cli")),
     "hammerspoon": (Path("/opt/homebrew/bin/hs"), Path("/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs")),
 }
