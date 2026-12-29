@@ -105,6 +105,8 @@ def install(profile, preview, directory=None):
         commands = [executable(tool) for tool in TOOLS[profile]]
         if profile == "bun":
             commands.append("bunx")
+        if "cmake" in commands:
+            commands.extend(("cpack", "ctest", "ccmake"))
         if "go" in commands:
             commands.append("gofmt")
         if "uv" in commands:

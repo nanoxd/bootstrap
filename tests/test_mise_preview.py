@@ -93,6 +93,7 @@ class PreviewTests(unittest.TestCase):
             for line in (ROOT / filename).read_text().splitlines():
                 if line in {f"brew '{name}'" for name in (
                         "jq",
+                        "cmake",
                         "grex",
                         "oha",
                         "croc",
@@ -219,7 +220,7 @@ case "$1" in
       else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in jq mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in jq cmake cpack ctest ccmake mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -243,7 +244,7 @@ esac
                 binary.write_text("#!/bin/sh\n" + script + "\n")
                 binary.chmod(0o755)
 
-            expected_tools = ("jq uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
+            expected_tools = ("jq cmake uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
                               "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
                               "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
