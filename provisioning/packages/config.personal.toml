@@ -10,7 +10,7 @@
 "brew-cask:discord" = { env = "receipts" }
 "brew-cask:firefox" = { env = "receipts" }
 "brew-cask:fork" = { env = "receipts" }
-"brew-cask:forklift" = { env = "bundle" }
+"brew-cask:forklift" = { env = "receipts" }
 "brew-cask:grok-bot" = { env = "install-grok-bot" }
 "brew-cask:hammerspoon" = { env = "receipts" }
 "brew-cask:anomalyco/tap/hex" = { env = "bundle" }
