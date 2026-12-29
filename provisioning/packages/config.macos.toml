@@ -50,7 +50,7 @@
 "brew:restic" = { env = "native" }
 "brew:ack" = {}
 "brew:just" = {}
-"brew:awscli" = {}
+"brew:awscli" = { env = "native" }
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" }
 "brew:cmake" = { env = "native" }
 "brew:mosh" = {}

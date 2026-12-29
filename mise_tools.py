@@ -45,6 +45,8 @@ TOOLS = {
 
 
 def executable(tool):
+    if tool == "awscli":
+        return "aws"
     if tool == "ripgrep":
         return "rg"
     return tool.rsplit("/", 1)[-1].removeprefix("cargo:")
@@ -107,6 +109,8 @@ def install(profile, preview, directory=None):
             commands.append("bunx")
         if "cmake" in commands:
             commands.extend(("cpack", "ctest", "ccmake"))
+        if "aws" in commands:
+            commands.append("aws_completer")
         if "go" in commands:
             commands.append("gofmt")
         if "uv" in commands:
