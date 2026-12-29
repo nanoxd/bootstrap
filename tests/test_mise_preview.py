@@ -73,6 +73,7 @@ class PreviewTests(unittest.TestCase):
                 if line in {f"brew '{name}'" for name in (
                         "stylua",
                         "hyperfine",
+                        "oxipng",
                         "swiftlint", "swiftformat", "xcbeautify", "xcsift", "cargo-nextest", "shellcheck", "uv")}:
                     continue
                 if line.startswith(("cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
@@ -175,7 +176,7 @@ case "$1" in
       else echo '[]'; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -234,8 +235,8 @@ mise_packages.main()
             self.assertNotIn("mas 'TestFlight'", calls)
             self.assertNotIn("brew 'mas'", calls)
             self.assertIn("ls --global --json arbitre", calls)
-            for name in ("stylua", "hyperfine", "uv", "shellcheck", "swiftlint", "swiftformat",
-                         "xcbeautify", "xcsift", "cargo-nextest"):
+            for name in ("stylua", "hyperfine", "oxipng", "uv", "shellcheck", "swiftlint",
+                         "swiftformat", "xcbeautify", "xcsift", "cargo-nextest"):
                 self.assertIn(f"ls --global --json {name}", calls)
                 self.assertNotIn(f"brew '{name}'", calls)
             self.assertIn("ls --global --json github:nanoxd/skl", calls)

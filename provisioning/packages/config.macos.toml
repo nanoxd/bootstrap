@@ -72,7 +72,7 @@
 "brew:ffmpeg" = {}
 "brew:handbrake" = {}
 "brew:pngcrush" = {}
-"brew:oxipng" = {}
+"brew:oxipng" = { env = "native" }
 "brew:potrace" = {}
 "brew:aria2" = {}
 "brew:swiftformat" = { env = "native" }
