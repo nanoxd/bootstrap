@@ -10,5 +10,5 @@
 "pacman:docker-buildx" = {}
 "pacman:ripgrep" = {}
 "pacman:tailscale" = {}
-"pacman:rust" = {}
-"pacman:just" = {}
+"pacman:rust" = { env = "install-rust" }
+"pacman:just" = { env = "install-just" }

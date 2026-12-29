@@ -48,7 +48,8 @@ def installed(manager, names):
         return set()
     if not all(re.fullmatch(r"[a-zA-Z0-9@+_./-]+", name) for name in names):
         raise ValueError("invalid package name")
-    config = mise_packages.render([f"{manager}:{name}" for name in sorted(names)])
+    config = "[bootstrap.packages]\n" + "".join(
+        f'"{manager}:{name}" = {{}}\n' for name in sorted(names))
     pending = set(names)
     found = set()
     for row in entries(package_status(config), manager, "packages"):

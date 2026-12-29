@@ -1,4 +1,6 @@
+import json
 import os
+import shutil
 from pathlib import Path
 import re
 import subprocess
@@ -11,11 +13,42 @@ import mise_packages as preview
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def packages(keys):
-    return re.findall(r'^"([^"]+)"', preview.render(keys), re.M)
+def packages(names):
+    mise = shutil.which("mise")
+    if not mise:
+        raise unittest.SkipTest("mise integration")
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(HOME=home, PATH="/usr/bin:/bin", MISE_OFFLINE="1", MISE_AUTO_ENV="false", MISE_ENV=names,
+                   MISE_CONFIG_DIR=str(ROOT / "provisioning/packages"), MISE_SYSTEM_CONFIG_DIR="/dev/null")
+        data = json.loads(subprocess.check_output(
+            [mise, "bootstrap", "packages", "status", "--json"], env=env, cwd="/"))
+        return [manager + ":" + row["package"] for manager, group in data.items()
+                for row in group["packages"]]
 
 
 class PreviewTests(unittest.TestCase):
+    def test_literal_package_inventory_matches_native_installers(self):
+        # Keep the recovery check runnable even on hosts without mise.
+        for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal"),
+                             ("omarchy", "omarchy"), ("workstation", "omarchy")):
+            source = (ROOT / native).read_text()
+            if native == "omarchy":
+                base = re.search(r"^packages=\(([^)]+)\)", source, re.M)[1].split()
+                shared, profiles = source.split('case "${OMARCHY_PROFILE', 1)
+                extras = re.findall(r"packages\+=\(([^)]+)\)", shared if name == "omarchy" else profiles)
+                expected = ["pacman:" + k for k in (base + extras if name == "omarchy" else extras)]
+            else:
+                expected = [("brew:" if kind == "brew" else "brew-cask:") + pkg
+                            for kind, pkg in re.findall(r"^(brew|cask) '([^']+)'", source, re.M)
+                            if pkg != "mas"]
+            config = ROOT / "provisioning/packages" / f"config.{name}.toml"
+            header, *rows = config.read_text().splitlines()
+            self.assertEqual(header, "[bootstrap.packages]")
+            for row in rows:
+                self.assertRegex(row, r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
+            keys = [r.split('"')[1] for r in rows]
+            self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
+
     def test_brewfile_parity(self):
         expected = []
         guards = {}
@@ -28,10 +61,13 @@ class PreviewTests(unittest.TestCase):
                 if "unless" in line:
                     guards[key] = line.split("'")[3]
             with patch.object(Path, "is_dir", return_value=False):
-                self.assertCountEqual(packages(preview.selected("darwin", profile, "")), expected)
+                self.assertCountEqual(packages(preview.package_env("darwin", profile, "", preview=True)), expected)
         self.assertEqual(preview.APPS, guards)
+        core = [k for k in expected if k.startswith("brew:") and "/" not in k
+                and k not in ("brew:openssl", "brew:mise")]
+        self.assertCountEqual(packages("macos,personal"), core)
         with patch.object(Path, "is_dir", return_value=True):
-            actual = packages(preview.selected("darwin", "personal", ""))
+            actual = packages(preview.package_env("darwin", "personal", "", preview=True))
             self.assertCountEqual(actual, set(expected) - set(guards))
 
     def test_personal_store_ids_and_standalone_guard(self):
@@ -46,27 +82,32 @@ class PreviewTests(unittest.TestCase):
         base = re.search(r"^packages=\(([^)]+)\)", script, re.M)[1].split()
         extras = re.findall(r"packages\+=\(([^)]+)\)", script)
         with tempfile.TemporaryDirectory() as path:
-            full = packages(preview.selected("linux", "workstation", path))
+            full = packages(preview.package_env("linux", "workstation", path))
             self.assertCountEqual(full, ["pacman:" + p for p in base + extras])
             for tool in ("cargo", "just"):
                 binary = Path(path) / tool
                 binary.touch(mode=0o755)
-            worker = packages(preview.selected("linux", "worker", path))
+            worker = packages(preview.package_env("linux", "worker", path))
             self.assertCountEqual(worker, ["pacman:" + p for p in base])
-            self.assertCountEqual(packages(preview.selected("linux", "workstation", path)),
+            self.assertCountEqual(packages(preview.package_env("linux", "workstation", path)),
                                   worker + ["pacman:postgresql-libs"])
 
     def test_reject_wrong_platform_profile(self):
         with self.assertRaises(ValueError):
-            preview.selected("linux", "personal", "")
+            preview.package_env("linux", "personal", "")
+
+    def test_missing_layer_stops_instead_of_installing_partial_profile(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(preview, "ROOT", Path(directory)):
+            with self.assertRaisesRegex(ValueError, "Missing package environment"):
+                preview.package_env("linux", "worker", directory)
 
     def test_make_targets_isolate_config_and_restrict_commands(self):
         with tempfile.TemporaryDirectory() as path:
             tool = Path(path) / "mise"
             tool.write_text("""#!/bin/sh
 if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
-test "$HOME" = "$MISE_CONFIG_DIR" && test -f "$HOME/config.toml" || exit 2
-test -z "$MISE_ENV" && test -z "$MISE_GLOBAL_CONFIG_FILE" || exit 3
+test "$PWD" = / && test -f "$MISE_CONFIG_DIR/config.${MISE_ENV%%,*}.toml" || exit 2
+test -z "$MISE_GLOBAL_CONFIG_FILE" && test "$MISE_SYSTEM_CONFIG_DIR" = /dev/null || exit 3
 echo "$@"
 """)
             tool.chmod(0o755)
@@ -88,9 +129,7 @@ cask 'app' unless File.directory?('/Applications/App.app')
 mas 'Editor', id: 123
 brew 'new-unmirrored-formula'
 """
-        keys = ["brew:git", "brew:org/tools/cli", "brew:openssl", "brew:mise",
-                "brew:mas", "brew-cask:app", "brew-cask:browser"]
-        managed, remaining = preview.split_bundle("brew 'git'\ncask 'browser'\n" + native, keys)
+        managed, remaining = preview.split_bundle("brew 'git'\ncask 'browser'\n" + native, "macos")
         self.assertEqual(managed, ["brew:git"])
         self.assertNotIn("mas 'Editor'", remaining)
         self.assertNotIn("brew 'mas'", remaining)
@@ -112,8 +151,16 @@ case "$1" in
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
           ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/mas"; exit ;;
 esac
-cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
-if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi
+case "$MISE_CONFIG_DIR" in
+  */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
+    for group in $(echo "$MISE_ENV" | tr , ' '); do
+      file="$MISE_CONFIG_DIR/config.$group.toml"
+      if test -f "$file" && grep -q "$(cat "$HOME/fail")" "$file"; then exit 17; fi
+    done ;;
+  */appstore) cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
+    if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi ;;
+  *) exit 19 ;;
+esac
 """,
                 "brew": 'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
                         'if grep -q "mas .*TestFlight" "$HOME/calls"; then exit 17; fi',
@@ -161,7 +208,8 @@ mise_packages.main()
             self.assertIn('"mas:899247664"', calls)
             self.assertIn("cask '1password-cli'", calls)
             self.assertIn("cask 'alfred'", calls)
-            self.assertNotIn("brew-cask:", calls)
+            self.assertIn("env=macos\n", calls)
+            self.assertNotIn("env=macos,bundle", calls)
             self.assertIn("brew 'openssl'", calls)
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
@@ -184,7 +232,7 @@ mise_packages.main()
             self.assertNotIn("install mas", calls)
             self.assertEqual(status, 0)
             self.assertIn("apply --manager pacman --yes", calls)
-            self.assertIn('"pacman:postgresql-libs"', calls)
+            self.assertIn("env=omarchy,workstation", calls)
             self.assertNotIn("brew", calls)
 
     def test_openssl_alias_must_point_to_an_existing_versioned_keg(self):
@@ -194,9 +242,10 @@ mise_packages.main()
             link.parent.mkdir()
             keg = prefix / "Cellar/openssl@4/4.1.1"
             link.symlink_to(keg)
-            keys = ["brew:openssl", "brew:git"]
-            preview.resolve_openssl(keys, prefix)
-            self.assertEqual(keys[0], "brew:openssl")
+            brew = prefix / "brew"
+            brew.write_text(f'#!/bin/sh\necho "{prefix}"\n')
+            brew.chmod(0o755)
+            self.assertEqual(preview.openssl_env(directory), "openssl")
             keg.mkdir(parents=True)
-            preview.resolve_openssl(keys, prefix)
-            self.assertEqual(keys, ["brew:openssl@4", "brew:git"])
+            self.assertEqual(preview.openssl_env(directory), "openssl-4")
+            self.assertIn("brew:openssl@4", packages("macos,openssl-4"))

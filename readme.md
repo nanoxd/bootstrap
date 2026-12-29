@@ -208,17 +208,19 @@ BOOTSTRAP_PROFILE=personal make mise-plan   # macOS
 OMARCHY_PROFILE=workstation make mise-plan  # Omarchy
 ```
 
-The server and worker defaults use the macOS and Omarchy base tables in
-`provisioning/`. Personal and workstation add their respective tables.
+Mise reads `provisioning/packages/config.macos.toml` or
+`config.omarchy.toml` directly. Personal and workstation profiles add
+`config.personal.toml` and `config.workstation.toml` respectively.
+The `bundle` environment includes Homebrew-managed packages in previews only.
 The preview skips guarded casks when their apps exist and respects existing
-Cargo and just providers on Omarchy. It runs in a temporary mise configuration
-and may fetch cask metadata. Neither target applies changes.
+Cargo and just providers on Omarchy. Mise runs without user or project
+configuration and may fetch cask metadata. Neither target applies changes.
 
 The dry run asks mise to preview package installation. On macOS it also
 prints the remaining Homebrew Bundle declarations without evaluating them.
 The plan and status targets inspect the full mirrored inventory, including
 packages that stay with Homebrew. They follow an installed versioned OpenSSL
-keg through its Homebrew opt link.
+keg through its Homebrew opt link for OpenSSL 3 and 4.
 
 On macOS, mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles all casks so `brew list` and `make audit` can read their

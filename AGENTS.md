@@ -8,7 +8,7 @@ The Makefile dispatches install and audit to macOS or Omarchy. Keep macOS setup 
 
 On Apple Silicon and Omarchy, Make selects mise for packages, audit and
 optional Mac preferences. Keep `BOOTSTRAP_BACKEND=native` working for
-recovery. Mirror brew, cask and pacman changes in `provisioning/` and run
+recovery. Mirror brew, cask and pacman changes in `provisioning/packages/` and run
 `make test` for manifest parity. Keep casks under Homebrew so the audit
 can see receipts. The audit must stay offline and never install mise.
 

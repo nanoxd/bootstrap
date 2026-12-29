@@ -5,18 +5,20 @@
 "brew:forgejo-cli" = {}
 "brew:tig" = {}
 "brew:lazygit" = {}
-"brew:openssl" = {}
+"brew:openssl" = { env = "openssl" }
+"brew:openssl@3" = { env = "openssl-3" }
+"brew:openssl@4" = { env = "openssl-4" }
 "brew:go" = {}
 "brew:golangci-lint" = {}
 "brew:go-task" = {}
-"brew:leostera/cargo-gc/cargo-gc" = {}
+"brew:leostera/cargo-gc/cargo-gc" = { env = "bundle" }
 "brew:cargo-update" = {}
 "brew:cargo-nextest" = {}
 "brew:cargo-outdated" = {}
 "brew:lua" = {}
 "brew:stylua" = {}
 "brew:uv" = {}
-"brew:mise" = {}
+"brew:mise" = { env = "bundle" }
 "brew:bash" = {}
 "brew:fish" = {}
 "brew:sheldon" = {}
@@ -55,12 +57,12 @@
 "brew:nmap" = {}
 "brew:oha" = {}
 "brew:playwright-cli" = {}
-"brew:steipete/tap/sag" = {}
+"brew:steipete/tap/sag" = { env = "bundle" }
 "brew:beads" = {}
 "brew:pi-coding-agent" = {}
-"brew:getsentry/tools/sentry" = {}
-"brew:nanoxd/skl/skl" = {}
-"brew:mattt/tap/mdexclude" = {}
+"brew:getsentry/tools/sentry" = { env = "bundle" }
+"brew:nanoxd/skl/skl" = { env = "bundle" }
+"brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:fonttools" = {}
 "brew:ttfautohint" = {}
 "brew:gifsicle" = {}
@@ -79,15 +81,15 @@
 "brew:xclogparser" = {}
 "brew:create-dmg" = {}
 "brew:xcodes" = {}
-"brew:getsentry/xcodebuildmcp/xcodebuildmcp" = {}
+"brew:getsentry/xcodebuildmcp/xcodebuildmcp" = { env = "bundle" }
 "brew:dfu-util" = {}
 "brew:esptool" = {}
-"brew-cask:1password-cli" = {}
-"brew-cask:android-commandlinetools" = {}
-"brew-cask:orbstack" = {}
-"brew-cask:ardia" = {}
-"brew-cask:font-iosevka-nerd-font" = {}
-"brew-cask:google-chrome" = {}
-"brew-cask:screens-connect" = {}
-"brew-cask:tailscale-app" = {}
-"brew-cask:zed" = {}
+"brew-cask:1password-cli" = { env = "bundle" }
+"brew-cask:android-commandlinetools" = { env = "bundle" }
+"brew-cask:orbstack" = { env = "bundle" }
+"brew-cask:ardia" = { env = "install-ardia" }
+"brew-cask:font-iosevka-nerd-font" = { env = "bundle" }
+"brew-cask:google-chrome" = { env = "bundle" }
+"brew-cask:screens-connect" = { env = "bundle" }
+"brew-cask:tailscale-app" = { env = "bundle" }
+"brew-cask:zed" = { env = "bundle" }
