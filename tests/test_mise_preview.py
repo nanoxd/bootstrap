@@ -49,6 +49,15 @@ class PreviewTests(unittest.TestCase):
             keys = [r.split('"')[1] for r in rows]
             self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
 
+    def test_preview_uses_explicit_homebrew_tap_urls(self):
+        # A nonstandard tap name otherwise resolves to owner/homebrew-tap.
+        source = (ROOT / "Brewfile").read_text() + (ROOT / "Brewfile.personal").read_text()
+        expected = re.findall(r"^tap '([^']+)', '([^']+)'", source, re.M)
+        config = (ROOT / "provisioning/packages/config.bundle.toml").read_text()
+        self.assertTrue(config.startswith("[bootstrap.brew.taps]\n"))
+        actual = re.findall(r'^"([^"]+)" = "([^"]+)\.git"$', config, re.M)
+        self.assertCountEqual(actual, expected)
+
     def test_brewfile_parity(self):
         expected = []
         guards = {}
