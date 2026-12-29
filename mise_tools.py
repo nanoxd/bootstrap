@@ -20,6 +20,7 @@ MAC_DEVELOPER = {
     "oxipng": "oxipng",
     "sd": "sd",
     "dust": "dust",
+    "lazygit": "lazygit",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {

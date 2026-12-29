@@ -4,7 +4,7 @@
 "brew:gh" = {}
 "brew:forgejo-cli" = {}
 "brew:tig" = {}
-"brew:lazygit" = {}
+"brew:lazygit" = { env = "native" }
 "brew:openssl" = { env = "openssl" }
 "brew:openssl@3" = { env = "openssl-3" }
 "brew:openssl@4" = { env = "openssl-4" }
