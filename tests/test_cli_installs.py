@@ -33,7 +33,7 @@ elif [ "$UV_NO_MODIFY_PATH" = 1 ] && [ "$UV_INSTALL_DIR" = "$HOME/.local/bin" ];
     name=uv
 elif [ "$*" = "-y --no-modify-path --default-toolchain stable" ]; then
     mkdir -p "$HOME/.cargo/bin"
-    cp "$HOME/bin/cargo" "$HOME/.cargo/bin/rustup"
+    cp /usr/bin/true "$HOME/.cargo/bin/rustup"
     exit
 elif [ -n "$BASH_VERSION" ]; then
     name=claude
