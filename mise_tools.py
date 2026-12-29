@@ -31,7 +31,8 @@ def profile_defaults(group):
 
 PORTABLE = profile_defaults("portable")
 MAC_DEFAULTS = {**PORTABLE, **profile_defaults("macos"), **profile_defaults("shell")}
-FORMULAE = {"delta": "git-delta", "task": "go-task", "tree-sitter": "tree-sitter-cli",
+FORMULAE = {"aqua:neovim/neovim": "neovim",
+            "delta": "git-delta", "task": "go-task", "tree-sitter": "tree-sitter-cli",
             "pi": "pi-coding-agent", "github:pemistahl/grex": "grex", "github:hatoo/oha": "oha"}
 MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in MAC_DEFAULTS}
 MAC_DEVELOPER.update({"go": "go", "nanoxd/skl/skl": SKL})
@@ -45,6 +46,8 @@ TOOLS = {
 
 
 def executable(tool):
+    if tool == "aqua:neovim/neovim":
+        return "nvim"
     if tool == "awscli":
         return "aws"
     if tool == "ripgrep":
@@ -63,7 +66,7 @@ def install(profile, preview, directory=None):
         ["mise", "ls", "--global", "--json"], cwd=home,
         env=dict(os.environ, MISE_OFFLINE="1")))
     for tool in TOOLS[profile]:
-        rows = selected.get(tool) or selected.get(executable(tool))
+        rows = selected.get(tool) or selected.get(FORMULAE.get(tool, executable(tool)))
         if rows:
             if not all(row["installed"] for row in rows):
                 missing.append(tool)

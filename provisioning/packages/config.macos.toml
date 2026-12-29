@@ -24,7 +24,7 @@
 "brew:fish" = {}
 "brew:sheldon" = { env = "native" }
 "brew:wget" = {}
-"brew:neovim" = {}
+"brew:neovim" = { env = "native" }
 "brew:tree-sitter-cli" = { env = "native" }
 "brew:jq" = { env = "native" }
 "brew:httpie" = {}
