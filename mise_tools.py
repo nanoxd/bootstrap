@@ -23,6 +23,7 @@ MAC_DEVELOPER = {
     "lazygit": "lazygit",
     "go-task": "task",
     "golangci-lint": "golangci-lint",
+    "go": "go",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
@@ -84,6 +85,8 @@ def install(profile, preview, directory=None):
         commands = [executable(tool) for tool in TOOLS[profile]]
         if profile == "bun":
             commands.append("bunx")
+        if "go" in commands:
+            commands.append("gofmt")
         if "uv" in commands:
             commands.append("uvx")
         if profile == "python":

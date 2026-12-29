@@ -79,6 +79,7 @@ class PreviewTests(unittest.TestCase):
                         "lazygit",
                         "go-task",
                         "golangci-lint",
+                        "go",
                         "swiftlint", "swiftformat", "xcbeautify", "xcsift", "cargo-nextest", "shellcheck", "uv")}:
                     continue
                 if line.startswith(("cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
@@ -181,7 +182,7 @@ case "$1" in
       else echo '[]'; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -241,8 +242,8 @@ mise_packages.main()
             self.assertNotIn("brew 'mas'", calls)
             self.assertIn("ls --global --json arbitre", calls)
             for name in ("stylua", "hyperfine", "oxipng", "sd", "dust", "lazygit", "golangci-lint",
-                         "uv", "shellcheck", "swiftlint", "swiftformat", "xcbeautify", "xcsift",
-                         "cargo-nextest"):
+                         "go", "uv", "shellcheck", "swiftlint", "swiftformat", "xcbeautify",
+                         "xcsift", "cargo-nextest"):
                 self.assertIn(f"ls --global --json {name}", calls)
                 self.assertNotIn(f"brew '{name}'", calls)
             self.assertIn("ls --global --json task", calls)

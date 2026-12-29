@@ -8,7 +8,7 @@
 "brew:openssl" = { env = "openssl" }
 "brew:openssl@3" = { env = "openssl-3" }
 "brew:openssl@4" = { env = "openssl-4" }
-"brew:go" = {}
+"brew:go" = { env = "native" }
 "brew:golangci-lint" = { env = "native" }
 "brew:go-task" = { env = "native" }
 "brew:leostera/cargo-gc/cargo-gc" = { env = "bundle" }
