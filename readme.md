@@ -224,7 +224,10 @@ receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs the scoped `mas`
 tool before applying the app IDs so a fresh installation takes one pass.
-An existing standalone 2Do installation skips the store version. Keep the
+Personal `make brew` also activates `mas` for login shells and links its mise
+shim into `~/.local/bin`. It preserves existing tool selections and reports
+conflicting commands without replacing them. An existing standalone 2Do
+installation skips the store version. Keep the
 Brewfile declarations for native recovery. Personal package failures remain
 best effort. On Omarchy, mise applies the selected pacman packages. Runtime,
 service and standalone installer steps are unchanged.

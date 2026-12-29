@@ -1,6 +1,7 @@
 """Preview packages or install the selected profile with mise."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+from mise_shims import ensure_shims
 from profiles import layers, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
@@ -130,6 +132,24 @@ def install(platform, profile, keys, run, dry_run):
                   file=sys.stderr)
 
 
+def setup_mas_shell(mise):
+    home = Path.home()
+    # Legacy dotfiles and existing homes may lack the personal mise seed.
+    configured = json.loads(subprocess.check_output(
+        [mise, "ls", "--global", "--json", "mas"], cwd=home,
+        env=dict(os.environ, MISE_OFFLINE="1")))
+    if not configured:
+        base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
+        config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d/mas.toml"
+        if config.exists() or config.is_symlink():
+            raise ValueError(f"Refusing to overwrite {config}")
+        subprocess.run([mise, "use", "--path", config, "mas@latest"], cwd=home, check=True)
+    elif not any(row["installed"] for row in configured):
+        subprocess.run([mise, "install", "mas"], cwd=home, check=True)
+    share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
+    ensure_shims(home, Path(os.getenv("MISE_DATA_DIR") or share / "mise"), ("mas",))
+
+
 def app_store(mise, action, env):
     # Packages normally run before tools. Resolve mas first on a fresh Mac.
     config = ROOT / "appstore"
@@ -143,6 +163,10 @@ def app_store(mise, action, env):
     if action == "install":
         try:
             invoke("install", "mas")
+            try:
+                setup_mas_shell(mise)
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                print(f"Could not set up mas for login shells: {error}", file=sys.stderr)
             invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
         except subprocess.CalledProcessError:
             print("App Store setup failed. Check sign-in and retry make brew.", file=sys.stderr)

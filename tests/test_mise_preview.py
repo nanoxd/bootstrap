@@ -104,6 +104,14 @@ brew 'new-unmirrored-formula'
             for name, script in {
                 "mise": """if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
 echo "$@" >> "$HOME/calls"
+case "$1" in
+  ls) if test -f "$HOME/.config/mise/conf.d/mas.toml"; then
+        echo '[{"installed":true}]'
+      else echo '[]'; fi; exit ;;
+  use) mkdir -p "$HOME/.config/mise/conf.d"; touch "$3"; exit ;;
+  reshim) mkdir -p "$HOME/.local/share/mise/shims"
+          ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/mas"; exit ;;
+esac
 cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
 if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi
 """,
@@ -138,6 +146,8 @@ mise_packages.main()
             self.assertNotIn("install mas", calls)
             self.assertNotIn("bundle", calls)
             self.assertNotIn("postinstall", calls)
+            link = root / ".local/bin/mas"
+            self.assertFalse(link.is_symlink())
             status, calls = invoke("darwin", "install", "brew:git")
             self.assertNotEqual(status, 0)
             self.assertNotIn("bundle", calls)
@@ -155,6 +165,17 @@ mise_packages.main()
             self.assertIn("brew 'openssl'", calls)
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
+            self.assertEqual(link.readlink(), root / ".local/share/mise/shims/mas")
+            self.assertIn("use --path", calls)
+            status, calls = invoke("darwin", "install")
+            self.assertEqual(status, 0)
+            self.assertNotIn("use --path", calls)
+            self.assertNotIn("reshim", calls)
+            link.unlink()
+            link.write_text("user command")
+            status, calls = invoke("darwin", "install")
+            self.assertEqual(link.read_text(), "user command")
+            self.assertIn("apply --manager mas --yes", calls)
             status, calls = invoke("darwin", "install", "mas:899247664")
             self.assertEqual(status, 0)
             self.assertIn("install mas", calls)

@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from mise_shims import ensure_shims
+
 HOME = Path.home()
 SHARE = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share")
 DATA = Path(os.getenv("MISE_DATA_DIR") or SHARE / "mise")
@@ -24,25 +26,7 @@ def install():
         subprocess.run(["mise", "use", "-g", "bun@1.5.0"], cwd=HOME, check=True)
     elif not all(row["installed"] for row in configured):
         subprocess.run(["mise", "install", "bun"], cwd=HOME, check=True)
-    if any(not os.access(DATA / "shims" / name, os.X_OK) for name in TOOLS):
-        subprocess.run(["mise", "reshim"], cwd=HOME, check=True)
-    if sys.platform == "darwin":
-        # Noninteractive login zsh and Fleet use ~/.local/bin without mise activation.
-        directory = HOME / ".local/bin"
-        directory.mkdir(parents=True, exist_ok=True)
-        pending = []
-        for name in TOOLS:
-            link = directory / name
-            shim = DATA / "shims" / name
-            if not os.access(shim, os.X_OK):
-                raise ValueError(f"Missing {shim}")
-            if link.is_symlink() and link.readlink() == shim:
-                continue
-            if link.exists() or link.is_symlink():
-                raise ValueError(f"Refusing to replace {link}")
-            pending.append((link, shim))
-        for link, shim in pending:
-            link.symlink_to(shim)
+    ensure_shims(HOME, DATA, TOOLS)
 
 
 def audit():
