@@ -52,12 +52,12 @@ Run `make python-audit` to check both commands from a clean login PATH.
 
 ## Developer tools
 
-Both Mac profiles and both Omarchy profiles use mise for uv (including
-uvx), ShellCheck and cargo-nextest. Macs also install SwiftLint, SwiftFormat,
-xcbeautify, xcsift, `hyperfine`, `oxipng`, `sd`, `dust`, `lazygit`, `task`,
-`golangci-lint`, Go (including gofmt) and `stylua`. Fresh installs select the
-latest releases. Bootstrap respects existing global selections and leaves
-Homebrew copies in place.
+Both Mac and Omarchy profiles use the portable defaults for uv (including
+uvx), ShellCheck and cargo-nextest. Macs also load the macOS and shell
+profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
+These include Pi, fd, ripgrep, Git Delta, tree-sitter, restic, yt-dlp,
+fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
+selections and leaves Homebrew copies in place.
 Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
 Native recovery retains the Homebrew formulae and Omarchy's pacman uv.
 
@@ -73,7 +73,7 @@ On Omarchy, `make runtimes` installs Node 26 by default.
 `OMARCHY_PROFILE=workstation make runtimes` also selects Temurin 21 and Go.
 Both targets preserve global version choices, including versions that still
 need installation. For unconfigured tools, bootstrap selects the corresponding
-`provisioning/tools/config.*.toml` files and copies them into the user's mise
+entries in `provisioning/tools/config.*.toml` and writes each to the user's mise
 `conf.d` after installation. These defaults can be edited locally. Rerunning
 bootstrap does not update existing selections. Preview with `make plan`.
 Resolving new versions can require network access.

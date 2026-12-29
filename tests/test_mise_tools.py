@@ -33,11 +33,14 @@ case "$1" in
     else echo '[]'; fi ;;
   install) echo "$*" >> "$HOME/calls" ;;
   bootstrap)
+    if test -z "$MISE_ENV"; then
+      MISE_ENV=$(sed -n 's/ = .*//p' "$MISE_CONFIG_DIR/config.toml" | paste -sd, -)
+    fi
     echo "$* $MISE_ENV" >> "$HOME/calls"
     test "$FAIL" != yes || exit 5
     test "$4" != --dry-run || exit 0
     for name in $(echo "$MISE_ENV" | tr , ' '); do
-      test -f "$MISE_CONFIG_DIR/config.$name.toml"
+      test -f "$MISE_CONFIG_DIR/config.$name.toml" || test -f "$MISE_CONFIG_DIR/config.toml"
       mkdir -p "$HOME/.local/share/mise/shims"
       ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$name"
     done ;;

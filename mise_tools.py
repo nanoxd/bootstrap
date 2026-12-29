@@ -2,46 +2,39 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 from mise_shims import ensure_shims
 
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
-PORTABLE = ("uv", "shellcheck", "cargo-nextest")
 SKL = "github:nanoxd/skl"
-# Native recovery formula -> mise tool. Some names differ from the executable.
-MAC_DEVELOPER = {
-    **{name: name for name in PORTABLE + ("swiftlint", "swiftformat", "xcbeautify", "xcsift")},
-    "stylua": "stylua",
-    "hyperfine": "hyperfine",
-    "oxipng": "oxipng",
-    "sd": "sd",
-    "dust": "dust",
-    "lazygit": "lazygit",
-    "go-task": "task",
-    "golangci-lint": "golangci-lint",
-    "go": "go",
-    "grex": "github:pemistahl/grex",
-    "oha": "github:hatoo/oha",
-    "croc": "croc",
-    "bat": "bat",
-    "git-delta": "delta",
-    "tree-sitter-cli": "tree-sitter",
-    "yt-dlp": "yt-dlp",
-    "restic": "restic",
-    "pi-coding-agent": "pi",
-    "fd": "fd",
-    "ripgrep": "ripgrep",
-    "fzf": "fzf",
-    "zoxide": "zoxide",
-    "starship": "starship",
-    "sheldon": "sheldon",
-    "eza": "eza",
-    "nanoxd/skl/skl": SKL,
-}
+
+
+def profile_defaults(group):
+    # One literal assignment per line lets us omit user-pinned tools on Python 3.9.
+    header, *rows = (CONFIG / f"config.{group}.toml").read_text().splitlines()
+    if header != "[tools]" or not rows:
+        raise ValueError(f"Invalid tool profile: {group}")
+    defaults = {}
+    for row in rows:
+        match = re.fullmatch(r'("[a-zA-Z0-9:/_-]+"|[a-z0-9-]+) = "[a-zA-Z0-9.-]+"', row)
+        if not match or match[1].strip('"') in defaults:
+            raise ValueError(f"Invalid or duplicate entry in {group}: {row}")
+        defaults[match[1].strip('"')] = f"[tools]\n{row}\n".encode()
+    return defaults
+
+
+PORTABLE = profile_defaults("portable")
+MAC_DEFAULTS = {**PORTABLE, **profile_defaults("macos"), **profile_defaults("shell")}
+FORMULAE = {"delta": "git-delta", "task": "go-task", "tree-sitter": "tree-sitter-cli",
+            "pi": "pi-coding-agent", "github:pemistahl/grex": "grex", "github:hatoo/oha": "oha"}
+MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in MAC_DEFAULTS}
+MAC_DEVELOPER.update({"go": "go", "nanoxd/skl/skl": SKL})
 TOOLS = {
     "portable": PORTABLE,
     "developer": tuple(MAC_DEVELOPER.values()),
@@ -75,7 +68,8 @@ def install(profile, preview, directory=None):
         target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
-        defaults[name] = (target, (CONFIG / f"config.{name}.toml").read_bytes())
+        content = MAC_DEFAULTS.get(tool) or (CONFIG / f"config.{name}.toml").read_bytes()
+        defaults[name] = (target, content)
 
     if missing:
         subprocess.run(["mise", "install", *(["--dry-run"] if preview else []), *missing],
@@ -90,7 +84,13 @@ def install(profile, preview, directory=None):
         if os.getenv("BOOTSTRAP_BACKEND") == "native":
             # Omarchy already requires mise, even without bootstrap support.
             command = ["mise", "install", *(["--dry-run"] if preview else [])]
-        subprocess.run(command, cwd="/", env=env, check=True)
+        with tempfile.TemporaryDirectory() as scratch:
+            if profile in ("developer", "portable"):
+                env["MISE_CONFIG_DIR"] = scratch
+                env.pop("MISE_ENV")
+                rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]
+                (Path(scratch) / "config.toml").write_bytes(b"[tools]\n" + b"".join(rows))
+            subprocess.run(command, cwd="/", env=env, check=True)
         if not preview:
             config.mkdir(parents=True, exist_ok=True)
             for target, content in defaults.values():

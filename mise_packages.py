@@ -76,9 +76,9 @@ def split_bundle(source, group):
         # Keep casks, aliases and mise itself in Bundle.
         match = re.fullmatch(r"brew '([^']+)'(?:, trusted: true)?", line)
         if match:
-            if match[1] in mise_tools.MAC_DEVELOPER:
-                continue
             key = f"brew:{match[1]}"
+            if f'"{key}" = {{ env = "native" }}' in manifest:
+                continue
             if core_formula(match[1]) and f'"{key}" = {{}}' in manifest:
                 managed.append(key)
                 continue
