@@ -1,6 +1,6 @@
 [bootstrap.packages]
 "brew:git" = {}
-"brew:git-delta" = {}
+"brew:git-delta" = { env = "native" }
 "brew:gh" = {}
 "brew:forgejo-cli" = {}
 "brew:tig" = {}
@@ -25,10 +25,10 @@
 "brew:sheldon" = {}
 "brew:wget" = {}
 "brew:neovim" = {}
-"brew:tree-sitter-cli" = {}
+"brew:tree-sitter-cli" = { env = "native" }
 "brew:jq" = {}
 "brew:httpie" = {}
-"brew:yt-dlp" = {}
+"brew:yt-dlp" = { env = "native" }
 "brew:trash" = {}
 "brew:binutils" = {}
 "brew:gnu-sed" = {}
@@ -41,22 +41,22 @@
 "brew:zoxide" = {}
 "brew:sd" = { env = "native" }
 "brew:dust" = { env = "native" }
-"brew:grex" = {}
+"brew:grex" = { env = "native" }
 "brew:hyperfine" = { env = "native" }
 "brew:editorconfig" = {}
 "brew:grc" = {}
-"brew:bat" = {}
+"brew:bat" = { env = "native" }
 "brew:starship" = {}
-"brew:restic" = {}
+"brew:restic" = { env = "native" }
 "brew:ack" = {}
 "brew:just" = {}
 "brew:awscli" = {}
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" }
 "brew:cmake" = {}
 "brew:mosh" = {}
-"brew:croc" = {}
+"brew:croc" = { env = "native" }
 "brew:nmap" = {}
-"brew:oha" = {}
+"brew:oha" = { env = "native" }
 "brew:playwright-cli" = {}
 "brew:steipete/tap/sag" = { env = "bundle" }
 "brew:beads" = {}

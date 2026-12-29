@@ -24,6 +24,14 @@ MAC_DEVELOPER = {
     "go-task": "task",
     "golangci-lint": "golangci-lint",
     "go": "go",
+    "grex": "github:pemistahl/grex",
+    "oha": "github:hatoo/oha",
+    "croc": "croc",
+    "bat": "bat",
+    "git-delta": "delta",
+    "tree-sitter-cli": "tree-sitter",
+    "yt-dlp": "yt-dlp",
+    "restic": "restic",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
