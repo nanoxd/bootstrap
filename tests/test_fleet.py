@@ -44,6 +44,20 @@ with pathlib.Path('calls').open('a') as log:
         self.assertEqual((self.target / "calls").read_text().splitlines(), [str(cli), "/custom/t3"])
         self.assertFalse((self.home / "dev/other").exists())
 
+    def test_toml_origin_mismatch_stops_before_install(self):
+        self.fixture("raise SystemExit(42)")
+        self.target.parent.mkdir()
+        self.source.rename(self.target)
+        subprocess.run(["git", "remote", "add", "origin", "different"],
+                       cwd=self.target, check=True, env=self.env)
+        manifest = self.home / "config.toml"
+        manifest.write_text("""[bootstrap.repos]
+"~/dev/t3-fleet" = { url = "expected", submodules = true }
+""")
+        result = self.install(REPOS_MANIFEST=str(manifest))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("differs from the private manifest", result.stderr)
+
     def test_unknown_host_skips_but_install_error_propagates(self):
         self.fixture("import sys; sys.exit('Unrecognized fleet host')")
         result = self.install()

@@ -216,10 +216,13 @@ rules or other firewall options. The native backend and fresh Macs without
 mise firewall support use `socketfilterfw` before installing Xcode. A failed
 mise apply stops setup. Check with `./mise-bootstrap firewall status`.
 
-Fish activation stays in the dotfiles. The private repository list remains in
-agent-config for Fleet and the offline audit. Bootstrap passes each missing
-repository to mise separately so a failed clone does not block the next one.
-Existing paths remain untouched.
+Fish activation stays in the dotfiles. On personal Macs, `make repos`,
+Fleet and the offline audit read `[bootstrap.repos]` from the private
+`~/dev/agent-config/repos/config.toml`. Older checkouts can still use
+`repos.tsv`. Bootstrap passes each missing repository to mise separately so
+a failed clone does not block the next one. Existing paths, including broken
+symlinks, remain untouched. Use `./repos plan` for a preview. Native recovery
+uses the same inventory with recursive Git clones.
 
 ### Preview package installation with mise
 

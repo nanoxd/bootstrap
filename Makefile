@@ -167,7 +167,7 @@ ifeq ($(shell uname -s),Darwin)
 	@./mise-bootstrap firewall apply --dry-run
 	@./mise-bootstrap user apply --dry-run
 	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else ./mise-bootstrap macos launchd-agents apply --dry-run; fi
-	@if test "$(BOOTSTRAP_PROFILE)" = personal && test -f "$(AGENT_CONFIG_DIR)/repos.tsv"; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
+	@if test "$(BOOTSTRAP_PROFILE)" = personal; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
 else
 	@systemctl is-active --quiet docker.service docker.socket || ./mise-bootstrap services apply --dry-run
 endif

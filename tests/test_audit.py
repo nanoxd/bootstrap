@@ -90,6 +90,14 @@ esac''')
         self.assertNotIn("Local Build", result.stdout)
         self.assertIn("Missing: apps/test", result.stdout)
 
+    def test_personal_audit_prefers_mise_inventory_offline(self):
+        self.write("dev/agent-config/repos/config.toml", """[bootstrap.repos]
+"~/dev/new" = { url = "local", submodules = true }
+""")
+        result = self.audit("personal")
+        self.assertIn("Missing: new", result.stdout)
+        self.assertNotIn("Missing: apps/test", result.stdout)
+
     def test_selected_mas_takes_precedence_over_an_unconfigured_shim(self):
         (self.home / "mas").rename(self.home / "scoped-mas")
         self.tool("mas", "exit 9")

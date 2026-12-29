@@ -14,6 +14,7 @@ import cli_installs
 import desktop_power
 import mise_audit
 import mise_packages
+import repo_manifest
 
 HOME = Path.home()
 USE_MISE = os.getenv("AUDIT_BACKEND", os.getenv("BOOTSTRAP_BACKEND", "mise")) == "mise"
@@ -145,11 +146,8 @@ def cargo():
 
 
 def repositories():
-    config = Path(os.getenv("AGENT_CONFIG_DIR", HOME / "dev/agent-config"))
-    manifest = Path(os.getenv("REPOS_MANIFEST", config / "repos.tsv"))
     dev = Path(os.getenv("DEV_DIR", HOME / "dev"))
-    paths = {row.split("\t")[0] for row in manifest.read_text().splitlines()
-             if row and not row.startswith("#")}
+    paths = set(repo_manifest.repositories())
     report("Repository paths", paths, {path for path in paths if (dev / path).exists()})
 
 

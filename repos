@@ -1,58 +1,47 @@
-#!/bin/bash
+#!/usr/bin/python3 -B
+"""Clone missing personal repositories without changing existing checkouts."""
+import os
+from pathlib import Path
+import subprocess
+import sys
 
-# Clones the repositories listed in the private agent-config manifest into
-# ~/dev. Existing paths are left alone, so it is safe to rerun.
+from repo_manifest import manifest_path, repositories
 
-set -e
 
-bootstrap_dir="$(cd "$(dirname "$0")" && pwd)"
-agent_config_dir="${AGENT_CONFIG_DIR:-$HOME/dev/agent-config}"
-manifest="${REPOS_MANIFEST:-$agent_config_dir/repos.tsv}"
-dev_dir="${DEV_DIR:-$HOME/dev}"
+def main():
+    action = sys.argv[1:] or ["apply"]
+    if action not in (["plan"], ["apply"]):
+        sys.exit("Usage: repos [plan|apply]")
+    preview = action == ["plan"]
+    if preview and not manifest_path().is_file() and not os.getenv("REPOS_MANIFEST"):
+        print("Skipping repository preview until agent-config is installed.")
+        return
+    dev = Path(os.getenv("DEV_DIR", Path.home() / "dev")).absolute()
+    failed = []
+    for name, url in repositories().items():
+        target = dev / name
+        if target.exists() or target.is_symlink():
+            print(f"Exists: {name}")
+            continue
+        if preview or os.getenv("BOOTSTRAP_BACKEND") == "mise":
+            command = [Path(__file__).resolve().with_name("mise-bootstrap"), "repos",
+                       "apply", "--dry-run" if preview else "--yes"]
+            env = dict(os.environ, REPO_TARGET=str(target), REPO_URL=url)
+        else:
+            command = ["git", "clone", "--recurse-submodules", "--", url, target]
+            env = os.environ
+        result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL)
+        if result.returncode:
+            failed.append(name)
+    if failed:
+        if preview:
+            sys.exit("Repository preview incomplete")
+        print("These repositories failed to clone. Retry make repos:", *failed,
+              sep="\n  ", file=sys.stderr)
 
-if [ ! -f "$manifest" ]; then
-  printf 'Missing repository manifest: %s\nRun make agent-config first.\n' "$manifest" >&2
-  exit 1
-fi
 
-case "${1:-apply}" in
-  plan) flag=--dry-run ;;
-  apply) flag=--yes ;;
-  *) echo "Usage: repos [plan|apply]" >&2; exit 64 ;;
-esac
-failed=()
-while IFS=$'\t' read -r path url || [ -n "$path" ]; do
-  case "$path" in ''|'#'*) continue ;; esac
-  if [ -z "$url" ]; then
-    printf 'Skipping %s: no clone URL in the manifest.\n' "$path" >&2
-    continue
-  fi
-
-  target="$dev_dir/$path"
-  if [ -e "$target" ] || [ -L "$target" ]; then
-    printf 'Exists: %s\n' "$path"
-    continue
-  fi
-
-  if [ "${1:-apply}" = plan ] || [ "${BOOTSTRAP_BACKEND:-native}" = mise ]; then
-    if ! REPO_TARGET="$target" REPO_URL="$url" "$bootstrap_dir/mise-bootstrap" repos apply "$flag" </dev/null; then
-      failed+=("$path")
-    fi
-    continue
-  fi
-  printf 'Cloning %s ...\n' "$path"
-  mkdir -p "$(dirname "$target")"
-  if ! git clone --recurse-submodules "$url" "$target" </dev/null; then
-    failed+=("$path")
-  fi
-done < "$manifest"
-
-# One unreachable repository shouldn't stop the bootstrap.
-if [ ${#failed[@]} -gt 0 ]; then
-  if [ "${1:-apply}" = plan ]; then
-    echo "Repository preview incomplete" >&2
-    exit 1
-  fi
-  printf '\nThese repositories failed to clone. Run make repos again once the problem is fixed:\n' >&2
-  printf '  %s\n' "${failed[@]}" >&2
-fi
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

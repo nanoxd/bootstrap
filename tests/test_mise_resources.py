@@ -104,14 +104,50 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         dev = self.home / "dev"
         dev.mkdir()
         (dev / "keep").write_text("mine")
-        manifest = self.home / "repos.tsv"
-        manifest.write_text(f"keep\t{source}\nfail\t{source}/absent\napps/ok\t{source}\n")
-        env = dict(REPOS_MANIFEST=str(manifest))
-        plan = self.execute("./repos", "plan", **env)
+        (dev / "broken").symlink_to(dev / "absent")
+        manifest = self.home / "dev/agent-config/repos/config.toml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(f"""[bootstrap.repos]
+"~/dev/keep" = {{ url = "{source}", submodules = true }}
+"~/dev/broken" = {{ url = "{source}", submodules = true }}
+"~/dev/fail" = {{ url = "{source}/absent", submodules = true }}
+"~/dev/apps/ok" = {{ url = "{source}", submodules = true }}
+""")
+        plan = self.execute("./repos", "plan")
         self.assertIn("--recurse-submodules", plan.stdout + plan.stderr)
         self.assertFalse((dev / "apps").exists())
-        result = self.execute("./repos", **env)
+        result = self.execute("./repos")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("failed to clone", result.stderr)
         self.assertEqual((dev / "keep").read_text(), "mine")
         self.assertEqual((dev / "apps/ok/README").read_text(), "fixture")
+
+        self.assertTrue((dev / "broken").is_symlink())
+        self.assertNotIn("broken", result.stderr)
+        (dev / "apps/ok/README").write_text("local edit")
+        repeat = self.execute("./repos")
+        self.assertIn("Exists: apps/ok", repeat.stdout)
+        self.assertEqual((dev / "apps/ok/README").read_text(), "local edit")
+
+    def test_invalid_repo_manifest_stops_before_first_clone(self):
+        manifest = self.home / "config.toml"
+        manifest.write_text("""[bootstrap.repos]
+"~/dev/ok" = { url = "local", submodules = true }
+"~/dev/../escape" = { url = "local", submodules = true }
+""")
+        self.tool("mise", 'echo called > "$HOME/calls"')
+        result = self.execute("./repos", REPOS_MANIFEST=str(manifest))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("config.toml:3", result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_native_clone_uses_legacy_manifest_with_custom_dev_dir(self):
+        source = self.home / "source"
+        subprocess.run(["git", "init", "-q", source], check=True, env=self.env)
+        manifest = self.home / "repos.tsv"
+        manifest.write_text(f"apps/old\t{source}\n")
+        dev = self.home / "custom dev"
+        result = self.execute("./repos", REPOS_MANIFEST=str(manifest),
+                              BOOTSTRAP_BACKEND="native", DEV_DIR=str(dev))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((dev / "apps/old/.git").is_dir())
