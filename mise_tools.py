@@ -64,7 +64,7 @@ def install(profile, preview, directory=None):
         ["mise", "ls", "--global", "--json"], cwd=home,
         env=dict(os.environ, MISE_OFFLINE="1")))
     for tool in TOOLS[profile]:
-        rows = selected.get(tool) or selected.get(FORMULAE.get(tool, executable(tool)))
+        rows = selected.get(tool) or selected.get(FORMULAE.get(tool, tool)) or selected.get(executable(tool))
         if rows:
             if not all(row["installed"] for row in rows):
                 missing.append(tool)
@@ -105,28 +105,37 @@ def install(profile, preview, directory=None):
     if not preview:
         share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
         data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
-        commands = [executable(tool) for tool in TOOLS[profile]]
-        if profile == "bun":
-            commands.append("bunx")
-        if "cmake" in commands:
-            commands.extend(("cpack", "ctest", "ccmake"))
-        if "aws" in commands:
-            commands.append("aws_completer")
-        if "go" in commands:
-            commands.append("gofmt")
-        if "uv" in commands:
-            commands.append("uvx")
-        if profile == "python":
-            commands.append("python3")
-        ensure_shims(home, data, commands, directory)
+        ensure_shims(home, data, commands(TOOLS[profile]), directory)
+
+
+COMPANIONS = {"bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
+              "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
+              "python": ("python3",)}
+
+
+def commands(tools):
+    return [cmd for tool in tools for cmd in (executable(tool), *COMPANIONS.get(tool, ()))]
+
+
+def audit(profile):
+    for command in commands(TOOLS[profile]):
+        path = subprocess.check_output(["mise", "which", command], cwd=Path.home(), text=True,
+                                       env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")).strip()
+        if not Path(path).is_file() or not os.access(path, os.X_OK):
+            raise ValueError(f"Missing executable for {command}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=TOOLS)
-    parser.add_argument("--dry-run", action="store_true")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--dry-run", action="store_true")
+    action.add_argument("--audit", action="store_true")
     args = parser.parse_args()
     try:
-        install(args.profile, args.dry_run)
+        if args.audit:
+            audit(args.profile)
+        else:
+            install(args.profile, args.dry_run)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

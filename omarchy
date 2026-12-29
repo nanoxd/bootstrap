@@ -36,9 +36,7 @@ case "${1:-}" in
         [[ $package == uv ]] || system_names+=("$package")
       done
       /usr/bin/python3 -B mise_audit.py "${system_names[@]}" || failed=1
-      for tool in uv cargo-nextest shellcheck; do
-        MISE_OFFLINE=1 MISE_INSTALL_MISSING_TOOLS=0 mise -C "$HOME" which "$tool" || failed=1
-      done
+      /usr/bin/python3 -B mise_tools.py portable --audit || failed=1
     else
       missing_packages
       if (( ${#missing[@]} )); then

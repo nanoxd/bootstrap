@@ -60,6 +60,18 @@ esac
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
 
+    def test_audit_rejects_missing_companion_without_installing(self):
+        self.mise.write_text("""#!/bin/sh
+test "$MISE_OFFLINE" = 1 && test "$MISE_INSTALL_MISSING_TOOLS" = 0 || exit 2
+test "$1" = which || exit 3
+if test "$2" = ctest; then echo "$HOME/absent"; else echo /bin/sh; fi
+""")
+        result = subprocess.run(["/usr/bin/python3", "-B", "mise_tools.py", "developer", "--audit"],
+                                cwd=ROOT, env=dict(HOME=str(self.home), PATH=str(self.home)),
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Missing executable for ctest", result.stderr)
+
     def test_portable_tools_keep_existing_uv_and_exclude_apple_tools(self):
         result = self.run_tools("portable", PIN="uv")
         self.assertEqual(result.returncode, 0, result.stderr)
