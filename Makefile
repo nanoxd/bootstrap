@@ -180,3 +180,14 @@ else
 endif
 
 verify: dotfiles-verify
+
+.PHONY: dotfiles-history
+dotfiles-history:
+	@test "$$(uname -s)" = Darwin && test -L "$(HOME)/.local/share/bootstrap/dot-history/config/config.toml" || { echo "Deploy personal Mac dotfiles first"; exit 1; }
+	@set -e; label=dev.nanoxd.dot-history; domain=gui/$$(id -u); plist="$(HOME)/Library/LaunchAgents/$$label.plist"; \
+	if test -e "$$plist" || test -L "$$plist"; then \
+	  test ! -L "$$plist" && test "$$(plutil -extract ProgramArguments.0 raw "$$plist")" = "$(HOME)/.dotfiles/bin/dot-history" && test "$$(plutil -extract ProgramArguments.1 raw "$$plist")" = watch || { echo "Review existing $$plist"; exit 1; }; \
+	fi; \
+	"$(HOME)/.dotfiles/bin/dot-history" apply --yes; \
+	plutil -lint "$$plist"; \
+	launchctl print "$$domain/$$label" >/dev/null 2>&1 || launchctl bootstrap "$$domain" "$$plist"

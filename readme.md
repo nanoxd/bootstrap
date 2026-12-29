@@ -535,6 +535,17 @@ the journal exists leaves the original links intact. Inspect and move the
 backup directory aside before retrying a restored or failed migration.
 Restore only covers the three migrated roots, not a fresh install.
 
+### Personal Mac dotfile history
+
+After `BOOTSTRAP_PROFILE=personal make dotfiles`, run `make dotfiles-history`
+to enable local checkpoints of Zed and Karabiner. This is separate from
+deployment and migration recovery. Use `~/.bin/dot-history history` to inspect
+checkpoints. See the dotfiles README for rollback, undo and optional private
+sync. To stop the watcher and prevent it starting at login, run
+`launchctl disable gui/$(id -u)/dev.nanoxd.dot-history` and
+`launchctl bootout gui/$(id -u)/dev.nanoxd.dot-history`. Re-enable it with
+`launchctl enable gui/$(id -u)/dev.nanoxd.dot-history` before running the target again.
+
 ## Acknowledgments
 
 This project is heavily inspired by the following projects:
