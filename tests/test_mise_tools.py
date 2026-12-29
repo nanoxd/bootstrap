@@ -60,6 +60,12 @@ esac
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
 
+    def test_xcodes_bootstraps_before_full_developer_profile(self):
+        result = self.run_tools("xcodes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes xcodes"])
+        self.assertTrue((self.config / "bootstrap-xcodes.toml").is_file())
+
     def test_audit_rejects_missing_companion_without_installing(self):
         self.mise.write_text("""#!/bin/sh
 test "$MISE_OFFLINE" = 1 && test "$MISE_INSTALL_MISSING_TOOLS" = 0 || exit 2

@@ -56,10 +56,11 @@ Both Mac and Omarchy profiles use the portable defaults for uv (including
 uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
 and just. Macs also load the macOS and shell
 profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
-These include Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
+These include GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
 selections and leaves Homebrew copies in place.
-Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
+Xcodes runs before Xcode selection. Node supplies npm for Playwright CLI,
+and uv installs HTTPie with managed Python. Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
 Native recovery retains the Homebrew formulae and Omarchy's pacman uv and just.
 
 ## Rust utilities and Omarchy runtimes

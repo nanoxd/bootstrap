@@ -22,7 +22,7 @@ def profile_defaults(group):
         raise ValueError(f"Invalid tool profile: {group}")
     defaults = {}
     for row in rows:
-        match = re.fullmatch(r'("[a-zA-Z0-9:/_-]+"|[a-z0-9-]+) = "[a-zA-Z0-9.-]+"', row)
+        match = re.fullmatch(r'("[a-zA-Z0-9@:/_-]+"|[a-z0-9-]+) = "[a-zA-Z0-9.-]+"', row)
         if not match or match[1].strip('"') in defaults:
             raise ValueError(f"Invalid or duplicate entry in {group}: {row}")
         defaults[match[1].strip('"')] = f"[tools]\n{row}\n".encode()
@@ -36,7 +36,8 @@ FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
 MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go", SKL)}
 TOOLS = {
     "portable": PORTABLE,
-    "developer": tuple(MAC_DEVELOPER.values()),
+    "developer": (*MAC_DEVELOPER.values(), "node"),
+    "xcodes": ("xcodes",),
     "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
     "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": (SKL,),
@@ -46,6 +47,10 @@ TOOLS = {
 def executable(tool):
     if tool == "aqua:neovim/neovim":
         return "nvim"
+    if tool == "npm:@playwright/cli":
+        return "playwright-cli"
+    if tool == "pipx:httpie":
+        return "http"
     if tool == "awscli":
         return "aws"
     if tool == "ripgrep":
@@ -90,11 +95,21 @@ def install(profile, preview, directory=None):
             # Omarchy already requires mise, even without bootstrap support.
             command = ["mise", "install", *(["--dry-run"] if preview else [])]
         with tempfile.TemporaryDirectory() as scratch:
-            if profile in ("developer", "portable", "worker", "workstation", "python", "bun"):
+            if profile in ("xcodes", "developer", "portable", "worker", "workstation", "python", "bun"):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]
                 (Path(scratch) / "config.toml").write_bytes(b"[tools]\n" + b"".join(rows))
+            if "http" in defaults:
+                # Avoid CLT Python 3.9 and its LibreSSL build on a clean Mac.
+                env.setdefault("UV_PYTHON_PREFERENCE", "only-managed")
+            # Isolated bootstrap cannot see the user's selected runtimes. New
+            # runtimes in this batch are ordered by mise itself.
+            for name, runtime in (("http", "uv"), ("playwright-cli", "node")):
+                if name in defaults and runtime not in defaults:
+                    binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
+                                                     env=dict(os.environ, MISE_OFFLINE="1")).strip()
+                    env["PATH"] = str(Path(binary).parent) + os.pathsep + env["PATH"]
             subprocess.run(command, cwd="/", env=env, check=True)
         if not preview:
             config.mkdir(parents=True, exist_ok=True)
@@ -108,7 +123,7 @@ def install(profile, preview, directory=None):
         ensure_shims(home, data, commands(TOOLS[profile]), directory)
 
 
-COMPANIONS = {"bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
+COMPANIONS = {"pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
               "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
               "python": ("python3",)}
 

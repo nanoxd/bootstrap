@@ -4,6 +4,8 @@
   "github:hatoo/oha": "oha",
   "github:nanoxd/skl": "nanoxd/skl/skl",
   "github:pemistahl/grex": "grex",
+  "npm:@playwright/cli": "playwright-cli",
+  "pipx:httpie": "httpie",
   "pi": "pi-coding-agent",
   "task": "go-task",
   "tree-sitter": "tree-sitter-cli"

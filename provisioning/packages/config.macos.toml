@@ -1,6 +1,5 @@
 [bootstrap.packages]
 "brew:git" = {}
-"brew:gh" = {}
 "brew:forgejo-cli" = {}
 "brew:tig" = {}
 "brew:openssl" = { env = "openssl" }
@@ -14,7 +13,6 @@
 "brew:bash" = {}
 "brew:fish" = {}
 "brew:wget" = {}
-"brew:httpie" = {}
 "brew:trash" = {}
 "brew:binutils" = {}
 "brew:gnu-sed" = {}
@@ -26,7 +24,6 @@
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" }
 "brew:mosh" = {}
 "brew:nmap" = {}
-"brew:playwright-cli" = {}
 "brew:steipete/tap/sag" = { env = "bundle" }
 "brew:beads" = {}
 "brew:getsentry/tools/sentry" = { env = "bundle" }
@@ -43,7 +40,6 @@
 "brew:aria2" = {}
 "brew:xclogparser" = {}
 "brew:create-dmg" = {}
-"brew:xcodes" = {}
 "brew:getsentry/xcodebuildmcp/xcodebuildmcp" = { env = "bundle" }
 "brew:dfu-util" = {}
 "brew:esptool" = {}
