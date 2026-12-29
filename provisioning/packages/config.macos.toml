@@ -39,7 +39,7 @@
 "brew:fd" = {}
 "brew:eza" = {}
 "brew:zoxide" = {}
-"brew:sd" = {}
+"brew:sd" = { env = "native" }
 "brew:dust" = {}
 "brew:grex" = {}
 "brew:hyperfine" = { env = "native" }

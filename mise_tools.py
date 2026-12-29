@@ -18,6 +18,7 @@ MAC_DEVELOPER = {
     "stylua": "stylua",
     "hyperfine": "hyperfine",
     "oxipng": "oxipng",
+    "sd": "sd",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
