@@ -4,12 +4,12 @@ import subprocess
 import sys
 
 
-def ensure_shims(home, data, tools):
+def ensure_shims(home, data, tools, directory=None):
     if any(not os.access(data / "shims" / name, os.X_OK) for name in tools):
         subprocess.run(["mise", "reshim"], cwd=home, check=True)
-    if sys.platform == "darwin":
+    if directory is not None or sys.platform == "darwin":
         # Noninteractive login zsh and Fleet use ~/.local/bin without mise activation.
-        directory = home / ".local/bin"
+        directory = directory or home / ".local/bin"
         directory.mkdir(parents=True, exist_ok=True)
         pending = []
         for name in tools:

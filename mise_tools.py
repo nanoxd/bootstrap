@@ -11,6 +11,7 @@ from mise_shims import ensure_shims
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
 TOOLS = {
+    "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
     "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": ("cargo:https://github.com/nanoxd/skl",),
 }
@@ -20,7 +21,7 @@ def executable(tool):
     return tool.rsplit("/", 1)[-1].removeprefix("cargo:")
 
 
-def install(profile, preview):
+def install(profile, preview, directory=None):
     home = Path.home()
     base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
@@ -66,7 +67,9 @@ def install(profile, preview):
         commands = [executable(tool) for tool in TOOLS[profile]]
         if profile == "bun":
             commands.append("bunx")
-        ensure_shims(home, data, commands)
+        if profile == "python":
+            commands.append("python3")
+        ensure_shims(home, data, commands, directory)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,16 @@ class RuntimeTests(unittest.TestCase):
             runtime.integrate(self.rc, runtime.LINUX_PATH)
         self.assertEqual(source.read_text(), "keep")
 
+    def test_mise_path_replaces_only_the_previous_managed_block(self):
+        self.rc.write_text("export KEEP=1\n")
+        runtime.integrate(self.rc, runtime.LINUX_PATH, first=True)
+        for _ in range(2):
+            runtime.integrate(self.rc, runtime.MISE_LINUX, first=True, previous=(runtime.LINUX_PATH,))
+        self.assertEqual(self.rc.read_text().count(runtime.MARK), 1)
+        self.assertIn("export KEEP=1", self.rc.read_text())
+        self.assertIn("bootstrap/mise-python/bin", self.rc.read_text())
+        self.assertNotIn("bootstrap/python/bin", self.rc.read_text())
+
     def test_modified_managed_block_stops_install(self):
         self.rc.write_text("# bootstrap: uv Python\nexport PATH=/custom\n")
         with self.assertRaises(ValueError):
@@ -112,6 +122,13 @@ class MiseTests(unittest.TestCase):
                                              cwd=self.home, text=True)
             self.assertEqual(result.strip(), "upgraded")
         self.assertIn('node = "26"', self.config.read_text())
+
+    def test_mise_install_preserves_an_incompatible_global(self):
+        self.config.write_text('[tools]\npython = "3.13"\n')
+        with self.assertRaisesRegex(ValueError, "Existing mise Python"):
+            runtime.install()
+        self.assertFalse((self.home / ".zprofile").exists())
+        self.assertEqual(self.config.read_text(), '[tools]\npython = "3.13"\n')
 
     def test_preserves_uninstalled_global_choice(self):
         self.config.write_text('[tools]\npython = "3.13"\n')

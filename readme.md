@@ -42,18 +42,13 @@ them by absolute path.
 
 ## Python
 
-uv installs the newest 3.15 patch it knows about using its experimental
-`--default` option. Project scripts can request other versions with uv.
-The OS interpreter still runs bootstrap. macOS uses ~/.local/bin and a
-login zsh fallback in ~/.zprofile. Fish uses the dotfiles PATH. Omarchy
-keeps a separate Python-only directory on PATH through ~/.bashrc and
-uwsm. Open a new shell after setup. Existing processes retain their PATH.
-Bare Omarchy SSH commands use mise shims. Bootstrap links
-`python@bootstrap-uv` to the stable uv bin directory's parent so patch
-upgrades need no relinking. Setup stops on conflicting global mise
-Python selections. The audit checks both command names from a clean
-login PATH and exercises the Omarchy shims without shell startup. Review
-symlinked startup files in their source checkout before integrating changes.
+Mise installs Python 3.15 and exposes `python` and `python3` through a
+dedicated shim directory in login Zsh, Bash and uwsm. Fish and Omarchy SSH
+use mise shims directly. Project selections still apply. Bootstrap itself
+uses system Python. Existing uv binaries stay in place for native recovery.
+Only Omarchy's verified `bootstrap-uv` global alias is automatically switched.
+Other incompatible global selections stop installation for review.
+Run `make python-audit` to check both commands from a clean login PATH.
 
 ## Rust utilities and Omarchy runtimes
 

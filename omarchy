@@ -81,7 +81,11 @@ case "${1:-}" in
     make bun
     make runtimes
     make python
-    export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH"
+    if [[ $BOOTSTRAP_BACKEND == mise || -d $HOME/.local/share/bootstrap/mise-python/bin ]]; then
+      export PATH="$HOME/.local/share/bootstrap/mise-python/bin:$PATH"
+    else
+      export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH"
+    fi
     if ! command -v skl >/dev/null; then
       if [[ $BOOTSTRAP_BACKEND == mise ]]; then
         /usr/bin/python3 -B mise_tools.py skl

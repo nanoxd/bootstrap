@@ -155,6 +155,7 @@ dotfiles-verify:
 plan: mise-plan
 ifeq ($(BOOTSTRAP_BACKEND),mise)
 	@/usr/bin/python3 -B mise_tools.py bun --dry-run
+	@/usr/bin/python3 -B mise_tools.py python --dry-run
 ifeq ($(shell uname -s),Darwin)
 	@/usr/bin/python3 -B mise_tools.py arbitre --dry-run
 	@/usr/bin/python3 -B mise_tools.py rust --dry-run

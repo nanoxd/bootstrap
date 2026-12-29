@@ -7,10 +7,13 @@ import shutil
 import subprocess
 import sys
 
+import mise_tools
+
 VERSION = "3.15"
 HOME = Path.home()
 MAC = sys.platform == "darwin"
 BIN = HOME / (".local/bin" if MAC else ".local/share/bootstrap/python/bin")
+MISE_BIN = HOME / ".local/share/bootstrap/mise-python/bin"
 MARK = "# bootstrap: uv Python"
 LINUX_PATH = '''case ":$PATH:" in
     *":$HOME/.local/share/bootstrap/python/bin:"*) ;;
@@ -29,6 +32,10 @@ path=(
 ZSH_PATH_PREVIOUS = ('''if [[ -x "$HOME/.local/bin/python3" && "$(command -v python3)" == /usr/bin/python3 ]]; then
   path=("$HOME/.local/bin" "${(@)path:#$HOME/.local/bin}")
 fi''',)
+
+
+MISE_ZSH = ZSH_PATH.replace("path=(\n", 'path=(\n  "$HOME/.local/share/bootstrap/mise-python/bin"(N-/)\n')
+MISE_LINUX = LINUX_PATH.replace("bootstrap/python", "bootstrap/mise-python")
 
 
 def integrate(file, snippet, first=False, previous=()):
@@ -68,21 +75,49 @@ def link_mise():
     subprocess.run(["mise", "reshim"], cwd=HOME, env=env, check=True)
 
 
-def install():
+def install_native():
     env = dict(os.environ, UV_PYTHON_BIN_DIR=str(BIN), PATH=f"{BIN}:{os.environ['PATH']}")
     subprocess.run(["uv", "python", "install", "--default", "--upgrade", VERSION],
                    env=env, check=True)
     if MAC:
-        integrate(HOME / ".zprofile", ZSH_PATH, previous=ZSH_PATH_PREVIOUS)
+        integrate(HOME / ".zprofile", ZSH_PATH, previous=(MISE_ZSH, *ZSH_PATH_PREVIOUS))
     else:
         link_mise()
-        integrate(HOME / ".bashrc", LINUX_PATH, first=True)
-        integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", LINUX_PATH)
+        integrate(HOME / ".bashrc", LINUX_PATH, first=True, previous=(MISE_LINUX,))
+        integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", LINUX_PATH, previous=(MISE_LINUX,))
+
+
+def use_mise():
+    # Omarchy already requires mise for bare SSH. Keep its selected interpreter
+    # in recovery after migration rather than creating two competing globals.
+    return os.getenv("BOOTSTRAP_BACKEND") != "native" or (not MAC and MISE_BIN.is_dir())
+
+
+def install():
+    if not use_mise():
+        install_native()
+        return
+    rows = json.loads(subprocess.check_output(
+        ["mise", "ls", "--global", "--json", "python"], cwd=HOME,
+        env=dict(os.environ, MISE_OFFLINE="1")))
+    if len(rows) == 1 and rows[0].get("requested_version") == "bootstrap-uv":
+        link = Path(rows[0]["install_path"])
+        if MAC or not link.is_symlink() or link.resolve() != BIN.parent.resolve():
+            raise ValueError("Unexpected bootstrap-uv link. Review mise ls --global python.")
+        subprocess.run(["mise", "use", "-g", "python@" + VERSION], cwd=HOME, check=True)
+    elif rows and any(not (r["version"] == VERSION or r["version"].startswith(VERSION + ".")) for r in rows):
+        raise ValueError("Existing mise Python selection. Review mise ls --global python first.")
+    mise_tools.install("python", preview=False, directory=MISE_BIN)
+    if MAC:
+        integrate(HOME / ".zprofile", MISE_ZSH, previous=(ZSH_PATH, *ZSH_PATH_PREVIOUS))
+    else:
+        integrate(HOME / ".bashrc", MISE_LINUX, first=True, previous=(LINUX_PATH,))
+        integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", MISE_LINUX, previous=(LINUX_PATH,))
 
 
 def audit():
     # Start below user tools so a caller's virtualenv cannot mask broken login setup.
-    env = dict(os.environ, PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin")
+    env = dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0", PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin")
     env.pop("VIRTUAL_ENV", None)
     shells = ["/bin/zsh"] if MAC else ["/bin/bash"]
     if MAC and shutil.which("fish"):
@@ -110,8 +145,13 @@ def audit():
             line = output.strip().splitlines()[-1]
             print(label, line)
             path, version = line.rsplit(" ", 1)
-            if not version.startswith(VERSION + ".") or not (BIN / name).samefile(path):
-                raise ValueError(f"Expected {BIN / name} ({VERSION})")
+            expected = BIN / name
+            if MISE_BIN.is_dir() and use_mise():
+                expected = Path(subprocess.check_output(["mise", "which", name], cwd=HOME,
+                                env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0"),
+                                text=True, timeout=15).strip())
+            if not version.startswith(VERSION + ".") or not expected.samefile(path):
+                raise ValueError(f"Expected {expected} ({VERSION})")
 
 
 if __name__ == "__main__":
