@@ -544,10 +544,10 @@ After `BOOTSTRAP_PROFILE=personal make dotfiles`, run `make dotfiles-history`
 to enable local checkpoints of Zed and Karabiner. This is separate from
 deployment and migration recovery. Use `~/.bin/dot-history history` to inspect
 checkpoints. See the dotfiles README for rollback, undo and optional private
-sync. To stop the watcher and prevent it starting at login, run
-`launchctl disable gui/$(id -u)/dev.nanoxd.dot-history` and
-`launchctl bootout gui/$(id -u)/dev.nanoxd.dot-history`. Re-enable it with
-`launchctl enable gui/$(id -u)/dev.nanoxd.dot-history` before running the target again.
+sync. Mise owns the built-in `history-watch` service.
+Check it with `~/.bin/dot-history services status`. Before converting a pilot
+Mac, unload the old `dev.nanoxd.dot-history` agent and move its plist out of
+`~/Library/LaunchAgents`. Keep the history directory and its local origin settings.
 
 ## Acknowledgments
 
