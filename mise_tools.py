@@ -22,6 +22,7 @@ MAC_DEVELOPER = {
     "dust": "dust",
     "lazygit": "lazygit",
     "go-task": "task",
+    "golangci-lint": "golangci-lint",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
