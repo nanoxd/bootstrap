@@ -86,6 +86,19 @@ def split_bundle(source, group):
     return managed, "\n".join(native) + "\n"
 
 
+CASK_COMMANDS = {
+    "fork": (Path("/opt/homebrew/bin/fork"), Path("/Applications/Fork.app/Contents/Resources/fork_cli")),
+    "hammerspoon": (Path("/opt/homebrew/bin/hs"), Path("/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs")),
+}
+
+
+def check_cask_commands(apps):
+    for app in CASK_COMMANDS.keys() & set(apps):
+        link, target = CASK_COMMANDS[app]
+        if not os.access(link, os.X_OK) or link.resolve() != target.resolve():
+            raise ValueError(f"Check {link} before continuing. Expected the {app} cask command at {target}")
+
+
 def supports_receipts(version):
     match = re.match(r"Homebrew (\d+)\.(\d+)\.(\d+)", version)
     return bool(match and tuple(map(int, match.groups())) >= (6, 0, 22))
@@ -135,6 +148,7 @@ def install(platform, profile, run, dry_run, receipts=False):
                     if not set(apps).issubset(installed):
                         print("Missing cask receipts. Retrying with Bundle.", file=sys.stderr)
                         apps = [app for app in apps if app in installed]
+                    check_cask_commands(apps)
                 native = "".join(line for line in native.splitlines(True)
                                  if line.strip() not in {f"cask '{app}'" for app in apps})
         if dry_run:

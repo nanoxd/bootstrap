@@ -122,6 +122,8 @@ def casks(expected, present):
             raise ValueError("Missing mise tool arbitre. Run make brew.")
         print(f"arbitre: {binary}")
     installed = set(lines("brew", "list", "--cask", "--full-name"))
+    if USE_MISE:
+        mise_packages.check_cask_commands(expected & installed)
     room = Path(lines("brew", "--caskroom")[0])
     requested = set()
     for name in installed - expected:

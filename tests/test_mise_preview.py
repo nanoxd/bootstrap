@@ -61,9 +61,21 @@ class PreviewTests(unittest.TestCase):
     def test_receipt_handoff_scope(self):
         self.assertFalse(preview.supports_receipts("Homebrew 6.0.21"))
         self.assertTrue(preview.supports_receipts("Homebrew 6.0.22"))
-        for group, apps in (("macos", ["zed"]), ("personal", ["firefox", "iina"])):
+        for group, apps in (("macos", ["zed"]), ("personal", ["firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "fork", "hammerspoon"])):
             casks = [p for p in packages(group + ",receipts") if p.startswith("brew-cask:")]
             self.assertCountEqual(casks, ["brew-cask:" + app for app in apps])
+
+    def test_cask_commands_reject_unrelated_executable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary = root / "fork"
+            binary.symlink_to("/bin/sh")
+            with patch.object(preview, "CASK_COMMANDS", {"fork": (binary, Path("/bin/ls"))}):
+                with self.assertRaisesRegex(ValueError, "fork"):
+                    preview.check_cask_commands(["fork"])
+                binary.unlink()
+                binary.symlink_to("/bin/ls")
+                preview.check_cask_commands(["fork"])
 
     def test_brewfile_parity(self):
         expected = []
@@ -213,7 +225,7 @@ case "$MISE_CONFIG_DIR" in
   *) exit 19 ;;
 esac
 """,
-                "brew": 'case "$*" in --version) echo "Homebrew 7.0.24"; exit ;; "list --cask") echo "zed firefox iina"; exit ;; esac\n'
+                "brew": 'case "$*" in --version) echo "Homebrew 7.0.24"; exit ;; "list --cask") echo "zed firefox iina localsend imageoptim keepingyouawake discord notion spotify fork hammerspoon"; exit ;; esac\n'
                         'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
                         'if grep -q "mas .*TestFlight" "$HOME/calls"; then exit 17; fi',
                 "pacman": 'test "$*" = "-Q omarchy"',
@@ -232,6 +244,7 @@ esac
 import mise_packages
 sys.platform = sys.argv.pop(1)
 os.uname = lambda: types.SimpleNamespace(machine="arm64")
+mise_packages.check_cask_commands = lambda apps: None
 mise_packages.main()
 """
                 result = subprocess.run(["/usr/bin/python3", "-B", "-c", code, platform, action],
@@ -306,7 +319,7 @@ mise_packages.main()
             self.assertIn("cask 'alfred'", calls)
             self.assertIn("env=macos\n", calls)
             self.assertEqual(calls.count("apply --manager brew-cask --yes"), 2)
-            for app in ("zed", "firefox", "iina"):
+            for app in ("zed", "firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "fork", "hammerspoon"):
                 self.assertNotIn(f"cask '{app}'", calls)
             self.assertNotIn("env=macos,bundle", calls)
             self.assertIn("brew 'openssl'", calls)

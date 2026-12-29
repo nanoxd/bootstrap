@@ -265,10 +265,12 @@ Mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles most casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On Apple Silicon with mise 2026.12.21+ and Homebrew
-6.0.22+, mise installs Zed and, on personal Macs, Firefox and IINA.
+6.0.22+, mise installs Zed. Personal Macs also get Firefox, IINA, LocalSend,
+ImageOptim, KeepingYouAwake, Discord, Notion, Spotify, Fork and Hammerspoon
+this way. Bootstrap checks the fork and hs commands against their app bundles.
 It writes Homebrew metadata and bootstrap verifies the receipts with
 `brew list --cask`. Homebrew handles upgrades. Older versions and native
-recovery use Bundle for all three applications.
+recovery use Bundle for these applications.
 
 On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
