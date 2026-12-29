@@ -10,7 +10,7 @@
 "brew:openssl@4" = { env = "openssl-4" }
 "brew:go" = {}
 "brew:golangci-lint" = {}
-"brew:go-task" = {}
+"brew:go-task" = { env = "native" }
 "brew:leostera/cargo-gc/cargo-gc" = { env = "bundle" }
 "brew:cargo-update" = {}
 "brew:cargo-nextest" = { env = "native" }

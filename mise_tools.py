@@ -21,6 +21,7 @@ MAC_DEVELOPER = {
     "sd": "sd",
     "dust": "dust",
     "lazygit": "lazygit",
+    "go-task": "task",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
