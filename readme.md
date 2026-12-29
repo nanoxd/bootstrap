@@ -59,6 +59,7 @@ profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
 These include GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
 selections and leaves Homebrew copies in place.
+Personal Macs also get Tuist. Existing Fleet pins take precedence.
 Xcodes runs before Xcode selection. Node supplies npm for Playwright CLI,
 and uv installs HTTPie with managed Python. Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
 Native recovery retains the Homebrew formulae and Omarchy's pacman uv and just.

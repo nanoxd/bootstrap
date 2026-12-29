@@ -77,7 +77,7 @@ def split_bundle(source, group):
     managed, native = [], []
     for line in source.splitlines():
         if line.startswith(("tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'",
-                            "tap 'nanoxd/skl',")):
+                            "tap 'nanoxd/skl',", "cask 'tuist'")):
             continue
         if line == "brew 'mas'" or line.startswith("mas '"):
             continue
@@ -249,6 +249,8 @@ def main():
     if sys.platform == "darwin" and args.action == "install":
         mise_tools.install("developer", preview=False)
         mise_tools.install("arbitre", preview=False)
+        if profile == "personal":
+            mise_tools.install("tuist", preview=False)
     if sys.platform == "darwin" and profile == "personal":
         app_store(mise, args.action, env)
 

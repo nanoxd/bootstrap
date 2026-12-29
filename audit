@@ -120,12 +120,14 @@ def formulae(expected):
 
 
 def casks(expected, present):
-    if USE_MISE and "jdx/arbitre/arbitre" in expected:
-        expected.remove("jdx/arbitre/arbitre")
-        binary = mise_packages.tool_binary("mise", "arbitre")
-        if not binary or not os.access(binary, os.X_OK):
-            raise ValueError("Missing mise tool arbitre. Run make brew.")
-        print(f"arbitre: {binary}")
+    if USE_MISE:
+        for cask in expected & {"jdx/arbitre/arbitre", "tuist"}:
+            expected.remove(cask)
+            tool = cask.split("/")[-1]
+            binary = mise_packages.tool_binary("mise", tool)
+            if not binary or not os.access(binary, os.X_OK):
+                raise ValueError(f"Missing mise tool {tool}. Run make brew.")
+            print(f"{tool}: {binary}")
     installed = set(lines("brew", "list", "--cask", "--full-name"))
     if USE_MISE:
         mise_packages.check_cask_commands(expected & installed)

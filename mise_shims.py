@@ -19,6 +19,9 @@ def ensure_shims(home, data, tools, directory=None):
                 raise ValueError(f"Missing {shim}")
             if link.is_symlink() and link.readlink() == shim:
                 continue
+            # Fleet pins Tuist with a direct symlink to the mise executable.
+            if name == "tuist" and link.is_symlink() and link.exists() and link.samefile(shim):
+                continue
             if link.exists() or link.is_symlink():
                 raise ValueError(f"Refusing to replace {link}")
             pending.append((link, shim))

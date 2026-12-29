@@ -60,6 +60,21 @@ esac
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
 
+    def test_preserve_fleet_tuist_link_and_reject_foreign_binary(self):
+        import mise_shims
+        data = self.home / "data"
+        (data / "shims").mkdir(parents=True)
+        (data / "shims/tuist").symlink_to(self.mise)
+        self.bin.mkdir(parents=True)
+        link = self.bin / "tuist"
+        link.symlink_to(self.mise)
+        mise_shims.ensure_shims(self.home, data, ["tuist"], self.bin)
+        self.assertEqual(link.readlink(), self.mise)
+        link.unlink()
+        link.symlink_to("/bin/sh")
+        with self.assertRaisesRegex(ValueError, "Refusing"):
+            mise_shims.ensure_shims(self.home, data, ["tuist"], self.bin)
+
     def test_xcodes_bootstraps_before_full_developer_profile(self):
         result = self.run_tools("xcodes")
         self.assertEqual(result.returncode, 0, result.stderr)

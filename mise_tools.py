@@ -37,6 +37,7 @@ MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go"
 TOOLS = {
     "portable": PORTABLE,
     "developer": (*MAC_DEVELOPER.values(), "node"),
+    "tuist": ("tuist",),
     "xcodes": ("xcodes",),
     "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
