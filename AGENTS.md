@@ -51,7 +51,8 @@ make skills            # Sync skills, mirror provider links and run skl doctor
 make desktop-power     # Apply always-on AC settings on desktop Macs only
 make macOS             # Apply macOS system preferences
 make spotlight-exclusions  # Exclude churning folders (caches, toolchains) from Spotlight
-make rust              # Install Rust packages from Cargofile
+make rust              # Install Rust utilities with mise or native Cargofile recovery
+make runtimes          # Install Omarchy profile runtimes
 make git-signing       # Ensure SSH commit signing (key, agent, GitHub, git config)
 make repos             # Clone missing repos from agent-config/repos.tsv into ~/dev
 make t3-fleet          # Install the Fleet user service and fleet-feedback from the private manifest
@@ -106,7 +107,7 @@ Keep package declarations literal so the read-only `audit` parser can inspect th
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Mac App Store apps**: Mirror personal Brewfile IDs in `provisioning/appstore/config.toml`. Keep `mas` scoped to the personal install and audits offline.
 - **Standalone app bundles**: Prefer [macos-app](https://mise.jdx.dev/bootstrap/packages/macos-app.html) for stable versioned downloads with verified SHA-256 checksums. Preserve vendor identity checks when a signed feed supplies changing URLs, as with Muse.
-- **Rust tools**: Prefer a Homebrew formula in `Brewfile`. Add to `Cargofile` only if `brew info <name>` finds nothing.
+- **Rust tools**: Prefer a Homebrew formula in `Brewfile`. If `brew info <name>` finds nothing, mirror the crate in `Cargofile`, `mise_tools.py` and `provisioning/tools/`.
 - **Standalone installers**: Add an `Installer` entry to `cli_installs.py` so `make cli` and `make audit` use the same target. Use the early stage only for prerequisites of dotfile linking. Keep app-specific verification in a dedicated helper when needed.
 
 ### Testing Changes

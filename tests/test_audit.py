@@ -147,6 +147,17 @@ defaults import com.apple.finder - < "$finder_snapshot"
             "IconViewSettings": {"arrangeBy": "name"}}}))
         self.assertIn("Optional macOS preferences: 1/1 match", self.audit().stdout)
 
+    def test_mise_crate_needs_an_installed_executable_without_a_cargo_receipt(self):
+        self.write(".cargo/.crates2.json", '{"installs":{}}')
+        self.tool("mise", """
+test "$*" = "ls --global --json cargo:example" && test "$MISE_OFFLINE" = 1 || exit 9
+echo '[{"installed":true,"install_path":"'"$HOME"'/crate"}]'
+""")
+        self.assertIn("Missing: example", self.audit(AUDIT_BACKEND="mise").stdout)
+        self.tool("crate/bin/example", "exit 1")
+        self.assertIn("Cargo: 1/1 installed", self.audit(AUDIT_BACKEND="mise").stdout)
+        self.assertIn("Missing: example", self.audit(AUDIT_BACKEND="native").stdout)
+
     def test_mise_cross_check_disagreement_and_incomplete_settings_fail_audit(self):
         self.write("Brewfile", "brew 'git'\ncask 'browser'\n")
         self.tool("mise", """

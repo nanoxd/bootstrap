@@ -55,6 +55,23 @@ Python selections. The audit checks both command names from a clean
 login PATH and exercises the Omarchy shims without shell startup. Review
 symlinked startup files in their source checkout before integrating changes.
 
+## Rust utilities and Omarchy runtimes
+
+On macOS, `make rust` installs `cargo-whatfeatures` and `proximity-sort`
+through the mise Cargo backend. Existing Cargo installations stay in place.
+Login shells use the mise shims in `~/.local/bin`. The offline audit accepts
+a Cargo receipt or a mise installation with an executable. Use
+`BOOTSTRAP_BACKEND=native make rust` for the original Cargofile installer.
+
+On Omarchy, `make runtimes` installs Node 26 by default.
+`OMARCHY_PROFILE=workstation make runtimes` also selects Temurin 21 and Go.
+Both targets preserve global version choices, including versions that still
+need installation. For unconfigured tools, bootstrap selects the corresponding
+`provisioning/tools/config.*.toml` files and copies them into the user's mise
+`conf.d` after installation. These defaults can be edited locally. Rerunning
+bootstrap does not update existing selections. Preview with `make plan`.
+Resolving new versions can require network access.
+
 ## Omarchy
 
 After installing Omarchy, run the same curl command below as the desktop
@@ -311,7 +328,7 @@ pinned dotfiles helper before linking dotfiles. The `apps` stage runs from
 mise and installs Codex, Claude Code and the uv fallback. To retry a stage,
 use `make cli CLI_STAGE=tools` with the appropriate profile.
 
-Homebrew and Xcode setup, mise runtimes, Cargofile packages and service
+Homebrew and Xcode setup, mise runtimes, Rust utilities and service
 installation keep their own steps. Running `make cli` alone leaves those
 steps and shell startup files untouched.
 

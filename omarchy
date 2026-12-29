@@ -49,6 +49,7 @@ case "${1:-}" in
     if [[ ${OMARCHY_PROFILE:-worker} == workstation ]]; then
       test -x "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" || { echo "Missing Android platform tools"; failed=1; }
       command -v java || { echo "Missing Java"; failed=1; }
+      command -v go || { echo "Missing Go"; failed=1; }
     fi
     exit "$failed"
     ;;
@@ -77,18 +78,8 @@ case "${1:-}" in
     if [[ -f $HOME/.bootstrap-dotfiles/active || ${DOTFILES_BACKEND:-} == mise ]]; then
       make dotfiles
     fi
-    # Preserve existing global version choices.
-    ensure_runtime() {
-      if ! (cd "$HOME" && mise where "$1") >/dev/null 2>&1; then
-        (cd "$HOME" && mise use -g "$1@$2")
-      fi
-    }
     make bun
-    ensure_runtime node 26
-    if [[ ${OMARCHY_PROFILE:-worker} == workstation ]]; then
-      ensure_runtime java temurin-21
-      ensure_runtime go latest
-    fi
+    make runtimes
     make python
     export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH"
     if ! command -v skl >/dev/null; then

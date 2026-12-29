@@ -99,7 +99,15 @@ spotlight-exclusions:
 	./spotlight-exclusions
 
 rust:
+ifeq ($(BOOTSTRAP_BACKEND),mise)
+	/usr/bin/python3 -B mise_tools.py rust
+else
 	./Cargofile
+endif
+
+.PHONY: runtimes
+runtimes:
+	/usr/bin/python3 -B mise_tools.py "$${OMARCHY_PROFILE:-worker}"
 
 git-signing:
 	./git-signing
@@ -143,6 +151,13 @@ dotfiles-verify:
 
 .PHONY: plan verify
 plan: mise-plan
+ifeq ($(BOOTSTRAP_BACKEND),mise)
+ifeq ($(shell uname -s),Darwin)
+	@/usr/bin/python3 -B mise_tools.py rust --dry-run
+else
+	@/usr/bin/python3 -B mise_tools.py "$${OMARCHY_PROFILE:-worker}" --dry-run
+endif
+endif
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-plan; fi
 ifeq ($(shell uname -s),Darwin)
 	@./mise-bootstrap firewall apply --dry-run

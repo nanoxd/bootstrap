@@ -1,0 +1,102 @@
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+
+import mise_tools
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ToolTests(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = Path(home.name).resolve()
+        self.config = self.home / ".config/mise/conf.d"
+        self.bin = self.home / ".local/bin"
+        self.log = self.home / "calls"
+        self.mise = self.home / "mise"
+        self.mise.write_text('''#!/bin/sh
+set -e
+case "$1" in
+  ls)
+    test "$MISE_OFFLINE" = 1
+    name=${4#cargo:}
+    if test -e "$HOME/.config/mise/conf.d/bootstrap-$name.toml"; then
+      echo '[{"installed":true}]'
+    elif test "$name" = "$PIN"; then
+      echo '[{"installed":false}]'
+    else echo '[]'; fi ;;
+  install) echo "$*" >> "$HOME/calls" ;;
+  bootstrap)
+    echo "$* $MISE_ENV" >> "$HOME/calls"
+    test "$FAIL" != yes || exit 5
+    test "$4" != --dry-run || exit 0
+    for name in $(echo "$MISE_ENV" | tr , ' '); do
+      test -f "$MISE_CONFIG_DIR/config.$name.toml"
+      mkdir -p "$HOME/.local/share/mise/shims"
+      ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$name"
+    done ;;
+  reshim) exit 0 ;;
+  *) exit 2 ;;
+esac
+''')
+        self.mise.chmod(0o755)
+
+    def run_tools(self, profile, *args, **env):
+        script = 'import mise_tools,sys; sys.platform=sys.argv[1]; mise_tools.install(sys.argv[2], "--dry-run" in sys.argv)'
+        return subprocess.run(["/usr/bin/python3", "-B", "-c", script,
+                               "darwin" if profile == "rust" else "linux", profile, *args],
+                              cwd=ROOT, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
+                                                 MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
+                              capture_output=True, text=True)
+
+    def test_worker_then_workstation_preserves_node(self):
+        result = self.run_tools("worker")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        node = self.config / "bootstrap-node.toml"
+        self.assertEqual(node.read_text(), '[tools]\nnode = "26"\n')
+        self.assertEqual(list(self.config.iterdir()), [node])
+        node.write_text('[tools]\nnode = "24"\n')
+        for _ in range(2):
+            result = self.run_tools("workstation")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('node = "24"', node.read_text())
+        self.assertIn('java = "temurin-21"', (self.config / "bootstrap-java.toml").read_text())
+        self.assertIn('go = "latest"', (self.config / "bootstrap-go.toml").read_text())
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "bootstrap --only tools --yes node", "bootstrap --only tools --yes java,go"])
+
+    def test_omarchy_recovery_does_not_need_bootstrap_support(self):
+        result = self.run_tools("worker", BOOTSTRAP_BACKEND="native")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "install\n")
+        self.assertIn('node = "26"', (self.config / "bootstrap-node.toml").read_text())
+
+    def test_missing_pinned_version_installs_by_name(self):
+        result = self.run_tools("worker", PIN="node")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "install node\n")
+        self.assertFalse(self.config.exists())
+
+    def test_preview_and_failed_install_never_activate_defaults(self):
+        result = self.run_tools("rust", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--dry-run", self.log.read_text())
+        self.assertFalse(self.config.exists())
+        self.assertNotEqual(self.run_tools("rust", FAIL="yes").returncode, 0)
+        self.assertFalse(self.config.exists())
+        self.assertFalse(self.bin.exists())
+
+    def test_rust_recovery_parity_and_links(self):
+        crates = re.findall(r"^cargo_install '([^']+)'$", (ROOT / "Cargofile").read_text(), re.M)
+        self.assertCountEqual(mise_tools.RUST, ["cargo:" + name for name in crates])
+        for _ in range(2):
+            result = self.run_tools("rust")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        for crate in crates:
+            self.assertIn(f'"cargo:{crate}" = "latest"', (self.config / f"bootstrap-{crate}.toml").read_text())
+            self.assertEqual((self.bin / crate).readlink(), self.home / ".local/share/mise/shims" / crate)
