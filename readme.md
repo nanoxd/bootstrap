@@ -54,8 +54,9 @@ Run `make python-audit` to check both commands from a clean login PATH.
 
 Both Mac profiles and both Omarchy profiles use mise for uv (including
 uvx), ShellCheck and cargo-nextest. Macs also install SwiftLint, SwiftFormat,
-xcbeautify, xcsift and `stylua`. Fresh installs select the latest releases. Bootstrap
-respects existing global selections and leaves Homebrew copies in place.
+xcbeautify, xcsift, `hyperfine`, `hyperfine` and `stylua`. Fresh installs select
+the latest releases. Bootstrap respects existing global selections and leaves
+Homebrew copies in place.
 Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
 Native recovery retains the Homebrew formulae and Omarchy's pacman uv.
 

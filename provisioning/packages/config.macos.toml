@@ -42,7 +42,7 @@
 "brew:sd" = {}
 "brew:dust" = {}
 "brew:grex" = {}
-"brew:hyperfine" = {}
+"brew:hyperfine" = { env = "native" }
 "brew:editorconfig" = {}
 "brew:grc" = {}
 "brew:bat" = {}

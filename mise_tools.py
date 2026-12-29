@@ -16,6 +16,7 @@ SKL = "github:nanoxd/skl"
 MAC_DEVELOPER = {
     **{name: name for name in PORTABLE + ("swiftlint", "swiftformat", "xcbeautify", "xcsift")},
     "stylua": "stylua",
+    "hyperfine": "hyperfine",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
