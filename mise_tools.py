@@ -15,6 +15,7 @@ SKL = "github:nanoxd/skl"
 # Native recovery formula -> mise tool. Some names differ from the executable.
 MAC_DEVELOPER = {
     **{name: name for name in PORTABLE + ("swiftlint", "swiftformat", "xcbeautify", "xcsift")},
+    "stylua": "stylua",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {

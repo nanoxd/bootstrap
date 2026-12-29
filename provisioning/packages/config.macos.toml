@@ -16,7 +16,7 @@
 "brew:cargo-nextest" = { env = "native" }
 "brew:cargo-outdated" = {}
 "brew:lua" = {}
-"brew:stylua" = {}
+"brew:stylua" = { env = "native" }
 "brew:uv" = { env = "native" }
 "brew:shellcheck" = { env = "native" }
 "brew:mise" = { env = "bundle" }
