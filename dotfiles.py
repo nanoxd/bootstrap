@@ -1,10 +1,13 @@
 """Deploy selected dotfiles with isolated mise config. Python 3.9+."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+
+from profiles import environments, selected_profile
 
 HOME = Path.home().resolve()
 REPO = HOME / ".dotfiles"
@@ -12,55 +15,75 @@ STATE = HOME / ".bootstrap-dotfiles"
 ROOTS = {HOME / ("." + name): REPO / name for name in ("config", "aws", "pi")}
 
 
+# Restrict the files handed to mise to literal declarations. In particular,
+# status and dry runs must never execute templates, plugins or hooks.
+ENTRY = re.compile(
+    r'"~/([A-Za-z0-9_./ @+-]+)" = \{ source = "~/.dotfiles/([A-Za-z0-9_./ @+-]+)", '
+    r'mode = ("symlink"|"copy", create_if_missing = true|"symlink-each", manifest = "git") \}')
+
+
+class Deployment(dict):
+    """Validated config snapshots plus individual paths for migration and audit."""
+
+    def __init__(self, names):
+        super().__init__()
+        self.names = names
+        self.configs = {}
+
+
 def entries(repo, home, platform, profile):
-    mac = platform == "darwin"
-    if profile not in (("server", "personal") if mac else ("worker", "workstation")):
-        raise ValueError("Unknown dotfiles profile " + profile)
-    groups = {"all", profile, "mac" if mac else "linux"}
+    result = Deployment(environments(platform, profile))
     tracked = set(subprocess.check_output(
         ["git", "-C", repo, "ls-files", "-z"], text=True).split("\0"))
-    result = {}
-    for row in (repo / "deploy.tsv").read_text().splitlines():
-        if not row or row.startswith("#"):
-            continue
-        names, mode, src, dst = row.split("\t")
-        if not groups.intersection(names.split(",")):
-            continue
-        if mode not in ("link", "seed", "files"):
-            raise ValueError(row)
-        for name in (src, dst):
-            if not name or Path(name).is_absolute() or ".." in Path(name).parts or Path(name) == Path("."):
-                raise ValueError(row)
-        children = sorted(p for p in tracked if p.startswith(src + "/"))
-        if src not in tracked and not children:
-            raise ValueError("Untracked source " + src)
-        for name in children if mode == "files" else [src]:
-            source = repo / name
-            target = home / dst
-            if mode == "files":
-                target /= source.relative_to(repo / src)
-            if not source.exists() or source.resolve() != source or target in result:
-                raise ValueError("Invalid source or duplicate target " + row)
-            if mode == "seed" and not source.is_file():
-                raise ValueError(row)
-            result[target] = (source, mode == "seed")
+    for suffix in ("", *("." + name for name in result.names)):
+        path = repo / "deploy" / ("config" + suffix + ".toml")
+        content = path.read_text()
+        result.configs[path.name] = content
+        rows = [line for line in content.splitlines() if line and not line.startswith("#")]
+        if not rows or rows[0] != "[dotfiles]":
+            raise ValueError("Expected [dotfiles] in " + path.name)
+        for row in rows[1:]:
+            match = ENTRY.fullmatch(row)
+            if not match:
+                raise ValueError("Unsupported dotfile declaration in " + path.name)
+            dst, src, mode = match.groups()
+            for name in (src, dst):
+                if Path(name).is_absolute() or ".." in Path(name).parts or Path(name) == Path("."):
+                    raise ValueError("Invalid dotfile path")
+            children = sorted(p for p in tracked if p.startswith(src + "/"))
+            walk = mode.startswith('"symlink-each"')
+            if (src not in tracked and not children) or (walk and not children):
+                raise ValueError("Untracked source " + src)
+            # mise reports symlink-each as one directory. Inspect every target
+            # first because mise will repoint foreign links without --force.
+            for name in children if walk else [src]:
+                source = repo / name
+                target = home / dst
+                if walk:
+                    target /= source.relative_to(repo / src)
+                if not source.exists() or source.resolve() != source:
+                    raise ValueError("Invalid source " + str(source))
+                if any(t == target or t in target.parents or target in t.parents for t in result):
+                    raise ValueError("Overlapping target " + str(target))
+                seed = mode.startswith('"copy"')
+                if seed and not source.is_file():
+                    raise ValueError("Expected file " + str(source))
+                result[target] = (source, seed)
     if not result:
         raise ValueError("Empty dotfiles selection")
     return result
 
 
 def mise(files, *args):
-    # Use absolute paths so neither user nor project hooks/config enter the plan.
-    with tempfile.TemporaryDirectory() as tmp:
-        env = dict(PATH=os.environ["PATH"], HOME=tmp, MISE_CONFIG_DIR=tmp,
+    with tempfile.TemporaryDirectory() as directory:
+        tmp = str(Path(directory).resolve())
+        env = dict(PATH=os.environ["PATH"], HOME=str(HOME), MISE_CONFIG_DIR=tmp,
                    MISE_SYSTEM_CONFIG_DIR=tmp + "/etc", MISE_CEILING_PATHS=tmp,
+                   MISE_ENV=",".join(files.names), MISE_STATE_DIR=tmp + "/state",
+                   MISE_DATA_DIR=tmp + "/data", MISE_CACHE_DIR=tmp + "/cache",
                    MISE_OFFLINE="1", MISE_SELF_UPDATE_AVAILABLE="0")
-        lines = ["[dotfiles]"]
-        for target, (source, seed) in files.items():
-            mode = 'mode = "copy", create_if_missing = true' if seed else 'mode = "symlink"'
-            lines.append('%s = { source = %s, %s }' %
-                         (json.dumps(str(target)), json.dumps(str(source)), mode))
-        (Path(tmp) / "config.toml").write_text("\n".join(lines) + "\n")
+        for filename, content in files.configs.items():
+            (Path(tmp) / filename).write_text(content)
         subprocess.run(["mise", "dot", *args], env=env, cwd=tmp, check=True)
 
 
@@ -145,16 +168,13 @@ def main(action):
     if action == "dotfiles-restore":
         restore()
         return
-    if sys.platform == "darwin":
-        profile = os.getenv("BOOTSTRAP_PROFILE", "server")
-    else:
-        profile = os.getenv("OMARCHY_PROFILE", "worker")
+    profile = selected_profile()
     if STATE.is_symlink() or REPO.is_symlink():
         raise ValueError("Unexpected checkout or state symlink")
     if action == "dotfiles" and not os.path.lexists(REPO):
         subprocess.run(["git", "clone", "https://github.com/nanoxd/dotfiles.git", REPO], check=True)
-    if not (REPO / "deploy.tsv").is_file():
-        raise ValueError("Expected ~/.dotfiles/deploy.tsv. Update the dotfiles checkout first.")
+    if not (REPO / "deploy/config.toml").is_file():
+        raise ValueError("Expected ~/.dotfiles/deploy/config.toml. Update the dotfiles checkout first.")
     files = entries(REPO, HOME, sys.platform, profile)
     roots = [r for r in ROOTS if r.is_symlink() and any(r in t.parents for t in files)]
     if roots:

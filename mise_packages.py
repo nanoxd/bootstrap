@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from profiles import layers, selected_profile
+
 ROOT = Path(__file__).resolve().parent / "provisioning"
 MINIMUM = (2026, 12, 15)
 APPS = {
@@ -25,21 +27,16 @@ def supported_version(version):
 
 
 def selected(platform, profile, path):
+    names = layers(platform, profile)
     if platform == "darwin":
-        base, default, extra = "macos", "server", "personal"
         skip = {key for key, app in APPS.items() if Path(app).is_dir()}
     elif platform == "linux":
-        base, default, extra = "omarchy", "worker", "workstation"
         skip = {"pacman:" + pkg for pkg, tool in (("rust", "cargo"), ("just", "just"))
                 if shutil.which(tool, path=path)}
-    else:
-        raise ValueError("Expected macOS or Omarchy")
-    if profile not in (default, extra):
-        raise ValueError(f"Expected {default} or {extra} profile")
 
     # Allow only unversioned package declarations. Never load hooks or templates.
     keys = []
-    for name in [base] + ([extra] if profile == extra else []):
+    for name in names:
         source = ROOT / (name + ".toml")
         header, *entries = source.read_text().splitlines()
         if header != "[bootstrap.packages]":
@@ -137,11 +134,9 @@ def main():
     args = parser.parse_args()
     path = os.environ["PATH"]
     if sys.platform == "linux":
-        profile = os.getenv("OMARCHY_PROFILE") or "worker"
         path += ":" + ":".join(str(Path.home() / p) for p in
                                (".local/share/mise/shims", ".local/bin", ".cargo/bin"))
-    else:
-        profile = os.getenv("BOOTSTRAP_PROFILE") or "server"
+    profile = selected_profile()
     keys = selected(sys.platform, profile, path)
     mise = shutil.which("mise", path=path)
     if not mise:

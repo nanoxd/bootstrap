@@ -123,7 +123,7 @@ def repo_status():
 
 def main():
     mac = sys.platform == "darwin"
-    profile = os.getenv("BOOTSTRAP_PROFILE", "server") if mac else os.getenv("OMARCHY_PROFILE", "worker")
+    profile = dotfiles.selected_profile()
     files = dotfiles.entries(dotfiles.REPO, HOME, sys.platform, profile)
     print("Verifying %s (%d entries)" % (profile, len(files)))
     failures = []
@@ -194,4 +194,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        sys.exit("Verification setup failed: " + type(exc).__name__ + ". Check ~/.dotfiles/deploy.tsv and Git.")
+        sys.exit("Verification setup failed: " + type(exc).__name__ + ". Check ~/.dotfiles/deploy/config.toml and Git.")

@@ -12,8 +12,8 @@ recovery. Mirror brew, cask and pacman changes in `provisioning/` and run
 `make test` for manifest parity. Keep casks under Homebrew so the audit
 can see receipts. The audit must stay offline and never install mise.
 
-For opt-in mise dotfiles, `dotfiles.py` renders the selected entries from
-the dotfiles checkout’s `deploy.tsv`. Keep the isolation from live mise
+For opt-in mise dotfiles, `dotfiles.py` validates literal declarations in
+the dotfiles checkout’s `deploy/config*.toml` and selects mise environments. Keep the isolation from live mise
 configuration and test migration and recovery only in disposable homes.
 Never run the legacy linker over an active or interrupted migration.
 

@@ -19,14 +19,22 @@ class DotfilesTests(unittest.TestCase):
         (self.repo / "config/fish").mkdir(parents=True)
         (self.repo / "config/fish/config.fish").write_text("shared")
         (self.repo / "config/settings").write_text("default")
-        (self.repo / "deploy.tsv").write_text(
-            "all\tfiles\tconfig/fish\t.config/fish\n"
-            "all\tseed\tconfig/settings\t.config/settings\n"
-            "mac\tseed\tconfig/settings\t.aws/config\n"
-            "mac\tseed\tconfig/settings\t.pi/file\n"
-            "personal\tlink\tconfig/settings\tLibrary/App Support/test\n"
-            "workstation\tlink\tconfig/settings\t.editor\n")
-        subprocess.run(["git", "-C", self.repo, "add", "config", "deploy.tsv"], check=True)
+        deploy = self.repo / "deploy"
+        deploy.mkdir()
+        (deploy / "config.toml").write_text(
+            '[dotfiles]\n'
+            '"~/.config/fish" = { source = "~/.dotfiles/config/fish", mode = "symlink-each", manifest = "git" }\n'
+            '"~/.config/settings" = { source = "~/.dotfiles/config/settings", mode = "copy", create_if_missing = true }\n')
+        (deploy / "config.macos.toml").write_text(
+            '[dotfiles]\n'
+            '"~/.aws/config" = { source = "~/.dotfiles/config/settings", mode = "copy", create_if_missing = true }\n'
+            '"~/.pi/file" = { source = "~/.dotfiles/config/settings", mode = "copy", create_if_missing = true }\n')
+        for suffix, dest in (("personal", "Library/App Support/test"), ("workstation", ".editor")):
+            (deploy / f"config.{suffix}.toml").write_text(
+                '[dotfiles]\n"~/' + dest + '" = { source = "~/.dotfiles/config/settings", mode = "symlink" }\n')
+        for suffix in ("editor", "gui", "omarchy"):
+            (deploy / f"config.{suffix}.toml").write_text("[dotfiles]\n")
+        subprocess.run(["git", "-C", self.repo, "add", "config", "deploy"], check=True)
         (self.repo / "config/fish/private").write_text("local")
         self.config = self.home / ".config"
 
@@ -61,6 +69,20 @@ class DotfilesTests(unittest.TestCase):
         self.command("", False)
         self.assertEqual(link.read_text(), "mine")
         self.assertFalse(target.exists())
+
+    def test_foreign_nested_link_is_never_repointed(self):
+        link = self.config / "fish/config.fish"
+        link.parent.mkdir(parents=True)
+        link.symlink_to("other")
+        self.command("", False)
+        self.assertEqual(os.readlink(link), "other")
+        self.assertFalse((self.config / "settings").exists())
+
+    def test_reject_hooks_before_loading_config(self):
+        with (self.repo / "deploy/config.toml").open("a") as config:
+            config.write('[hooks]\nenter = "touch unexpected"\n')
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            entries(self.repo, self.home, "darwin", "server")
 
     def test_backend_selection(self):
         command = [sys.executable, "-B", "-c",

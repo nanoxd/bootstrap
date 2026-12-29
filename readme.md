@@ -391,8 +391,13 @@ brew bundle dump --force --file=./Brewfile
 
 The default Mac installer still uses [dot](https://github.com/ubnt-intrepid/dot).
 To try mise, use a [dotfiles](https://github.com/nanoxd/dotfiles) checkout
-with `deploy.tsv` in `~/.dotfiles`. Bootstrap never pulls over local edits.
-Use mise 2026.12.16 or newer. Set `BOOTSTRAP_PROFILE` (server or personal)
+with `deploy/config.toml` in `~/.dotfiles`. Bootstrap never pulls over local edits.
+Use mise 2026.12.16 or newer. The pilot TSV alone is insufficient. Install
+the matching dotfiles release first and leave existing local edits intact.
+Bootstrap validates the selected TOML files, then runs mise with those
+files in an isolated configuration directory. Shared editor settings apply
+to Macs and workstations. GUI settings apply to personal and workstation
+profiles. Untracked files in mixed directories stay local. Set `BOOTSTRAP_PROFILE` (server or personal)
 or `OMARCHY_PROFILE` (worker or workstation) consistently across commands.
 
 For a fresh machine, `DOTFILES_BACKEND=mise make install` clones the checkout
