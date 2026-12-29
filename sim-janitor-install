@@ -20,6 +20,19 @@ load="${SIM_JANITOR_LOAD:-1}"
 bin="$bin_dir/sim-janitor"
 plist="$agents_dir/$label.plist"
 domain="gui/$(id -u)"
+managed="$agents_dir/dev.mise.sim-janitor.plist"
+
+# Keep the installed label until an explicit uninstall. Never run both.
+if [ -e "$managed" ] && [ -e "$plist" ]; then
+  echo "Both simulator janitor labels exist. Resolve the duplicate before continuing." >&2
+  exit 1
+fi
+if [ -e "$managed" ] || { [ "${BOOTSTRAP_BACKEND:-native}" = mise ] &&
+    [ ! -e "$plist" ] && [ "$load" = 1 ] &&
+    [ "$bin_dir" = "$HOME/.local/bin" ] && [ "$agents_dir" = "$HOME/Library/LaunchAgents" ]; }; then
+  label="dev.mise.sim-janitor"
+  plist="$managed"
+fi
 
 loaded() {
   launchctl print "$domain/$label" >/dev/null 2>&1
@@ -34,6 +47,14 @@ unload() {
 
 case "${1:-install}" in
   install)
+    if [ "$load" = 1 ]; then
+      other=dev.mise.sim-janitor
+      [ "$label" != dev.mise.sim-janitor ] || other=dev.nanoxd.sim-janitor
+      if launchctl print "$domain/$other" >/dev/null 2>&1; then
+        echo "Other janitor still loaded. Uninstall it before changing labels." >&2
+        exit 1
+      fi
+    fi
     mkdir -p "$bin_dir" "$agents_dir" "$HOME/Library/Logs"
     changed=0
 
@@ -41,6 +62,13 @@ case "${1:-install}" in
       printf 'Installing %s ...\n' "$bin"
       install -m 755 "$bootstrap_dir/sim-janitor" "$bin"
       changed=1
+    fi
+
+    if [ "$label" = dev.mise.sim-janitor ]; then
+      if [ "$load" = 1 ]; then
+        /usr/bin/python3 -B "$bootstrap_dir/mise_resource.py" sim-janitor apply
+      fi
+      exit 0
     fi
 
     rendered="$(mktemp "${TMPDIR:-/tmp}/sim-janitor-plist.XXXXXX")"

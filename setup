@@ -167,15 +167,19 @@ make bun
 make cli CLI_STAGE=tools
 make python
 
-fish_path="$(which fish)"
-if ! grep -Fq "$fish_path" /etc/shells; then
-  fancy_echo "Adding fish to /etc/shells"
-  echo "$fish_path" | sudo tee -a /etc/shells
-fi
+if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
+  /usr/bin/python3 -B mise_resource.py login-shell apply
+else
+  fish_path="$(which fish)"
+  if ! grep -Fq "$fish_path" /etc/shells; then
+    fancy_echo "Adding fish to /etc/shells"
+    echo "$fish_path" | sudo tee -a /etc/shells
+  fi
 
-if [ "$SHELL" != "$fish_path" ]; then
-  fancy_echo "Changing your shell to fish ..."
-  chsh -s "$fish_path"
+  if [ "$SHELL" != "$fish_path" ]; then
+    fancy_echo "Changing your shell to fish ..."
+    chsh -s "$fish_path"
+  fi
 fi
 
 # Logs in to GitHub, generates the SSH key if needed, registers it, and

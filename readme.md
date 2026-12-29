@@ -175,6 +175,22 @@ Missing or conflicting inventory results, unavailable managers and invalid
 responses fail the audit. Ordinary Mac drift remains informational. Missing
 Omarchy prerequisites still fail. The audit never applies a mise plan.
 
+### Preview and verify provisioning
+
+Use `make plan` to preview mise packages, enabled dotfiles and the selected
+platform resources. On macOS, the preview includes the Fish login shell,
+the simulator janitor and missing personal repositories. On Omarchy it
+checks the Docker socket only if neither the service nor socket is active.
+The preview excludes native installers and optional Mac preferences.
+Use `make verify` for the dotfiles and runtime checks after deployment.
+Keep the same profile for planning, installation and verification.
+
+The mise backend applies one resource at a time with an isolated configuration.
+Fish activation stays in the dotfiles. The private repository list remains in
+agent-config for Fleet and the offline audit. Bootstrap passes each missing
+repository to mise separately so a failed clone does not block the next one.
+Existing paths remain untouched.
+
 ### Preview package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration
@@ -337,6 +353,13 @@ down any booted simulator nothing has used for 30 minutes. It works for any
 simulator, in the default device set and in XCTest's clone set, whatever
 booted it. Install or remove it on its own with `make sim-janitor` and
 `make sim-janitor-uninstall`.
+
+New mise installations use `dev.mise.sim-janitor`. Existing installations
+keep their label to avoid scheduling duplicate passes. To change labels,
+uninstall the old agent before reinstalling with the chosen backend.
+Use `BOOTSTRAP_BACKEND=native make sim-janitor` to recover without mise
+after uninstalling a mise agent. The five-minute interval, installed
+executable and log paths are the same for both labels.
 
 A device is in use while a process other than the simulator's own names its
 UDID (xcodebuild, `xcrun simctl`, maestro, agent-device) or its exact name in an

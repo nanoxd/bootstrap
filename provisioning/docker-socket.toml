@@ -1,0 +1,3 @@
+[bootstrap.services."docker.socket"]
+state = "running"
+enabled = true

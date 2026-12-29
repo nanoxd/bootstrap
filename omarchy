@@ -67,7 +67,13 @@ case "${1:-}" in
         sudo pacman -S --needed "${missing[@]}"
       fi
     fi
-    systemctl is-active --quiet docker.service docker.socket || sudo systemctl enable --now docker.socket
+    if ! systemctl is-active --quiet docker.service docker.socket; then
+      if [[ $BOOTSTRAP_BACKEND == mise ]]; then
+        /usr/bin/python3 -B mise_resource.py docker-socket apply
+      else
+        sudo systemctl enable --now docker.socket
+      fi
+    fi
     if [[ -f $HOME/.bootstrap-dotfiles/active || ${DOTFILES_BACKEND:-} == mise ]]; then
       make dotfiles
     fi

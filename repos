@@ -5,6 +5,7 @@
 
 set -e
 
+bootstrap_dir="$(cd "$(dirname "$0")" && pwd)"
 agent_config_dir="${AGENT_CONFIG_DIR:-$HOME/dev/agent-config}"
 manifest="${REPOS_MANIFEST:-$agent_config_dir/repos.tsv}"
 dev_dir="${DEV_DIR:-$HOME/dev}"
@@ -14,6 +15,10 @@ if [ ! -f "$manifest" ]; then
   exit 1
 fi
 
+case "${1:-apply}" in
+  plan|apply) ;;
+  *) echo "Usage: repos [plan|apply]" >&2; exit 64 ;;
+esac
 failed=()
 while IFS=$'\t' read -r path url || [ -n "$path" ]; do
   case "$path" in ''|'#'*) continue ;; esac
@@ -23,11 +28,17 @@ while IFS=$'\t' read -r path url || [ -n "$path" ]; do
   fi
 
   target="$dev_dir/$path"
-  if [ -e "$target" ]; then
+  if [ -e "$target" ] || [ -L "$target" ]; then
     printf 'Exists: %s\n' "$path"
     continue
   fi
 
+  if [ "${1:-apply}" = plan ] || [ "${BOOTSTRAP_BACKEND:-native}" = mise ]; then
+    if ! /usr/bin/python3 -B "$bootstrap_dir/mise_resource.py" repo "${1:-apply}" "$target" "$url" </dev/null; then
+      failed+=("$path")
+    fi
+    continue
+  fi
   printf 'Cloning %s ...\n' "$path"
   mkdir -p "$(dirname "$target")"
   if ! git clone --recurse-submodules "$url" "$target" </dev/null; then
@@ -37,6 +48,10 @@ done < "$manifest"
 
 # One unreachable repository shouldn't stop the bootstrap.
 if [ ${#failed[@]} -gt 0 ]; then
+  if [ "${1:-apply}" = plan ]; then
+    echo "Repository preview incomplete" >&2
+    exit 1
+  fi
   printf '\nThese repositories failed to clone. Run make repos again once the problem is fixed:\n' >&2
   printf '  %s\n' "${failed[@]}" >&2
 fi

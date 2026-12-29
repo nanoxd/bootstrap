@@ -143,7 +143,10 @@ def setup_files(personal):
     profile = "personal" if personal else "server"
     checks = {item.name: item.installed() for item in cli_installs.selected(profile)}
     checks["sim-janitor"] = os.access(local / "sim-janitor", os.X_OK)
-    checks["sim-janitor LaunchAgent"] = (HOME / "Library/LaunchAgents/dev.nanoxd.sim-janitor.plist").is_file()
+    agents = HOME / "Library/LaunchAgents"
+    checks["sim-janitor LaunchAgent"] = sum(
+        (agents / f"dev.{owner}.sim-janitor.plist").is_file()
+        for owner in ("nanoxd", "mise")) == 1
     if personal:
         checks["1Password"] = any((base / "Applications/1Password.app").is_dir()
                                   for base in (Path("/"), HOME))

@@ -80,6 +80,19 @@ fi''')
                            env=dict(self.env, PATH=str(self.home)))
             self.assertEqual(log.read_text().splitlines()[:len(expected)], expected)
 
+    def test_only_inactive_docker_uses_service_backend(self):
+        self.omarchy_tools()
+        self.tool("systemctl", 'test "$*" = "is-active --quiet docker.service docker.socket" && test "$ACTIVE" = yes')
+        (self.home / "mise_resource.py").write_text(
+            'import sys\nwith open("calls", "a") as log: print(*sys.argv[1:], file=log)\n')
+        for active in ("yes", "no"):
+            log = self.home / "calls"
+            log.write_text("")
+            result = subprocess.run(["/bin/bash", "omarchy", "install"], cwd=self.home,
+                                    env=dict(self.env, ACTIVE=active), capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual("docker-socket apply" in log.read_text(), active == "no")
+
     def test_omabox_mirrors_on_install_and_repair(self):
         self.omarchy_tools()
         (self.home / "omabox").unlink()

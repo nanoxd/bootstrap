@@ -138,3 +138,16 @@ dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore:
 .PHONY: dotfiles-verify
 dotfiles-verify:
 	@BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py
+
+.PHONY: plan verify
+plan: mise-plan
+	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-plan; fi
+ifeq ($(shell uname -s),Darwin)
+	@/usr/bin/python3 -B mise_resource.py login-shell plan
+	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else /usr/bin/python3 -B mise_resource.py sim-janitor plan; fi
+	@if test "$(BOOTSTRAP_PROFILE)" = personal && test -f "$(AGENT_CONFIG_DIR)/repos.tsv"; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
+else
+	@systemctl is-active --quiet docker.service docker.socket || /usr/bin/python3 -B mise_resource.py docker-socket plan
+endif
+
+verify: dotfiles-verify
