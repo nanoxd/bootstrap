@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -68,6 +69,8 @@ def report(label, expected, installed, requested=None, names=None, status="insta
 def formulae(expected):
     installed = set(lines("brew", "list", "--formula", "--full-name"))
     requested = set(lines("brew", "list", "--formula", "--full-name", "--installed-on-request"))
+    if USE_MISE and "mas" not in expected:
+        requested.discard("mas")  # A previous native install can coexist.
     # Local opt links resolve aliases such as openssl -> openssl@4 offline.
     opt = Path(lines("brew", "--prefix")[0]) / "opt"
     for name in expected - installed:
@@ -111,7 +114,16 @@ def casks(expected, present):
 
 def app_store(apps, present):
     installed = {}
-    for row in lines("mas", "list"):
+    binary = "mas"
+    if USE_MISE and shutil.which("mise"):
+        result = subprocess.run(
+            ["mise", "which", "mas"], cwd="/", capture_output=True, text=True, timeout=15,
+            env=dict(PATH=os.environ["PATH"], HOME=str(HOME), MISE_OFFLINE="1",
+                     MISE_CONFIG_DIR=str(mise_packages.ROOT / "appstore"),
+                     MISE_SYSTEM_CONFIG_DIR="/dev/null"))
+        if result.returncode == 0:
+            binary = result.stdout.strip()
+    for row in lines(binary, "list"):
         match = re.fullmatch(r"\s*(\d+)\s+(.+?)\s+\(.*\)\s*", row)
         if not match:
             raise ValueError("Unrecognized mas list output")
@@ -233,6 +245,8 @@ def main():
     print("Bootstrap audit (personal)" if personal else "Bootstrap audit (server)")
     try:
         packages, apps, present = manifests(personal)
+        if USE_MISE and personal:
+            packages["brew"].discard("mas")
     except (ValueError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
@@ -248,7 +262,7 @@ def main():
     for label, check, *args in checks:
         try:
             check(*args)
-        except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired) as error:
+        except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as error:
             print(f"{label}: unavailable ({error})")
             failed = True
     return int(failed)

@@ -1,0 +1,26 @@
+[tools]
+mas = "latest"
+
+[bootstrap.packages]
+"mas:1569813296" = "latest" # 1Password for Safari
+"mas:477670270" = { env = "store-2do" } # 2Do
+"mas:1440147259" = "latest" # AdGuard
+"mas:1453365242" = "latest" # Brother P-touch Editor
+"mas:1627217996" = "latest" # Brother Transfer Express
+"mas:6755617665" = "latest" # brrr
+"mas:6748985865" = "latest" # DaftMusic
+"mas:1358823008" = "latest" # Flighty
+"mas:1351639930" = "latest" # Gifski
+"mas:1136220934" = "latest" # Infuse
+"mas:6444602274" = "latest" # Ivory
+"mas:1622835804" = "latest" # Kagi
+"mas:905953485" = "latest" # NordVPN
+"mas:1236567663" = "latest" # Panels
+"mas:375589283" = "latest" # Parcel
+"mas:1547106997" = "latest" # Pins
+"mas:1504940162" = "latest" # RocketSim
+"mas:1663047912" = "latest" # Screens 5
+"mas:1176895641" = "latest" # Spark Classic
+"mas:1153157709" = "latest" # Speedtest
+"mas:899247664" = "latest" # TestFlight
+"mas:904280696" = "latest" # Things

@@ -1,5 +1,4 @@
 [bootstrap.packages]
-"brew:mas" = {}
 "brew:ampcode/tap/ampcode" = {}
 "brew-cask:alfred" = {}
 "brew-cask:ampcode/tap/amp@beta" = {}

@@ -21,7 +21,7 @@ class PreviewTests(unittest.TestCase):
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
             for line in (ROOT / filename).read_text().splitlines():
-                if not line.startswith(("brew ", "cask ")):
+                if line == "brew 'mas'" or not line.startswith(("brew ", "cask ")):
                     continue
                 key = ("brew:" if line.startswith("brew ") else "brew-cask:") + line.split("'")[1]
                 expected.append(key)
@@ -33,6 +33,13 @@ class PreviewTests(unittest.TestCase):
         with patch.object(Path, "is_dir", return_value=True):
             actual = packages(preview.selected("darwin", "personal", ""))
             self.assertCountEqual(actual, set(expected) - set(guards))
+
+    def test_personal_store_ids_and_standalone_guard(self):
+        source = (ROOT / "Brewfile.personal").read_text()
+        apps = (ROOT / "provisioning/appstore/config.toml").read_text()
+        self.assertCountEqual(re.findall(r"^mas '[^']+', id: (\d+)", source, re.M),
+                              re.findall(r'^"mas:(\d+)"', apps, re.M))
+        self.assertIn('"mas:477670270" = { env = "store-2do" }', apps)
 
     def test_omarchy_profiles_and_existing_providers(self):
         script = (ROOT / "omarchy").read_text()
@@ -85,7 +92,11 @@ brew 'new-unmirrored-formula'
                 "brew:mas", "brew-cask:app", "brew-cask:browser"]
         managed, remaining = preview.split_bundle("brew 'git'\ncask 'browser'\n" + native, keys)
         self.assertEqual(managed, ["brew:git"])
-        self.assertEqual(remaining, "cask 'browser'\n" + native)
+        self.assertNotIn("mas 'Editor'", remaining)
+        self.assertNotIn("brew 'mas'", remaining)
+        self.assertIn("cask 'browser'", remaining)
+        self.assertIn("brew 'org/tools/cli', trusted: true", remaining)
+        self.assertIn("brew 'new-unmirrored-formula'", remaining)
 
     def test_install_routes_and_errors(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -124,6 +135,7 @@ mise_packages.main()
             self.assertEqual(status, 0)
             self.assertIn("apply --manager brew --dry-run", calls)
             self.assertNotIn("--yes", calls)
+            self.assertNotIn("install mas", calls)
             self.assertNotIn("bundle", calls)
             self.assertNotIn("postinstall", calls)
             status, calls = invoke("darwin", "install", "brew:git")
@@ -133,14 +145,22 @@ mise_packages.main()
             self.assertEqual(status, 0)
             self.assertEqual(calls.count("bundle --verbose --file=-"), 2)
             self.assertEqual(calls.count("postinstall librsvg"), 1)
-            self.assertIn("mas 'TestFlight'", calls)
+            self.assertNotIn("mas 'TestFlight'", calls)
+            self.assertNotIn("brew 'mas'", calls)
+            self.assertLess(calls.index("install mas"), calls.index("apply --manager mas --yes"))
+            self.assertIn('"mas:899247664"', calls)
             self.assertIn("cask '1password-cli'", calls)
             self.assertIn("cask 'alfred'", calls)
             self.assertNotIn("brew-cask:", calls)
             self.assertIn("brew 'openssl'", calls)
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
+            status, calls = invoke("darwin", "install", "mas:899247664")
+            self.assertEqual(status, 0)
+            self.assertIn("install mas", calls)
+            self.assertNotIn("apply --manager mas --yes", calls)
             status, calls = invoke("linux", "install")
+            self.assertNotIn("install mas", calls)
             self.assertEqual(status, 0)
             self.assertIn("apply --manager pacman --yes", calls)
             self.assertIn('"pacman:postgresql-libs"', calls)

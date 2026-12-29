@@ -185,7 +185,9 @@ The preview excludes native installers and optional Mac preferences.
 Use `make verify` for the dotfiles and runtime checks after deployment.
 Keep the same profile for planning, installation and verification.
 
-The mise backend applies one resource at a time with an isolated configuration.
+The mise backend selects the checked-in environments under
+`provisioning/resources/` directly. For example, `./mise-bootstrap user status`
+checks the login shell without loading unrelated user or project settings.
 Fish activation stays in the dotfiles. The private repository list remains in
 agent-config for Fleet and the offline audit. Bootstrap passes each missing
 repository to mise separately so a failed clone does not block the next one.
@@ -219,7 +221,11 @@ keg through its Homebrew opt link.
 On macOS, mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles all casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
-mise itself, mas and App Store purchases. Personal package failures remain
+and mise itself. On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
+from `provisioning/appstore/config.toml`. Bootstrap installs the scoped `mas`
+tool before applying the app IDs so a fresh installation takes one pass.
+An existing standalone 2Do installation skips the store version. Keep the
+Brewfile declarations for native recovery. Personal package failures remain
 best effort. On Omarchy, mise applies the selected pacman packages. Runtime,
 service and standalone installer steps are unchanged.
 
@@ -418,7 +424,7 @@ with `deploy/config.toml` in `~/.dotfiles`. Bootstrap never pulls over local edi
 Use mise 2026.12.16 or newer. The pilot TSV alone is insufficient. Install
 the matching dotfiles release first and leave existing local edits intact.
 Bootstrap validates the selected TOML files, then runs mise with those
-files in an isolated configuration directory. Shared editor settings apply
+files directly from the checkout using `MISE_CONFIG_DIR`. Shared editor settings apply
 to Macs and workstations. GUI settings apply to personal and workstation
 profiles. Untracked files in mixed directories stay local. Set `BOOTSTRAP_PROFILE` (server or personal)
 or `OMARCHY_PROFILE` (worker or workstation) consistently across commands.

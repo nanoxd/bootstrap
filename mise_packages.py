@@ -75,8 +75,10 @@ def split_bundle(source, keys):
     """Only migrate unconditional, first-party packages shared by both manifests."""
     managed, native = [], []
     for line in source.splitlines():
+        if line == "brew 'mas'" or line.startswith("mas '"):
+            continue
         # mise's cask receipts are invisible to brew list and the native audit.
-        # Keep casks, aliases, mise itself and the App Store prerequisite in Bundle.
+        # Keep casks, aliases and mise itself in Bundle.
         match = re.fullmatch(r"brew '([a-zA-Z0-9@+_.-]+)'", line)
         if match:
             key = f"brew:{match[1]}"
@@ -128,6 +130,30 @@ def install(platform, profile, keys, run, dry_run):
                   file=sys.stderr)
 
 
+def app_store(mise, action, env):
+    # Packages normally run before tools. Resolve mas first on a fresh Mac.
+    config = ROOT / "appstore"
+    env = dict(env, MISE_CONFIG_DIR=str(config), HOME=str(Path.home()))
+    if not Path("/Applications/2Do.app").is_dir():
+        env["MISE_ENV"] = "store-2do"
+
+    def invoke(*args):
+        subprocess.run([mise, *args], env=env, cwd="/", check=True)
+
+    if action == "install":
+        try:
+            invoke("install", "mas")
+            invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
+        except subprocess.CalledProcessError:
+            print("App Store setup failed. Check sign-in and retry make brew.", file=sys.stderr)
+    elif action == "dry-run":
+        invoke("bootstrap", "packages", "apply", "--dry-run")
+    elif action == "plan":
+        invoke("bootstrap", "plan", "--unprivileged")
+    else:
+        invoke("bootstrap", "packages", "status")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("plan", "status", "install", "dry-run"))
@@ -164,6 +190,8 @@ def main():
                 resolve_openssl(keys, Path(prefix.strip()))
             run(keys, ["plan", "--unprivileged"] if args.action == "plan"
                 else ["packages", "status"])
+        if sys.platform == "darwin" and profile == "personal":
+            app_store(mise, args.action, env)
 
 
 if __name__ == "__main__":
