@@ -26,28 +26,26 @@ def mise(*args, home=HOME, names=None, capture=False):
                               stdout=subprocess.PIPE if capture else None).stdout
 
 
+# Reject executable config and destructive modes before mise loads the files.
+# mise owns TOML parsing, environment selection and path resolution.
+LITERAL = re.compile(
+    r'"~/[a-zA-Z0-9_./ @+-]+" *= *\{ *source *= *"~/.dotfiles/[a-zA-Z0-9_./ @+-]+" *, *'
+    r'mode *= *(?:"symlink"|"copy" *, *create_if_missing *= *true|"symlink-each" *, *manifest *= *"git") *\}'
+)
+
+
 def entries(repo, home, platform, profile):
     names = environments(platform, profile)
     deploy = repo / "deploy"
-    # Only literal declarations may participate in an offline status check.
-    # Reject extra config layers (including conf.d and local overrides).
     allowed = {"config.toml"} | {f"config.{n}.toml" for n in
                                  ("macos", "omarchy", "personal", "workstation", "editor", "gui")}
-    if deploy.is_symlink() or any(p.name not in allowed or p.is_symlink() for p in deploy.iterdir()):
+    if deploy.is_symlink() or any(p.name not in allowed or p.is_symlink() or not p.is_file()
+                                   for p in deploy.iterdir()):
         raise ValueError("Unexpected configuration in " + str(deploy))
-    for suffix in ("", *("." + name for name in names)):
-        path = deploy / ("config" + suffix + ".toml")
-        for line in path.read_text().splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or line == "[dotfiles]":
-                continue
-            # Limit inputs to the three safe operations. Mise resolves the paths.
-            if not re.fullmatch(
-                    r'"~/[a-zA-Z0-9_./ @+-]+" = \{ source = "~/.dotfiles/[a-zA-Z0-9_./ @+-]+", '
-                    r'mode = ("symlink"|"copy", create_if_missing = true|"symlink-each", manifest = "git") \}',
-                    line):
+    for path in [deploy / "config.toml", *(deploy / f"config.{n}.toml" for n in names)]:
+        for line in map(str.strip, path.read_text().splitlines()):
+            if line and not line.startswith("#") and line != "[dotfiles]" and not LITERAL.fullmatch(line):
                 raise ValueError("Unsupported declaration in " + path.name)
-
     rows = json.loads(mise("status", "--json", home=home, names=names, capture=True))["files"]
     tracked = set(subprocess.check_output(
         ["git", "-C", repo, "ls-files", "-z"], text=True).split("\0"))

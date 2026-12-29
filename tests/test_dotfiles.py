@@ -79,6 +79,15 @@ class DotfilesTests(unittest.TestCase):
         self.assertEqual(os.readlink(link), "other")
         self.assertFalse((self.config / "settings").exists())
 
+    @unittest.skipUnless(shutil.which("mise"), "mise integration")
+    def test_literal_spacing_and_unsafe_copy(self):
+        config = self.repo / "deploy/config.toml"
+        config.write_text(config.read_text().replace(" = ", "="))
+        self.assertIn(self.config / "settings", entries(self.repo, self.home, "darwin", "server"))
+        config.write_text(config.read_text().replace("create_if_missing=true", "create_if_missing=false"))
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            entries(self.repo, self.home, "darwin", "server")
+
     def test_reject_hooks_before_loading_config(self):
         with (self.repo / "deploy/config.toml").open("a") as config:
             config.write('[hooks]\nenter = "touch unexpected"\n')
