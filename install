@@ -39,12 +39,32 @@ fi
 BOOTSTRAP_DIR="${BOOTSTRAP_DIR:-$HOME/dev/bootstrap}"
 BOOTSTRAP_REPO="nanoxd/bootstrap"
 
+# This script also runs from curl before the checkout (and Git) exists.
+mise_clt() (
+  cd /
+  exec /usr/bin/env -i HOME="$HOME" USER="${USER:-}" TERM="${TERM:-dumb}" \
+    PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin" \
+    MISE_STATE_DIR="$HOME/.local/state/bootstrap/mise-clt" \
+    MISE_CONFIG_DIR=/dev/null MISE_SYSTEM_CONFIG_DIR=/dev/null MISE_SELF_UPDATE_AVAILABLE=0 \
+    mise bootstrap macos command-line-tools "$@"
+)
+
 if [ "$(uname -s)" = Linux ]; then
   command -v pacman >/dev/null && pacman -Q omarchy >/dev/null || { echo "Expected Omarchy" >&2; exit 1; }
   if ! command -v make >/dev/null || ! command -v git >/dev/null; then
     sudo pacman -S --needed git make
   fi
+elif [ "${BOOTSTRAP_BACKEND:-mise}" = mise ] && mise_clt apply --help >/dev/null 2>&1; then
+  fancy_echo "Checking the Xcode Command Line Tools with mise ..."
+  if ! mise_clt status --missing; then
+    mise_clt apply --yes
+    mise_clt status --missing
+  fi
 elif ! xcode-select -p >/dev/null 2>&1; then
+  if [ -n "${SSH_CONNECTION:-}" ]; then
+    echo "No headless installer available. Install mise with command-line-tools support or run xcode-select --install locally, then retry." >&2
+    exit 1
+  fi
   fancy_echo "Installing the Command Line Tools. Click Install in the dialog ..."
   xcode-select --install
   until xcode-select -p >/dev/null 2>&1; do

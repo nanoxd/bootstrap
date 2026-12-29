@@ -104,8 +104,11 @@ this step is skipped. The desktop app manages its own updates.
 
 The `install` script takes care of Xcode Command Line Tools, clones (or
 updates) this repo into `~/dev/bootstrap`, and then runs `make install`.
-Re-running it is the canonical "update my machine" path — everything
-downstream is idempotent. Override the clone location with `BOOTSTRAP_DIR`
+Before cloning, it uses [mise's headless installer](https://mise.jdx.dev/cli/bootstrap/macos/command-line-tools.html)
+when available and verifies the tools before Git runs. The native backend
+and Macs without a compatible mise use Apple's local installation dialog.
+Over SSH, install mise first if the tools are missing. Full Xcode selection
+and licensing stay in `setup`. Run the same command again to update. Override the clone location with `BOOTSTRAP_DIR`
 if you want it somewhere else.
 
 ### Profiles
