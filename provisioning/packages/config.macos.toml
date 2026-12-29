@@ -92,4 +92,4 @@
 "brew-cask:google-chrome" = { env = "bundle" }
 "brew-cask:screens-connect" = { env = "bundle" }
 "brew-cask:tailscale-app" = { env = "bundle" }
-"brew-cask:zed" = { env = "bundle" }
+"brew-cask:zed" = { env = "receipts" }

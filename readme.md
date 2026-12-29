@@ -256,9 +256,15 @@ unless you already have a global selection. Use `make plan` to preview the
 selection. The Arbitre cask and tap are for native recovery only.
 
 Mise installs missing unconditional first-party formulae. Homebrew
-Bundle handles the remaining casks so `brew list` and `make audit` can read their
+Bundle handles most casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
-and mise itself. On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
+and mise itself. On Apple Silicon with mise 2026.12.21+ and Homebrew
+6.0.22+, mise installs Zed and, on personal Macs, Firefox and IINA.
+It writes Homebrew metadata and bootstrap verifies the receipts with
+`brew list --cask`. Homebrew handles upgrades. Older versions and native
+recovery use Bundle for all three applications.
+
+On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
 the app IDs. Bun, personal Mac `mas` and Omarchy’s missing `skl` use the same
 `provisioning/tools/` defaults as Rust utilities and Omarchy runtimes.

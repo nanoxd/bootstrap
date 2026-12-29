@@ -21,9 +21,9 @@ APPS = {
 }
 
 
-def supported_version(version):
+def supported_version(version, minimum=MINIMUM):
     match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
-    return bool(match and tuple(map(int, match.groups())) >= MINIMUM)
+    return bool(match and tuple(map(int, match.groups())) >= minimum)
 
 
 def package_env(platform, profile, path, preview=False):
@@ -37,7 +37,7 @@ def package_env(platform, profile, path, preview=False):
             if not shutil.which(tool, path=path):
                 names.append("install-" + pkg)
     elif preview:
-        names.append("bundle")
+        names.extend(("bundle", "receipts"))
         for key, app in APPS.items():
             if not Path(app).is_dir():
                 names.append("install-" + key.split(":")[1].split("@")[0])
@@ -71,7 +71,7 @@ def split_bundle(source, group):
             continue
         if line == "brew 'mas'" or line.startswith("mas '"):
             continue
-        # mise's cask receipts are invisible to brew list and the native audit.
+        # The receipt pilot is filtered only after a successful apply.
         # Keep casks, aliases and mise itself in Bundle.
         match = re.fullmatch(r"brew '([a-zA-Z0-9@+_.-]+)'", line)
         if match:
@@ -83,7 +83,12 @@ def split_bundle(source, group):
     return managed, "\n".join(native) + "\n"
 
 
-def install(platform, profile, run, dry_run):
+def supports_receipts(version):
+    match = re.match(r"Homebrew (\d+)\.(\d+)\.(\d+)", version)
+    return bool(match and tuple(map(int, match.groups())) >= (6, 0, 22))
+
+
+def install(platform, profile, run, dry_run, receipts=False):
     def apply(manager, name):
         run(name, ["packages", "apply", "--manager", manager, "--dry-run" if dry_run else "--yes"])
 
@@ -111,6 +116,24 @@ def install(platform, profile, run, dry_run):
             else:
                 subprocess.run(["brew", "postinstall", "librsvg"], check=True,
                                stdin=subprocess.DEVNULL)
+        if receipts:
+            rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
+            apps = re.findall(r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$', rows, re.M)
+            if apps:
+                try:
+                    apply("brew-cask", group + ",receipts")
+                except subprocess.CalledProcessError:
+                    if group == "macos" or dry_run:
+                        raise
+                    print("Some personal casks failed. Retrying with Bundle.", file=sys.stderr)
+                    apps = []
+                if apps and not dry_run:
+                    installed = subprocess.check_output(["brew", "list", "--cask"], text=True).split()
+                    if not set(apps).issubset(installed):
+                        print("Missing cask receipts. Retrying with Bundle.", file=sys.stderr)
+                        apps = [app for app in apps if app in installed]
+                native = "".join(line for line in native.splitlines(True)
+                                 if line.strip() not in {f"cask '{app}'" for app in apps})
         if dry_run:
             print(f"Remaining {filename} entries for Homebrew Bundle:")
             print(native)
@@ -189,7 +212,10 @@ def main():
                        env=dict(env, MISE_ENV=group or names), check=True)
 
     if args.action in ("install", "dry-run"):
-        install(sys.platform, profile, run, args.action == "dry-run")
+        receipts = (sys.platform == "darwin" and
+                    supported_version(version, (2026, 12, 21)) and
+                    supports_receipts(subprocess.check_output(["brew", "--version"], text=True)))
+        install(sys.platform, profile, run, args.action == "dry-run", receipts)
     else:
         run(None, ["plan", "--unprivileged"] if args.action == "plan" else ["packages", "status"])
     if sys.platform == "darwin" and args.action == "install":

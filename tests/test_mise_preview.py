@@ -58,6 +58,13 @@ class PreviewTests(unittest.TestCase):
         actual = re.findall(r'^"([^"]+)" = "([^"]+)\.git"$', config, re.M)
         self.assertCountEqual(actual, expected)
 
+    def test_receipt_handoff_scope(self):
+        self.assertFalse(preview.supports_receipts("Homebrew 6.0.21"))
+        self.assertTrue(preview.supports_receipts("Homebrew 6.0.22"))
+        for group, apps in (("macos", ["zed"]), ("personal", ["firefox", "iina"])):
+            casks = [p for p in packages(group + ",receipts") if p.startswith("brew-cask:")]
+            self.assertCountEqual(casks, ["brew-cask:" + app for app in apps])
+
     def test_brewfile_parity(self):
         expected = []
         guards = {}
@@ -116,7 +123,7 @@ class PreviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as path:
             tool = Path(path) / "mise"
             tool.write_text("""#!/bin/sh
-if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
+if [ "$1" = --version ]; then echo 2026.12.21; exit; fi
 test "$PWD" = / && test -f "$MISE_CONFIG_DIR/config.${MISE_ENV%%,*}.toml" || exit 2
 test -z "$MISE_GLOBAL_CONFIG_FILE" && test "$MISE_SYSTEM_CONFIG_DIR" = /dev/null || exit 3
 echo "$@"
@@ -152,7 +159,7 @@ brew 'new-unmirrored-formula'
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, script in {
-                "mise": """if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
+                "mise": """if [ "$1" = --version ]; then echo 2026.12.21; exit; fi
 echo "$@" >> "$HOME/calls"
 case "$1" in
   ls) if test "$4" = arbitre; then
@@ -177,7 +184,8 @@ case "$MISE_CONFIG_DIR" in
   *) exit 19 ;;
 esac
 """,
-                "brew": 'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
+                "brew": 'case "$*" in --version) echo "Homebrew 7.0.24"; exit ;; "list --cask") echo "zed firefox iina"; exit ;; esac\n'
+                        'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
                         'if grep -q "mas .*TestFlight" "$HOME/calls"; then exit 17; fi',
                 "pacman": 'test "$*" = "-Q omarchy"',
             }.items():
@@ -226,6 +234,9 @@ mise_packages.main()
             self.assertIn("cask '1password-cli'", calls)
             self.assertIn("cask 'alfred'", calls)
             self.assertIn("env=macos\n", calls)
+            self.assertEqual(calls.count("apply --manager brew-cask --yes"), 2)
+            for app in ("zed", "firefox", "iina"):
+                self.assertNotIn(f"cask '{app}'", calls)
             self.assertNotIn("env=macos,bundle", calls)
             self.assertIn("brew 'openssl'", calls)
             self.assertNotIn('"brew:openssl"', calls)
