@@ -33,7 +33,7 @@ case "${1:-}" in
     if [[ $audit_backend == mise ]]; then
       system_names=()
       for package in "${packages[@]}"; do
-        [[ $package == uv ]] || system_names+=("$package")
+        [[ $package == uv || $package == just ]] || system_names+=("$package")
       done
       /usr/bin/python3 -B mise_audit.py "${system_names[@]}" || failed=1
       /usr/bin/python3 -B mise_tools.py portable --audit || failed=1

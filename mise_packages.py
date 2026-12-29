@@ -41,9 +41,8 @@ def package_env(platform, profile, path, preview=False):
         if not (ROOT / "packages" / f"config.{name}.toml").is_file():
             raise ValueError(f"Missing package environment: {name}")
     if platform == "linux":
-        for pkg, tool in (("rust", "cargo"), ("just", "just")):
-            if not shutil.which(tool, path=path):
-                names.append("install-" + pkg)
+        if not shutil.which("cargo", path=path):
+            names.append("install-rust")
     elif preview:
         names.extend(("bundle", "receipts"))
         for key, app in APPS.items():

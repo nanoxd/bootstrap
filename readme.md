@@ -53,13 +53,14 @@ Run `make python-audit` to check both commands from a clean login PATH.
 ## Developer tools
 
 Both Mac and Omarchy profiles use the portable defaults for uv (including
-uvx), ShellCheck and cargo-nextest. Macs also load the macOS and shell
+uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
+and just. Macs also load the macOS and shell
 profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
-These include Pi, fd, ripgrep, Git Delta, tree-sitter, restic, yt-dlp,
+These include Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
 selections and leaves Homebrew copies in place.
 Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
-Native recovery retains the Homebrew formulae and Omarchy's pacman uv.
+Native recovery retains the Homebrew formulae and Omarchy's pacman uv and just.
 
 ## Rust utilities and Omarchy runtimes
 
@@ -89,7 +90,7 @@ control. Start the T3 user service before installing Fleet. Private clones
 require GitHub access and the credentials used by the repository manifest.
 
 The Linux installer uses pacman for missing packages, keeps working Cargo
-and just providers, and uses mise for runtimes. It enables the Docker socket
+providers and uses mise for just and runtimes. It enables the Docker socket
 if needed, applies agent configuration, syncs locked skills, installs omabox
 if absent and runs the Fleet installer. It leaves existing desktop settings,
 agent account wrappers and shell choices alone. Use the Omarchy updater
@@ -250,7 +251,7 @@ Mise reads `provisioning/packages/config.macos.toml` or
 `config.personal.toml` and `config.workstation.toml` respectively.
 The `bundle` environment includes Homebrew-managed packages in previews only.
 The preview skips guarded casks when their apps exist and respects existing
-Cargo and just providers on Omarchy. Mise runs without user or project
+Cargo providers on Omarchy. Mise runs without user or project
 configuration and may fetch cask metadata. Neither target applies changes.
 
 The dry run asks mise to preview package installation. On macOS it also
@@ -268,8 +269,9 @@ Bundle handles most casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On Apple Silicon with mise 2026.12.21+ and Homebrew
 6.0.22+, mise installs Zed. Personal Macs also get Firefox, IINA, LocalSend,
-ImageOptim, KeepingYouAwake, Discord, Notion, Spotify, Fork and Hammerspoon
-this way. Bootstrap checks the fork and hs commands against their app bundles.
+ImageOptim, KeepingYouAwake, Discord, Notion, Spotify, Fork, Hammerspoon,
+Alfred, Bambu Studio, Claude, CleanShot, ForkLift, Itsycal, PrusaSlicer and
+QuickLook Video this way. Bootstrap checks the fork and hs commands against their app bundles.
 It writes Homebrew metadata and bootstrap verifies the receipts with
 `brew list --cask`. Homebrew handles upgrades. Older versions and native
 recovery use Bundle for these applications.

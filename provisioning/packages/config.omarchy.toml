@@ -11,4 +11,4 @@
 "pacman:ripgrep" = {}
 "pacman:tailscale" = {}
 "pacman:rust" = { env = "install-rust" }
-"pacman:just" = { env = "install-just" }
+"pacman:just" = { env = "native" }

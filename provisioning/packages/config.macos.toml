@@ -23,7 +23,6 @@
 "brew:editorconfig" = {}
 "brew:grc" = {}
 "brew:ack" = {}
-"brew:just" = {}
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" }
 "brew:mosh" = {}
 "brew:nmap" = {}

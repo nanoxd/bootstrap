@@ -76,12 +76,12 @@ if test "$2" = ctest; then echo "$HOME/absent"; else echo /bin/sh; fi
         result = self.run_tools("portable", PIN="uv")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), [
-            "install uv", "bootstrap --only tools --yes shellcheck,cargo-nextest,stylua,hyperfine,bat,delta,fd,jq,cmake"])
+            "install uv", "bootstrap --only tools --yes shellcheck,cargo-nextest,stylua,hyperfine,bat,delta,fd,jq,cmake,just"])
         self.assertCountEqual([p.name for p in self.config.iterdir()],
                               ["bootstrap-shellcheck.toml", "bootstrap-cargo-nextest.toml",
                                "bootstrap-stylua.toml", "bootstrap-hyperfine.toml", "bootstrap-bat.toml",
                                "bootstrap-delta.toml", "bootstrap-fd.toml", "bootstrap-jq.toml",
-                               "bootstrap-cmake.toml"])
+                               "bootstrap-cmake.toml", "bootstrap-just.toml"])
 
     def test_arbitre_default_and_repeat(self):
         for _ in range(2):
