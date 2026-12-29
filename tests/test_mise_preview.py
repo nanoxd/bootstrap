@@ -79,6 +79,9 @@ class PreviewTests(unittest.TestCase):
                         "tree-sitter-cli",
                         "yt-dlp",
                         "restic",
+                        "pi-coding-agent",
+                        "fd",
+                        "ripgrep",
                         "stylua",
                         "hyperfine",
                         "oxipng",
@@ -190,7 +193,7 @@ case "$1" in
       else echo '[]'; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -270,6 +273,12 @@ mise_packages.main()
             self.assertNotIn("brew 'yt-dlp'", calls)
             self.assertIn("ls --global --json restic", calls)
             self.assertNotIn("brew 'restic'", calls)
+            self.assertIn("ls --global --json pi", calls)
+            self.assertNotIn("brew 'pi-coding-agent'", calls)
+            self.assertIn("ls --global --json fd", calls)
+            self.assertNotIn("brew 'fd'", calls)
+            self.assertIn("ls --global --json ripgrep", calls)
+            self.assertNotIn("brew 'ripgrep'", calls)
             self.assertIn("ls --global --json task", calls)
             self.assertNotIn("brew 'go-task'", calls)
             self.assertIn("ls --global --json github:nanoxd/skl", calls)

@@ -32,6 +32,9 @@ MAC_DEVELOPER = {
     "tree-sitter-cli": "tree-sitter",
     "yt-dlp": "yt-dlp",
     "restic": "restic",
+    "pi-coding-agent": "pi",
+    "fd": "fd",
+    "ripgrep": "ripgrep",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {
@@ -44,6 +47,8 @@ TOOLS = {
 
 
 def executable(tool):
+    if tool == "ripgrep":
+        return "rg"
     return tool.rsplit("/", 1)[-1].removeprefix("cargo:")
 
 

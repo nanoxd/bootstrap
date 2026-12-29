@@ -35,8 +35,8 @@
 "brew:coreutils" = {}
 "brew:rename" = {}
 "brew:fzf" = {}
-"brew:ripgrep" = {}
-"brew:fd" = {}
+"brew:ripgrep" = { env = "native" }
+"brew:fd" = { env = "native" }
 "brew:eza" = {}
 "brew:zoxide" = {}
 "brew:sd" = { env = "native" }
@@ -60,7 +60,7 @@
 "brew:playwright-cli" = {}
 "brew:steipete/tap/sag" = { env = "bundle" }
 "brew:beads" = {}
-"brew:pi-coding-agent" = {}
+"brew:pi-coding-agent" = { env = "native" }
 "brew:getsentry/tools/sentry" = { env = "bundle" }
 "brew:nanoxd/skl/skl" = { env = "native" }
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
