@@ -5,7 +5,7 @@
 "brew-cask:android-studio" = { env = "bundle" }
 "brew-cask:bambu-studio" = { env = "receipts" }
 "brew-cask:chatgpt" = { env = "install-chatgpt" }
-"brew-cask:claude" = { env = "bundle" }
+"brew-cask:claude" = { env = "receipts" }
 "brew-cask:cleanshot" = { env = "bundle" }
 "brew-cask:discord" = { env = "receipts" }
 "brew-cask:firefox" = { env = "receipts" }
