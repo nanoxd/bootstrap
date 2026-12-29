@@ -93,6 +93,28 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         self.assertFalse(self.log.exists())
 
     @unittest.skipUnless(shutil.which("mise"), "mise integration")
+    @unittest.skipUnless(shutil.which("mise"), "mise integration")
+    def test_agent_config_fast_forwards_but_never_applies_a_dirty_tree(self):
+        source = self.home / "source"
+        target = self.home / "dev/agent-config"
+        self.tool("gh", "echo https")
+        self.tool("uv", 'echo applied >> "$HOME/calls"')
+        self.execute("git", "init", "-q", str(source)).check_returncode()
+        self.execute("git", "config", "--global", f"url.{source}.insteadOf",
+                     "https://github.com/nanoxd/agent-config.git").check_returncode()
+        for version in ("first", "next"):
+            (source / "install.py").write_text(version)
+            self.execute("git", "-C", str(source), "add", "install.py").check_returncode()
+            self.execute("git", "-C", str(source), "-c", "user.name=test", "-c",
+                         "user.email=test@example.org", "commit", "-qm", version).check_returncode()
+            result = self.execute("./agent-config")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((target / "install.py").read_text(), version)
+        (target / "install.py").write_text("local")
+        self.assertNotEqual(self.execute("./agent-config").returncode, 0)
+        self.assertEqual((target / "install.py").read_text(), "local")
+        self.assertEqual(self.log.read_text().splitlines(), ["applied", "applied"])
+
     def test_personal_repos_skip_existing_continue_and_clone(self):
         source = self.home / "source"
         subprocess.run(["git", "init", "-q", source], check=True, env=self.env)

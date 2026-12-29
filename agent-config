@@ -10,7 +10,25 @@ for tool in git gh uv; do
   fi
 done
 
-if [ ! -e "$agent_config_dir" ]; then
+if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
+  case "$agent_config_dir" in /*) ;; *) agent_config_dir="$PWD/$agent_config_dir" ;; esac
+  if [ -e "$agent_config_dir" ]; then
+    git -C "$agent_config_dir" symbolic-ref -q HEAD >/dev/null || {
+      echo "Expected a checked-out branch in $agent_config_dir" >&2
+      exit 1
+    }
+    url=$(git -C "$agent_config_dir" config --get remote.origin.url)
+    case "${url%.git}" in
+      git@github.com:nanoxd/agent-config|https://github.com/nanoxd/agent-config) ;;
+      *) echo "Unexpected agent-config origin" >&2; exit 1 ;;
+    esac
+  elif [ "$(gh config get git_protocol --host github.com)" = ssh ]; then
+    url=git@github.com:nanoxd/agent-config.git
+  else
+    url=https://github.com/nanoxd/agent-config.git
+  fi
+  REPO_TARGET="$agent_config_dir" REPO_URL="$url" "$(dirname "$0")/mise-bootstrap" repos update --yes
+elif [ ! -e "$agent_config_dir" ]; then
   mkdir -p "$(dirname "$agent_config_dir")"
   gh repo clone nanoxd/agent-config "$agent_config_dir"
 else
