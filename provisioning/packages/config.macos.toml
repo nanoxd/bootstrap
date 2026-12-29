@@ -1,68 +1,36 @@
 [bootstrap.packages]
 "brew:git" = {}
-"brew:git-delta" = { env = "native" }
 "brew:gh" = {}
 "brew:forgejo-cli" = {}
 "brew:tig" = {}
-"brew:lazygit" = { env = "native" }
 "brew:openssl" = { env = "openssl" }
 "brew:openssl@3" = { env = "openssl-3" }
 "brew:openssl@4" = { env = "openssl-4" }
-"brew:go" = { env = "native" }
-"brew:golangci-lint" = { env = "native" }
-"brew:go-task" = { env = "native" }
 "brew:leostera/cargo-gc/cargo-gc" = { env = "bundle" }
 "brew:cargo-update" = {}
-"brew:cargo-nextest" = { env = "native" }
 "brew:cargo-outdated" = {}
 "brew:lua" = {}
-"brew:stylua" = { env = "native" }
-"brew:uv" = { env = "native" }
-"brew:shellcheck" = { env = "native" }
 "brew:mise" = { env = "bundle" }
 "brew:bash" = {}
 "brew:fish" = {}
-"brew:sheldon" = { env = "native" }
 "brew:wget" = {}
-"brew:neovim" = { env = "native" }
-"brew:tree-sitter-cli" = { env = "native" }
-"brew:jq" = { env = "native" }
 "brew:httpie" = {}
-"brew:yt-dlp" = { env = "native" }
 "brew:trash" = {}
 "brew:binutils" = {}
 "brew:gnu-sed" = {}
 "brew:coreutils" = {}
 "brew:rename" = {}
-"brew:fzf" = { env = "native" }
-"brew:ripgrep" = { env = "native" }
-"brew:fd" = { env = "native" }
-"brew:eza" = { env = "native" }
-"brew:zoxide" = { env = "native" }
-"brew:sd" = { env = "native" }
-"brew:dust" = { env = "native" }
-"brew:grex" = { env = "native" }
-"brew:hyperfine" = { env = "native" }
 "brew:editorconfig" = {}
 "brew:grc" = {}
-"brew:bat" = { env = "native" }
-"brew:starship" = { env = "native" }
-"brew:restic" = { env = "native" }
 "brew:ack" = {}
 "brew:just" = {}
-"brew:awscli" = { env = "native" }
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" }
-"brew:cmake" = { env = "native" }
 "brew:mosh" = {}
-"brew:croc" = { env = "native" }
 "brew:nmap" = {}
-"brew:oha" = { env = "native" }
 "brew:playwright-cli" = {}
 "brew:steipete/tap/sag" = { env = "bundle" }
 "brew:beads" = {}
-"brew:pi-coding-agent" = { env = "native" }
 "brew:getsentry/tools/sentry" = { env = "bundle" }
-"brew:nanoxd/skl/skl" = { env = "native" }
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:fonttools" = {}
 "brew:ttfautohint" = {}
@@ -72,13 +40,8 @@
 "brew:ffmpeg" = {}
 "brew:handbrake" = {}
 "brew:pngcrush" = {}
-"brew:oxipng" = { env = "native" }
 "brew:potrace" = {}
 "brew:aria2" = {}
-"brew:swiftformat" = { env = "native" }
-"brew:swiftlint" = { env = "native" }
-"brew:xcbeautify" = { env = "native" }
-"brew:xcsift" = { env = "native" }
 "brew:xclogparser" = {}
 "brew:create-dmg" = {}
 "brew:xcodes" = {}

@@ -47,6 +47,8 @@ class PreviewTests(unittest.TestCase):
             for row in rows:
                 self.assertRegex(row, r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
             keys = [r.split('"')[1] for r in rows]
+            if name == "macos":
+                keys.extend("brew:" + formula for formula in preview.mise_tools.MAC_DEVELOPER)
             self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
 
     def test_preview_uses_explicit_homebrew_tap_urls(self):
@@ -91,37 +93,7 @@ class PreviewTests(unittest.TestCase):
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
             for line in (ROOT / filename).read_text().splitlines():
-                if line in {f"brew '{name}'" for name in (
-                        "jq",
-                        "cmake",
-                        "awscli",
-                        "neovim",
-                        "grex",
-                        "oha",
-                        "croc",
-                        "bat",
-                        "git-delta",
-                        "tree-sitter-cli",
-                        "yt-dlp",
-                        "restic",
-                        "pi-coding-agent",
-                        "fd",
-                        "ripgrep",
-                        "fzf",
-                        "zoxide",
-                        "starship",
-                        "sheldon",
-                        "eza",
-                        "stylua",
-                        "hyperfine",
-                        "oxipng",
-                        "sd",
-                        "dust",
-                        "lazygit",
-                        "go-task",
-                        "golangci-lint",
-                        "go",
-                        "swiftlint", "swiftformat", "xcbeautify", "xcsift", "cargo-nextest", "shellcheck", "uv")}:
+                if line.startswith("brew ") and line.split("'")[1] in preview.mise_tools.MAC_DEVELOPER:
                     continue
                 if line.startswith(("cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
                     continue
