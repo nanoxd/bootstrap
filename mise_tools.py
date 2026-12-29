@@ -37,12 +37,17 @@ MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go"
 TOOLS = {
     "portable": PORTABLE,
     "developer": (*MAC_DEVELOPER.values(), "node"),
-    "tuist": ("tuist",),
     "xcodes": ("xcodes",),
     "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
     "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": (SKL,),
 }
+
+# One tool phase per machine. The standalone groups remain available for recovery.
+TOOLS["server"] = (*TOOLS["developer"], "arbitre", "bun")
+TOOLS["personal"] = (*TOOLS["server"], "tuist")
+for role in ("worker", "workstation"):
+    TOOLS["omarchy-" + role] = (*PORTABLE, *TOOLS[role], "bun")
 
 
 def executable(tool):
@@ -96,7 +101,7 @@ def install(profile, preview, directory=None):
             # Omarchy already requires mise, even without bootstrap support.
             command = ["mise", "install", *(["--dry-run"] if preview else [])]
         with tempfile.TemporaryDirectory() as scratch:
-            if profile in ("xcodes", "developer", "portable", "worker", "workstation", "python", "bun"):
+            if profile not in ("mas", "rust", "arbitre", "skl"):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]

@@ -145,7 +145,7 @@ def main():
         check(target, lambda: run("make", target, cwd=HERE))
     if os.getenv("PACKAGE_BACKEND", os.getenv("BOOTSTRAP_BACKEND", "mise")) == "mise":
         check("mise tool executables", lambda: run("/usr/bin/python3", "-B", "mise_tools.py",
-                                                   "developer" if mac else "portable", "--audit", cwd=HERE))
+                                                   profile if mac else "omarchy-" + profile, "--audit", cwd=HERE))
     check("mise Node resolution", lambda: require(
         Path(run("mise", "which", "node")).samefile(run("node", "-p", "process.execPath")),
         "Node differs from mise"))

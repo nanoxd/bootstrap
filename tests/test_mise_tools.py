@@ -60,6 +60,23 @@ esac
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
 
+    def test_machine_profiles_batch_tools_and_keep_personal_apps_scoped(self):
+        for profile, include, exclude in (
+                ("server", {"gh", "bun", "arbitre", "xcodes", "node"}, {"tuist", "mas"}),
+                ("personal", {"gh", "bun", "arbitre", "tuist", "pipx:httpie", "npm:@playwright/cli"}, {"mas"}),
+                ("omarchy-worker", {"bun", "node", "uv", "just"}, {"go", "java", "gh", "tuist"}),
+                ("omarchy-workstation", {"bun", "node", "uv", "go", "java"}, {"xcodes", "tuist"})):
+            with self.subTest(profile=profile):
+                self.log.write_text("")
+                result = self.run_tools(profile, "--dry-run")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                call, = self.log.read_text().splitlines()
+                self.assertTrue(call.startswith("bootstrap --only tools --dry-run "))
+                names = set(call.split()[-1].replace('"', '').split(","))
+                self.assertFalse(include - names)
+                self.assertFalse(exclude & names)
+                self.assertFalse(self.config.exists())
+
     def test_preserve_fleet_tuist_link_and_reject_foreign_binary(self):
         import mise_shims
         data = self.home / "data"

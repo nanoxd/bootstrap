@@ -195,7 +195,7 @@ case "$1" in
       else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in tuist gh http https httpie node xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in bun bunx tuist gh http https httpie node xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -225,7 +225,7 @@ esac
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
             aliases = {"playwright-cli": "npm:@playwright/cli", "httpie": "pipx:httpie", "neovim": "aqua:neovim/neovim", "git-delta": "delta", "tree-sitter-cli": "tree-sitter", "pi-coding-agent": "pi",
                        "go-task": "task", "nanoxd/skl/skl": "github:nanoxd/skl"}
-            inventory = {aliases.get(name, name): [{"installed": True}] for name in expected_tools + ["arbitre", "node", "tuist"]}
+            inventory = {aliases.get(name, name): [{"installed": True}] for name in expected_tools + ["arbitre", "node", "tuist", "bun"]}
             (root / "without-mas").write_text(json.dumps(inventory))
             (root / "with-mas").write_text(json.dumps(dict(inventory, mas=[{"installed": True}])))
 

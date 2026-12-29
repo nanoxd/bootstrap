@@ -121,9 +121,6 @@ rustup component add rust-analyzer rustfmt clippy
 # user.email from these dotfiles, so it runs later and the remote switches to
 # SSH afterwards.
 fancy_echo "Linking dotfiles ..."
-if [ ! -d "$DOTFILES" ]; then
-  git clone "https://github.com/$DOTFILES_REPO.git" "$DOTFILES"
-fi
 command -v mise >/dev/null || brew install mise
 make dotfiles
 
@@ -135,7 +132,7 @@ make fish-plugins
 
 fancy_echo "Installing mise runtimes ..."
 (cd "$HOME" && mise install)
-make bun
+if [ "${PACKAGE_BACKEND:-mise}" = mise ]; then make bun-audit; else make bun; fi
 
 make cli CLI_STAGE=tools
 make python

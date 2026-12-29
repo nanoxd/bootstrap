@@ -247,10 +247,7 @@ def main():
     else:
         run(None, ["plan", "--unprivileged"] if args.action == "plan" else ["packages", "status"])
     if sys.platform == "darwin" and args.action == "install":
-        mise_tools.install("developer", preview=False)
-        mise_tools.install("arbitre", preview=False)
-        if profile == "personal":
-            mise_tools.install("tuist", preview=False)
+        mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":
         app_store(mise, args.action, env)
 

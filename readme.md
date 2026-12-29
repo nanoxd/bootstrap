@@ -52,6 +52,10 @@ Run `make python-audit` to check both commands from a clean login PATH.
 
 ## Developer tools
 
+Each machine profile batches its missing developer tools and Bun into one
+`mise bootstrap --only tools` run. Early Xcodes, Python login integration,
+Rust utilities and App Store sign-in keep separate steps.
+
 Both Mac and Omarchy profiles use the portable defaults for uv (including
 uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
 and just. Macs also load the macOS and shell
