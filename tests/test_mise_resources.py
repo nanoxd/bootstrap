@@ -35,6 +35,7 @@ test "$PWD" = / || exit 4
 echo "$@"
 cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         for expected, declaration in (
+            ("firewall apply --dry-run", 'state = "enabled"'),
             ("user apply --yes", 'login_shell = "fish"'),
             ("services apply --dry-run", '[bootstrap.services."docker.socket"]'),
             ("macos launchd-agents apply --dry-run", "start_interval = 300"),
@@ -43,6 +44,29 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.splitlines()[0], "-E " + expected.split()[0] + " bootstrap " + expected)
             self.assertIn(declaration, result.stdout)
+
+    def test_firewall_uses_native_only_before_mise_or_in_recovery(self):
+        setup = (ROOT / "setup").read_text()
+        block = setup[setup.index("# On a fresh Mac"):setup.index("make desktop-power")]
+        block = block.replace("/usr/libexec/ApplicationFirewall/socketfilterfw", "socketfilterfw")
+        self.tool("socketfilterfw", 'echo "State = $STATE"')
+        self.tool("sudo", 'echo "$*" >> "$HOME/calls"')
+        self.tool("mise", 'exit "$PROBE"')
+        self.tool("mise-bootstrap", 'echo "$*" >> "$HOME/calls"; exit "$APPLY"')
+        (self.home / "grep").symlink_to(shutil.which("grep"))
+        for backend, probe, state, apply, expected in (
+            ("mise", 0, 0, 0, "firewall apply --yes"),
+            ("mise", 0, 0, 1, "firewall apply --yes"),
+            ("mise", 1, 0, 0, "socketfilterfw --setglobalstate on"),
+            ("native", 0, 0, 0, "socketfilterfw --setglobalstate on"),
+            ("native", 0, 2, 0, ""),
+        ):
+            self.log.write_text("")
+            env = dict(self.env, PATH=str(self.home), BOOTSTRAP_BACKEND=backend,
+                       PROBE=str(probe), STATE=str(state), APPLY=str(apply))
+            result = subprocess.run(["/bin/bash", "-ec", block], cwd=self.home, env=env)
+            self.assertEqual(result.returncode, apply)
+            self.assertEqual(self.log.read_text().strip(), expected)
 
     def test_janitor_does_not_duplicate_existing_install(self):
         self.tool("launchctl", "exit 1")

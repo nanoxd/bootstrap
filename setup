@@ -57,9 +57,15 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 brew analytics off
 
 fancy_echo "Enabling the application firewall ..."
-socketfilterfw=/usr/libexec/ApplicationFirewall/socketfilterfw
-if ! "$socketfilterfw" --getglobalstate | grep -q 'State = [12]'; then
-  sudo "$socketfilterfw" --setglobalstate on
+# On a fresh Mac this runs before Xcode and the first Homebrew formula.
+if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ] && command -v mise >/dev/null &&
+   mise bootstrap firewall apply --help >/dev/null 2>&1; then
+  ./mise-bootstrap firewall apply --yes
+else
+  socketfilterfw=/usr/libexec/ApplicationFirewall/socketfilterfw
+  if ! "$socketfilterfw" --getglobalstate | grep -q 'State = [12]'; then
+    sudo "$socketfilterfw" --setglobalstate on
+  fi
 fi
 
 make desktop-power

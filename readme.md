@@ -181,7 +181,7 @@ Omarchy prerequisites still fail. The audit never applies a mise plan.
 
 Use `make plan` to preview mise packages, enabled dotfiles and the selected
 platform resources. On macOS, the preview includes the Fish login shell,
-the simulator janitor and missing personal repositories. On Omarchy it
+the application firewall, the simulator janitor and missing personal repositories. On Omarchy it
 checks the Docker socket only if neither the service nor socket is active.
 The preview excludes native installers and optional Mac preferences.
 Use `make verify` for the dotfiles and runtime checks after deployment.
@@ -190,6 +190,12 @@ Keep the same profile for planning, installation and verification.
 The mise backend selects the checked-in environments under
 `provisioning/resources/` directly. For example, `./mise-bootstrap user status`
 checks the login shell without loading unrelated user or project settings.
+Mac setup enables the application firewall through
+`provisioning/resources/config.firewall.toml` without changing application
+rules or other firewall options. The native backend and fresh Macs without
+mise firewall support use `socketfilterfw` before installing Xcode. A failed
+mise apply stops setup. Check with `./mise-bootstrap firewall status`.
+
 Fish activation stays in the dotfiles. The private repository list remains in
 agent-config for Fleet and the offline audit. Bootstrap passes each missing
 repository to mise separately so a failed clone does not block the next one.
