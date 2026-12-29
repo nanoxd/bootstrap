@@ -107,6 +107,24 @@ class MiseTests(unittest.TestCase):
             context.start()
             self.addCleanup(context.stop)
 
+    def test_adopt_zprofile_in_place_and_preserve_edits(self):
+        profile = self.home / ".zprofile"
+        profile.write_text(f"before\n{runtime.MARK}\n{runtime.ZSH_PATH}\nafter\n")
+        runtime.zprofile(runtime.MISE_ZSH)
+        first = profile.read_text()
+        self.assertTrue(first.startswith("before\n# >>> mise:bootstrap-python"))
+        self.assertTrue(first.endswith("\nafter\n"))
+        self.assertEqual(first.count("mise-python/bin"), 1)
+        runtime.zprofile(runtime.MISE_ZSH)
+        self.assertEqual(profile.read_text(), first)
+        runtime.zprofile(runtime.ZSH_PATH)
+        self.assertNotIn("mise-python/bin", profile.read_text())
+        edited = first.replace("typeset", "# local\ntypeset")
+        profile.write_text(edited)
+        with self.assertRaises(ValueError):
+            runtime.zprofile(runtime.MISE_ZSH)
+        self.assertEqual(profile.read_text(), edited)
+
     def test_shims_follow_uv_patch_changes_after_repeated_setup(self):
         self.config.write_text('[tools]\nnode = "26"\n')
         for name in ("python", "python3"):

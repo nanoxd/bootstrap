@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import mise_tools
 
@@ -36,6 +37,42 @@ fi''',)
 
 MISE_ZSH = ZSH_PATH.replace("path=(\n", 'path=(\n  "$HOME/.local/share/bootstrap/mise-python/bin"(N-/)\n')
 MISE_LINUX = LINUX_PATH.replace("bootstrap/python", "bootstrap/mise-python")
+
+
+def zprofile(snippet):
+    file = HOME / ".zprofile"
+    if file.is_symlink():
+        raise ValueError(f"Manage {file} in its source checkout")
+    old = file.read_text() if file.exists() else ""
+    original = old
+    # Stage the edit so we can reject damaged markers and keep the old
+    # block in its original position when adopting a pre-mise profile.
+    start, end = "# >>> mise:bootstrap-python >>>", "# <<< mise:bootstrap-python <<<"
+    if MARK in old:
+        for previous in (MISE_ZSH, ZSH_PATH, *ZSH_PATH_PREVIOUS):
+            legacy = MARK + "\n" + previous
+            if (legacy + "\n") in (old + "\n"):
+                old = old.replace(legacy, start + "\n" + previous + "\n" + end, 1)
+                break
+    body = old.partition(start)[2].partition("\n")[2].partition("\n" + end)[0]
+    if MARK in old or ("mise:bootstrap-python" in old and
+                       (old.count("mise:bootstrap-python") != 2 or end not in old
+                        or body not in (MISE_ZSH, ZSH_PATH))):
+        raise ValueError(f"Review modified Python setup in {file}")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        staged = root / ".zprofile"
+        staged.write_text(old)
+        (root / "config.toml").write_text(
+            '[dotfiles]\n"~/.zprofile/bootstrap-python" = { block = ' + json.dumps(snippet) + ' }\n')
+        subprocess.run(["mise", "dot", "apply"], cwd="/", check=True,
+                       env=dict(HOME=str(root), PATH=os.environ["PATH"], MISE_CONFIG_DIR=str(root),
+                                MISE_SYSTEM_CONFIG_DIR=str(root / "system"), MISE_OFFLINE="1"))
+        updated = staged.read_text()
+    if file.is_symlink() or (file.read_text() if file.exists() else "") != original:
+        raise ValueError(f"Concurrent change in {file}")
+    if original != updated:
+        file.write_text(updated)
 
 
 def integrate(file, snippet, first=False, previous=()):
@@ -80,7 +117,7 @@ def install_native():
     subprocess.run(["uv", "python", "install", "--default", "--upgrade", VERSION],
                    env=env, check=True)
     if MAC:
-        integrate(HOME / ".zprofile", ZSH_PATH, previous=(MISE_ZSH, *ZSH_PATH_PREVIOUS))
+        zprofile(ZSH_PATH)
     else:
         link_mise()
         integrate(HOME / ".bashrc", LINUX_PATH, first=True, previous=(MISE_LINUX,))
@@ -109,7 +146,7 @@ def install():
         raise ValueError("Existing mise Python selection. Review mise ls --global python first.")
     mise_tools.install("python", preview=False, directory=MISE_BIN)
     if MAC:
-        integrate(HOME / ".zprofile", MISE_ZSH, previous=(ZSH_PATH, *ZSH_PATH_PREVIOUS))
+        zprofile(MISE_ZSH)
     else:
         integrate(HOME / ".bashrc", MISE_LINUX, first=True, previous=(LINUX_PATH,))
         integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", MISE_LINUX, previous=(LINUX_PATH,))
