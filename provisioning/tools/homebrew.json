@@ -1,0 +1,10 @@
+{
+  "aqua:neovim/neovim": "neovim",
+  "delta": "git-delta",
+  "github:hatoo/oha": "oha",
+  "github:nanoxd/skl": "nanoxd/skl/skl",
+  "github:pemistahl/grex": "grex",
+  "pi": "pi-coding-agent",
+  "task": "go-task",
+  "tree-sitter": "tree-sitter-cli"
+}

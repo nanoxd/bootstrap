@@ -32,11 +32,8 @@ def profile_defaults(group):
 PORTABLE = profile_defaults("portable")
 MAC_DEFAULTS = {**PORTABLE, **profile_defaults("macos"), **profile_defaults("shell")}
 DEFAULTS = {**MAC_DEFAULTS, **profile_defaults("runtimes")}
-FORMULAE = {"aqua:neovim/neovim": "neovim",
-            "delta": "git-delta", "task": "go-task", "tree-sitter": "tree-sitter-cli",
-            "pi": "pi-coding-agent", "github:pemistahl/grex": "grex", "github:hatoo/oha": "oha"}
-MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in MAC_DEFAULTS}
-MAC_DEVELOPER.update({"go": "go", "nanoxd/skl/skl": SKL})
+FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
+MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go", SKL)}
 TOOLS = {
     "portable": PORTABLE,
     "developer": tuple(MAC_DEVELOPER.values()),
