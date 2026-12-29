@@ -67,13 +67,14 @@ def split_bundle(source, group):
     manifest = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
     managed, native = [], []
     for line in source.splitlines():
-        if line.startswith(("tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'")):
+        if line.startswith(("tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'",
+                            "tap 'nanoxd/skl',")):
             continue
         if line == "brew 'mas'" or line.startswith("mas '"):
             continue
         # The receipt pilot is filtered only after a successful apply.
         # Keep casks, aliases and mise itself in Bundle.
-        match = re.fullmatch(r"brew '([a-zA-Z0-9@+_.-]+)'", line)
+        match = re.fullmatch(r"brew '([^']+)'(?:, trusted: true)?", line)
         if match:
             if match[1] in mise_tools.MAC_DEVELOPER:
                 continue

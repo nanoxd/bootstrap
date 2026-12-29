@@ -11,13 +11,18 @@ from mise_shims import ensure_shims
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
 PORTABLE = ("uv", "shellcheck", "cargo-nextest")
-MAC_DEVELOPER = PORTABLE + ("swiftlint", "swiftformat", "xcbeautify", "xcsift")
+SKL = "github:nanoxd/skl"
+# Native recovery formula -> mise tool. Some names differ from the executable.
+MAC_DEVELOPER = {
+    **{name: name for name in PORTABLE + ("swiftlint", "swiftformat", "xcbeautify", "xcsift")},
+    "nanoxd/skl/skl": SKL,
+}
 TOOLS = {
     "portable": PORTABLE,
-    "developer": MAC_DEVELOPER,
+    "developer": tuple(MAC_DEVELOPER.values()),
     "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
-    "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": ("cargo:https://github.com/nanoxd/skl",),
+    "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": (SKL,),
 }
 
 

@@ -270,7 +270,8 @@ recovery use Bundle for all three applications.
 
 On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
-the app IDs. Bun, personal Mac `mas` and Omarchy’s missing `skl` use the same
+the app IDs. Both Mac profiles and Omarchy use the prebuilt GitHub release of
+`skl` 0.5.0. Omarchy keeps an existing executable. These tools share the same
 `provisioning/tools/` defaults as Rust utilities and Omarchy runtimes.
 Existing global mise selections take precedence.
 Personal `make brew` also activates `mas` for login shells and links its mise

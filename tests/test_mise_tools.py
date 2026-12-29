@@ -70,13 +70,12 @@ esac
         self.assertIn('arbitre = "3.2.0"', (self.config / "bootstrap-arbitre.toml").read_text())
         self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes arbitre"])
 
-    def test_skl_uses_pinned_git_release_once(self):
+    def test_skl_uses_pinned_prebuilt_release_once(self):
         for _ in range(2):
             result = self.run_tools("skl")
             self.assertEqual(result.returncode, 0, result.stderr)
         config = (self.config / "bootstrap-skl.toml").read_text()
-        self.assertIn('"cargo:https://github.com/nanoxd/skl"', config)
-        self.assertIn('version = "tag:v0.5.0"', config)
+        self.assertIn('"github:nanoxd/skl" = "0.5.0"', config)
         self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes skl"])
 
     def test_worker_then_workstation_preserves_node(self):

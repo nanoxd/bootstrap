@@ -1,2 +1,2 @@
 [tools]
-"cargo:https://github.com/nanoxd/skl" = { version = "tag:v0.5.0", crate = "skl" }
+"github:nanoxd/skl" = "0.5.0"

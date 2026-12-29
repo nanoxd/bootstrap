@@ -62,7 +62,7 @@
 "brew:beads" = {}
 "brew:pi-coding-agent" = {}
 "brew:getsentry/tools/sentry" = { env = "bundle" }
-"brew:nanoxd/skl/skl" = { env = "bundle" }
+"brew:nanoxd/skl/skl" = { env = "native" }
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:fonttools" = {}
 "brew:ttfautohint" = {}
