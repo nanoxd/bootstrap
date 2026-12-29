@@ -113,9 +113,12 @@ class DotfilesTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("mise"), "mise integration")
     def test_repeat_and_audit(self):
+        local = self.config / "mise/config.toml"
+        local.parent.mkdir(parents=True)
+        local.write_text('[dotfiles]\n"~/unrelated" = { content = "unexpected" }\n')
         self.command("-plan")
         self.command("-audit", False)
-        self.assertFalse(self.config.exists())
+        self.assertFalse((self.config / "fish").exists())
         self.command("")
         link = self.config / "fish/config.fish"
         inode = link.lstat().st_ino
@@ -127,6 +130,7 @@ class DotfilesTests(unittest.TestCase):
         self.command("")
         self.command("-audit")
         self.assertEqual(settings.read_text(), "mine")
+        self.assertFalse((self.home / "unrelated").exists())
         self.assertEqual(link.lstat().st_ino, inode)
 
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
