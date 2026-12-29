@@ -98,6 +98,13 @@ esac''')
         self.assertIn("Missing: new", result.stdout)
         self.assertNotIn("Missing: apps/test", result.stdout)
 
+    def test_arbitre_cask_does_not_mask_missing_mise_selection(self):
+        self.write("Brewfile", "cask 'jdx/arbitre/arbitre', trusted: true\n")
+        self.tool("brew", 'echo jdx/arbitre/arbitre')
+        self.tool("mise", 'test "$*" = "which arbitre" && test "$MISE_OFFLINE" = 1 || exit 2')
+        result = self.audit(AUDIT_BACKEND="mise")
+        self.assertIn("Missing mise tool arbitre", result.stdout + result.stderr)
+
     def test_selected_mas_takes_precedence_over_an_unconfigured_shim(self):
         (self.home / "mas").rename(self.home / "scoped-mas")
         self.tool("mas", "exit 9")

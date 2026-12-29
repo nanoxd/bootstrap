@@ -251,8 +251,12 @@ The plan and status targets inspect the full mirrored inventory, including
 packages that stay with Homebrew. They follow an installed versioned OpenSSL
 keg through its Homebrew opt link for OpenSSL 3 and 4.
 
-On macOS, mise installs missing unconditional first-party formulae. Homebrew
-Bundle handles all casks so `brew list` and `make audit` can read their
+On macOS, `make brew` uses mise to install Arbitre 3.2.0 on both profiles
+unless you already have a global selection. Use `make plan` to preview the
+selection. The Arbitre cask and tap are for native recovery only.
+
+Mise installs missing unconditional first-party formulae. Homebrew
+Bundle handles the remaining casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying

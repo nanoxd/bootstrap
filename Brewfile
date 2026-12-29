@@ -62,7 +62,7 @@ brew 'restic'
 brew 'ack'
 brew 'just'
 brew 'awscli'
-# Lints GitHub Actions workflows. The tap needs its URL because the repo is
+# Native recovery only. Mise selects Arbitre directly. The tap is
 # named arbitre rather than homebrew-arbitre.
 tap 'jdx/arbitre', 'https://github.com/jdx/arbitre'
 cask 'jdx/arbitre/arbitre', trusted: true

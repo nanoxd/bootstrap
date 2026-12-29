@@ -67,6 +67,8 @@ def split_bundle(source, group):
     manifest = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
     managed, native = [], []
     for line in source.splitlines():
+        if line.startswith(("tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'")):
+            continue
         if line == "brew 'mas'" or line.startswith("mas '"):
             continue
         # mise's cask receipts are invisible to brew list and the native audit.
@@ -122,8 +124,8 @@ def install(platform, profile, run, dry_run):
                   file=sys.stderr)
 
 
-def mas_binary(mise):
-    result = subprocess.run([mise, "which", "mas"], cwd=Path.home(), capture_output=True,
+def tool_binary(mise, name):
+    result = subprocess.run([mise, "which", name], cwd=Path.home(), capture_output=True,
                             text=True, timeout=15, env=dict(os.environ, MISE_OFFLINE="1",
                                                          MISE_INSTALL_MISSING_TOOLS="0"))
     if result.returncode == 0 and result.stdout.strip():
@@ -140,7 +142,7 @@ def app_store(mise, action, env):
 
     def invoke(*args):
         # The isolated package environment cannot resolve a global mise shim.
-        binary = mas_binary(mise)
+        binary = tool_binary(mise, "mas")
         if binary:
             env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
         subprocess.run([mise, *args], env=env, cwd="/", check=True)
@@ -190,6 +192,8 @@ def main():
         install(sys.platform, profile, run, args.action == "dry-run")
     else:
         run(None, ["plan", "--unprivileged"] if args.action == "plan" else ["packages", "status"])
+    if sys.platform == "darwin" and args.action == "install":
+        mise_tools.install("arbitre", preview=False)
     if sys.platform == "darwin" and profile == "personal":
         app_store(mise, args.action, env)
 

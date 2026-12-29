@@ -103,6 +103,12 @@ def formulae(expected):
 
 
 def casks(expected, present):
+    if USE_MISE and "jdx/arbitre/arbitre" in expected:
+        expected.remove("jdx/arbitre/arbitre")
+        binary = mise_packages.tool_binary("mise", "arbitre")
+        if not binary or not os.access(binary, os.X_OK):
+            raise ValueError("Missing mise tool arbitre. Run make brew.")
+        print(f"arbitre: {binary}")
     installed = set(lines("brew", "list", "--cask", "--full-name"))
     room = Path(lines("brew", "--caskroom")[0])
     requested = set()
@@ -117,7 +123,7 @@ def app_store(apps, present):
     installed = {}
     binary = "mas"
     if USE_MISE and shutil.which("mise"):
-        binary = str(mise_packages.mas_binary("mise") or binary)
+        binary = str(mise_packages.tool_binary("mise", "mas") or binary)
     for row in lines(binary, "list"):
         match = re.fullmatch(r"\s*(\d+)\s+(.+?)\s+\(.*\)\s*", row)
         if not match:

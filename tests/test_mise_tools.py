@@ -50,10 +50,17 @@ esac
     def run_tools(self, profile, *args, **env):
         script = 'import mise_tools,sys; sys.platform=sys.argv[1]; mise_tools.install(sys.argv[2], "--dry-run" in sys.argv)'
         return subprocess.run(["/usr/bin/python3", "-B", "-c", script,
-                               "darwin" if profile == "rust" else "linux", profile, *args],
+                               "darwin" if profile in ("rust", "arbitre") else "linux", profile, *args],
                               cwd=ROOT, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
+
+    def test_arbitre_default_and_repeat(self):
+        for _ in range(2):
+            result = self.run_tools("arbitre")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('arbitre = "3.2.0"', (self.config / "bootstrap-arbitre.toml").read_text())
+        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes arbitre"])
 
     def test_skl_uses_pinned_git_release_once(self):
         for _ in range(2):

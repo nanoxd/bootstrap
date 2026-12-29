@@ -63,6 +63,8 @@ class PreviewTests(unittest.TestCase):
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
             for line in (ROOT / filename).read_text().splitlines():
+                if line.startswith("cask 'jdx/arbitre/arbitre'"):
+                    continue
                 if line == "brew 'mas'" or not line.startswith(("brew ", "cask ")):
                     continue
                 key = ("brew:" if line.startswith("brew ") else "brew-cask:") + line.split("'")[1]
@@ -153,12 +155,14 @@ brew 'new-unmirrored-formula'
                 "mise": """if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
 echo "$@" >> "$HOME/calls"
 case "$1" in
-  ls) if test -f "$HOME/.config/mise/conf.d/mas.toml"; then
+  ls) if test "$4" = arbitre; then
+        echo '[{"installed":true}]'
+      elif test -f "$HOME/.config/mise/conf.d/mas.toml"; then
         echo '[{"installed":true}]'
       else echo '[]'; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/mas"; exit ;;
+          for cmd in mas arbitre; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -215,6 +219,8 @@ mise_packages.main()
             self.assertEqual(calls.count("postinstall librsvg"), 1)
             self.assertNotIn("mas 'TestFlight'", calls)
             self.assertNotIn("brew 'mas'", calls)
+            self.assertIn("ls --global --json arbitre", calls)
+            self.assertNotIn("jdx/arbitre", calls)
             self.assertLess(calls.index("bootstrap --only tools --yes"), calls.index("apply --manager mas --yes"))
             self.assertIn('"mas:899247664"', calls)
             self.assertIn("cask '1password-cli'", calls)

@@ -12,7 +12,7 @@ CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
 TOOLS = {
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
-    "bun": ("bun",), "mas": ("mas",), "skl": ("cargo:https://github.com/nanoxd/skl",),
+    "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": ("cargo:https://github.com/nanoxd/skl",),
 }
 
 
