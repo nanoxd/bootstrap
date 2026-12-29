@@ -25,6 +25,7 @@ case "$1" in
   ls)
     test "$MISE_OFFLINE" = 1
     name=${4#cargo:}
+    name=${name##*/}
     if test -e "$HOME/.config/mise/conf.d/bootstrap-$name.toml"; then
       echo '[{"installed":true}]'
     elif test "$name" = "$PIN"; then
@@ -53,6 +54,15 @@ esac
                               cwd=ROOT, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
+
+    def test_skl_uses_pinned_git_release_once(self):
+        for _ in range(2):
+            result = self.run_tools("skl")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        config = (self.config / "bootstrap-skl.toml").read_text()
+        self.assertIn('"cargo:https://github.com/nanoxd/skl"', config)
+        self.assertIn('version = "tag:v0.5.0"', config)
+        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes skl"])
 
     def test_worker_then_workstation_preserves_node(self):
         result = self.run_tools("worker")

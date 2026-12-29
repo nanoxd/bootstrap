@@ -90,15 +90,14 @@ esac''')
         self.assertNotIn("Local Build", result.stdout)
         self.assertIn("Missing: apps/test", result.stdout)
 
-    def test_scoped_mas_takes_precedence_over_an_unconfigured_shim(self):
+    def test_selected_mas_takes_precedence_over_an_unconfigured_shim(self):
         (self.home / "mas").rename(self.home / "scoped-mas")
         self.tool("mas", "exit 9")
         self.tool("mise", """
 test "$*" = "which mas" && test "$MISE_OFFLINE" = 1 || exit 9
-case "$MISE_CONFIG_DIR" in
-  */provisioning/appstore) echo "$HOME/scoped-mas" ;;
-  *) exit 9 ;;
-esac""")
+test "$PWD" = "$HOME" || exit 9
+echo "$HOME/scoped-mas"
+""")
         result = self.audit("personal", AUDIT_BACKEND="mise")
         self.assertIn("App Store: 1/2", result.stdout)
         self.assertNotIn("Missing: mas", result.stdout)

@@ -1,6 +1,3 @@
-[tools]
-mas = "latest"
-
 [bootstrap.packages]
 "mas:1569813296" = "latest" # 1Password for Safari
 "mas:477670270" = { env = "store-2do" } # 2Do

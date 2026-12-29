@@ -19,13 +19,16 @@ class BunTests(unittest.TestCase):
         mise = self.home / "mise"
         mise.write_text('''#!/bin/sh
 set -e
-echo "$*" >> calls
+echo "$*" >> "$HOME/calls"
 case "$1" in
   ls) cat selection ;;
   which)
     test "$MISE_OFFLINE" = 1
     echo "$PWD/.local/share/mise/installs/bun/1.4.5/bin/$2" ;;
-  use|install) echo '[{"installed":true}]' > selection ;;
+  bootstrap) test "$MISE_ENV" = bun
+    grep -q 'bun = "1.5.0"' "$MISE_CONFIG_DIR/config.bun.toml"
+    echo '[{"installed":true}]' > "$HOME/selection" ;;
+  install) echo '[{"installed":true}]' > selection ;;
   reshim) mkdir -p .local/share/mise/shims
     for tool in bun bunx; do ln -s "$PWD/mise" ".local/share/mise/shims/$tool"; done ;;
   *) exit 2 ;;
@@ -34,7 +37,7 @@ esac
         mise.chmod(0o755)
         for change in (patch.multiple(runtime, HOME=self.home, DATA=self.data),
                        patch.object(runtime.sys, "platform", "darwin"),
-                       patch.dict(os.environ, PATH=f"{self.home}:/usr/bin:/bin")):
+                       patch.dict(os.environ, clear=True, HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin")):
             change.start()
             self.addCleanup(change.stop)
 
@@ -43,7 +46,7 @@ esac
         runtime.install()
         runtime.install()
         self.assertEqual(self.calls.read_text().splitlines(), [
-            "ls --global --json bun", "use -g bun@1.5.0", "reshim", "ls --global --json bun"])
+            "ls --global --json bun", "bootstrap --only tools --yes", "reshim", "ls --global --json bun"])
         for name in ("bun", "bunx"):
             self.assertEqual((self.local / name).readlink(), self.data / "shims" / name)
 

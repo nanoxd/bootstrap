@@ -10,7 +10,14 @@ from mise_shims import ensure_shims
 
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
-TOOLS = {"rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go")}
+TOOLS = {
+    "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
+    "bun": ("bun",), "mas": ("mas",), "skl": ("cargo:https://github.com/nanoxd/skl",),
+}
+
+
+def executable(tool):
+    return tool.rsplit("/", 1)[-1].removeprefix("cargo:")
 
 
 def install(profile, preview):
@@ -27,8 +34,8 @@ def install(profile, preview):
             if not all(row["installed"] for row in rows):
                 missing.append(tool)
             continue
-        name = tool.split(":")[-1]
-        target = config / f"bootstrap-{name}.toml"
+        name = executable(tool)
+        target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
         defaults[name] = (target, (CONFIG / f"config.{name}.toml").read_bytes())
@@ -56,7 +63,9 @@ def install(profile, preview):
     if not preview:
         share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
         data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
-        commands = [tool.split(":")[-1] for tool in TOOLS[profile]]
+        commands = [executable(tool) for tool in TOOLS[profile]]
+        if profile == "bun":
+            commands.append("bunx")
         ensure_shims(home, data, commands)
 
 

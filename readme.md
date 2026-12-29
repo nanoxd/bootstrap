@@ -252,8 +252,10 @@ On macOS, mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles all casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
-from `provisioning/appstore/config.toml`. Bootstrap installs the scoped `mas`
-tool before applying the app IDs so a fresh installation takes one pass.
+from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
+the app IDs. Bun, personal Mac `mas` and Omarchy’s missing `skl` use the same
+`provisioning/tools/` defaults as Rust utilities and Omarchy runtimes.
+Existing global mise selections take precedence.
 Personal `make brew` also activates `mas` for login shells and links its mise
 shim into `~/.local/bin`. It preserves existing tool selections and reports
 conflicting commands without replacing them. An existing standalone 2Do

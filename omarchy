@@ -83,7 +83,11 @@ case "${1:-}" in
     make python
     export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH"
     if ! command -v skl >/dev/null; then
-      cargo install --locked --git https://github.com/nanoxd/skl --tag v0.5.0
+      if [[ $BOOTSTRAP_BACKEND == mise ]]; then
+        /usr/bin/python3 -B mise_tools.py skl
+      else
+        cargo install --locked --git https://github.com/nanoxd/skl --tag v0.5.0
+      fi
     fi
     gh auth status || gh auth login
     # Omabox setup links providers directly to its checkout. The agent-config

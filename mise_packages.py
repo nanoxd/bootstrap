@@ -1,7 +1,6 @@
 """Preview packages or install the selected profile with mise."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 import re
@@ -9,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from mise_shims import ensure_shims
+import mise_tools
 from profiles import layers, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
@@ -123,22 +122,13 @@ def install(platform, profile, run, dry_run):
                   file=sys.stderr)
 
 
-def setup_mas_shell(mise):
-    home = Path.home()
-    # Legacy dotfiles and existing homes may lack the personal mise seed.
-    configured = json.loads(subprocess.check_output(
-        [mise, "ls", "--global", "--json", "mas"], cwd=home,
-        env=dict(os.environ, MISE_OFFLINE="1")))
-    if not configured:
-        base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
-        config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d/mas.toml"
-        if config.exists() or config.is_symlink():
-            raise ValueError(f"Refusing to overwrite {config}")
-        subprocess.run([mise, "use", "--path", config, "mas@latest"], cwd=home, check=True)
-    elif not any(row["installed"] for row in configured):
-        subprocess.run([mise, "install", "mas"], cwd=home, check=True)
-    share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
-    ensure_shims(home, Path(os.getenv("MISE_DATA_DIR") or share / "mise"), ("mas",))
+def mas_binary(mise):
+    result = subprocess.run([mise, "which", "mas"], cwd=Path.home(), capture_output=True,
+                            text=True, timeout=15, env=dict(os.environ, MISE_OFFLINE="1",
+                                                         MISE_INSTALL_MISSING_TOOLS="0"))
+    if result.returncode == 0 and result.stdout.strip():
+        return Path(result.stdout.strip())
+    return None
 
 
 def app_store(mise, action, env):
@@ -149,14 +139,17 @@ def app_store(mise, action, env):
         env["MISE_ENV"] = "store-2do"
 
     def invoke(*args):
+        # The isolated package environment cannot resolve a global mise shim.
+        binary = mas_binary(mise)
+        if binary:
+            env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
         subprocess.run([mise, *args], env=env, cwd="/", check=True)
 
     if action == "install":
         try:
-            invoke("install", "mas")
             try:
-                setup_mas_shell(mise)
-            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                mise_tools.install("mas", preview=False)
+            except (OSError, ValueError) as error:
                 print(f"Could not set up mas for login shells: {error}", file=sys.stderr)
             invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
         except subprocess.CalledProcessError:

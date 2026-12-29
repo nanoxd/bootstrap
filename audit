@@ -116,13 +116,7 @@ def app_store(apps, present):
     installed = {}
     binary = "mas"
     if USE_MISE and shutil.which("mise"):
-        result = subprocess.run(
-            ["mise", "which", "mas"], cwd="/", capture_output=True, text=True, timeout=15,
-            env=dict(PATH=os.environ["PATH"], HOME=str(HOME), MISE_OFFLINE="1",
-                     MISE_CONFIG_DIR=str(mise_packages.ROOT / "appstore"),
-                     MISE_SYSTEM_CONFIG_DIR="/dev/null"))
-        if result.returncode == 0:
-            binary = result.stdout.strip()
+        binary = str(mise_packages.mas_binary("mise") or binary)
     for row in lines(binary, "list"):
         match = re.fullmatch(r"\s*(\d+)\s+(.+?)\s+\(.*\)\s*", row)
         if not match:

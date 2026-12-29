@@ -1,12 +1,11 @@
 """Provision Bun through mise and check the selected runtime offline."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 
-from mise_shims import ensure_shims
+import mise_tools
 
 HOME = Path.home()
 SHARE = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share")
@@ -20,13 +19,7 @@ def query(*args):
 
 
 def install():
-    # A configured version may still need downloading on a fresh machine.
-    configured = json.loads(query("ls", "--global", "--json", "bun"))
-    if not configured:
-        subprocess.run(["mise", "use", "-g", "bun@1.5.0"], cwd=HOME, check=True)
-    elif not all(row["installed"] for row in configured):
-        subprocess.run(["mise", "install", "bun"], cwd=HOME, check=True)
-    ensure_shims(HOME, DATA, TOOLS)
+    mise_tools.install("bun", preview=False)
 
 
 def audit():

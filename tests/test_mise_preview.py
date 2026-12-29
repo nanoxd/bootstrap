@@ -147,7 +147,7 @@ case "$1" in
   ls) if test -f "$HOME/.config/mise/conf.d/mas.toml"; then
         echo '[{"installed":true}]'
       else echo '[]'; fi; exit ;;
-  use) mkdir -p "$HOME/.config/mise/conf.d"; touch "$3"; exit ;;
+  which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
           ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/mas"; exit ;;
 esac
@@ -157,7 +157,9 @@ case "$MISE_CONFIG_DIR" in
       file="$MISE_CONFIG_DIR/config.$group.toml"
       if test -f "$file" && grep -q "$(cat "$HOME/fail")" "$file"; then exit 17; fi
     done ;;
-  */appstore) cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
+  */tools) test "$MISE_ENV" = mas || exit 20
+    if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.mas.toml"; then exit 17; fi ;;
+  */appstore) echo "path=$PATH" >> "$HOME/calls"; cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
     if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi ;;
   *) exit 19 ;;
 esac
@@ -190,7 +192,7 @@ mise_packages.main()
             self.assertEqual(status, 0)
             self.assertIn("apply --manager brew --dry-run", calls)
             self.assertNotIn("--yes", calls)
-            self.assertNotIn("install mas", calls)
+            self.assertNotIn("bootstrap --only tools --yes", calls)
             self.assertNotIn("bundle", calls)
             self.assertNotIn("postinstall", calls)
             link = root / ".local/bin/mas"
@@ -204,7 +206,7 @@ mise_packages.main()
             self.assertEqual(calls.count("postinstall librsvg"), 1)
             self.assertNotIn("mas 'TestFlight'", calls)
             self.assertNotIn("brew 'mas'", calls)
-            self.assertLess(calls.index("install mas"), calls.index("apply --manager mas --yes"))
+            self.assertLess(calls.index("bootstrap --only tools --yes"), calls.index("apply --manager mas --yes"))
             self.assertIn('"mas:899247664"', calls)
             self.assertIn("cask '1password-cli'", calls)
             self.assertIn("cask 'alfred'", calls)
@@ -214,22 +216,23 @@ mise_packages.main()
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
             self.assertEqual(link.readlink(), root / ".local/share/mise/shims/mas")
-            self.assertIn("use --path", calls)
+            self.assertIn(f"path={root}/selected/bin:", calls)
             status, calls = invoke("darwin", "install")
             self.assertEqual(status, 0)
-            self.assertNotIn("use --path", calls)
+            self.assertNotIn("bootstrap --only tools --yes", calls)
             self.assertNotIn("reshim", calls)
             link.unlink()
             link.write_text("user command")
             status, calls = invoke("darwin", "install")
             self.assertEqual(link.read_text(), "user command")
             self.assertIn("apply --manager mas --yes", calls)
-            status, calls = invoke("darwin", "install", "mas:899247664")
+            (root / ".config/mise/conf.d/mas.toml").unlink()
+            status, calls = invoke("darwin", "install", "mas = ")
             self.assertEqual(status, 0)
-            self.assertIn("install mas", calls)
+            self.assertIn("bootstrap --only tools --yes", calls)
             self.assertNotIn("apply --manager mas --yes", calls)
             status, calls = invoke("linux", "install")
-            self.assertNotIn("install mas", calls)
+            self.assertNotIn("bootstrap --only tools --yes", calls)
             self.assertEqual(status, 0)
             self.assertIn("apply --manager pacman --yes", calls)
             self.assertIn("env=omarchy,workstation", calls)

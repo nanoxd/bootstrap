@@ -152,10 +152,13 @@ dotfiles-verify:
 .PHONY: plan verify
 plan: mise-plan
 ifeq ($(BOOTSTRAP_BACKEND),mise)
+	@/usr/bin/python3 -B mise_tools.py bun --dry-run
 ifeq ($(shell uname -s),Darwin)
 	@/usr/bin/python3 -B mise_tools.py rust --dry-run
+	@if test "$(BOOTSTRAP_PROFILE)" = personal; then /usr/bin/python3 -B mise_tools.py mas --dry-run; fi
 else
 	@/usr/bin/python3 -B mise_tools.py "$${OMARCHY_PROFILE:-worker}" --dry-run
+	@command -v skl >/dev/null || /usr/bin/python3 -B mise_tools.py skl --dry-run
 endif
 endif
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test "$(DOTFILES_BACKEND)" = mise; then $(MAKE) dotfiles-plan; fi
