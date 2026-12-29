@@ -83,6 +83,8 @@ def preference_targets(script, personal):
             value = value == "true"
         elif kind == "-int":
             value = int(value)
+        elif kind == "-float":
+            value = float(value)
         elif kind != "-string":
             raise ValueError(f"Unsupported preference type: {kind}")
         target = (domain, key, host)

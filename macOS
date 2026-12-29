@@ -169,8 +169,8 @@ substep_info "Save to disk instead of iCloud"
 
 # Dock {{{
 info "Dock"
-substep_info "Set the icon size of Dock items to 28 pixels"
-  preference com.apple.dock tilesize -int 28
+substep_info "Set the icon size of Dock items to 45 pixels"
+  preference com.apple.dock tilesize -float 45
 
 substep_info "Keep the Dock visible on personal Macs"
   dock_autohide=true

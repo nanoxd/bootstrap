@@ -36,7 +36,7 @@
 "WarnOnEmptyTrash" = false
 
 [bootstrap.settings.macos.defaults."com.apple.dock"]
-"tilesize" = 28
+"tilesize" = 45.0
 "autohide-delay" = 0
 "static-only" = true
 "mru-spaces" = false
