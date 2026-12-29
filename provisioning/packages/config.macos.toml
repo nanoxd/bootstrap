@@ -26,7 +26,7 @@
 "brew:wget" = {}
 "brew:neovim" = {}
 "brew:tree-sitter-cli" = { env = "native" }
-"brew:jq" = {}
+"brew:jq" = { env = "native" }
 "brew:httpie" = {}
 "brew:yt-dlp" = { env = "native" }
 "brew:trash" = {}
