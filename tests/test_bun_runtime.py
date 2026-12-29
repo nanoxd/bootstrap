@@ -21,7 +21,7 @@ class BunTests(unittest.TestCase):
 set -e
 echo "$*" >> "$HOME/calls"
 case "$1" in
-  ls) cat selection ;;
+  ls) printf '{"bun":%s}' "$(cat selection)" ;;
   which)
     test "$MISE_OFFLINE" = 1
     echo "$PWD/.local/share/mise/installs/bun/1.4.5/bin/$2" ;;
@@ -46,7 +46,7 @@ esac
         runtime.install()
         runtime.install()
         self.assertEqual(self.calls.read_text().splitlines(), [
-            "ls --global --json bun", "bootstrap --only tools --yes", "reshim", "ls --global --json bun"])
+            "ls --global --json", "bootstrap --only tools --yes", "reshim", "ls --global --json"])
         for name in ("bun", "bunx"):
             self.assertEqual((self.local / name).readlink(), self.data / "shims" / name)
 

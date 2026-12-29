@@ -24,13 +24,15 @@ set -e
 case "$1" in
   ls)
     test "$MISE_OFFLINE" = 1
-    name=${4#cargo:}
-    name=${name##*/}
-    if test -e "$HOME/.config/mise/conf.d/bootstrap-$name.toml"; then
-      echo '[{"installed":true}]'
-    elif test "$name" = "$PIN"; then
-      echo '[{"installed":false}]'
-    else echo '[]'; fi ;;
+    test "$#" = 3
+    /usr/bin/python3 -c '
+import json, os, pathlib
+tools = {}
+if os.getenv("PIN"):
+    tools[os.environ["PIN"]] = [{"installed": False}]
+for f in pathlib.Path(".config/mise/conf.d").glob("bootstrap-*.toml"):
+    tools[f.stem[10:]] = [{"installed": True}]
+print(json.dumps(tools))' ;;
   install) echo "$*" >> "$HOME/calls" ;;
   bootstrap)
     if test -z "$MISE_ENV"; then

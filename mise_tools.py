@@ -56,10 +56,12 @@ def install(profile, preview, directory=None):
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
     defaults = {}
     missing = []
+    # Querying an uninstalled plugin by name (e.g. eza) fails on a fresh host.
+    selected = json.loads(subprocess.check_output(
+        ["mise", "ls", "--global", "--json"], cwd=home,
+        env=dict(os.environ, MISE_OFFLINE="1")))
     for tool in TOOLS[profile]:
-        rows = json.loads(subprocess.check_output(
-            ["mise", "ls", "--global", "--json", tool], cwd=home,
-            env=dict(os.environ, MISE_OFFLINE="1")))
+        rows = selected.get(tool) or selected.get(executable(tool))
         if rows:
             if not all(row["installed"] for row in rows):
                 missing.append(tool)

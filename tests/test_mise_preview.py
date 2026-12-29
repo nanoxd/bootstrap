@@ -203,11 +203,10 @@ brew 'new-unmirrored-formula'
                 "mise": """if [ "$1" = --version ]; then echo 2026.12.21; exit; fi
 echo "$@" >> "$HOME/calls"
 case "$1" in
-  ls) if test "$4" != mas; then
-        echo '[{"installed":true}]'
-      elif test -f "$HOME/.config/mise/conf.d/mas.toml"; then
-        echo '[{"installed":true}]'
-      else echo '[]'; fi; exit ;;
+  ls) test "$#" = 3 || exit 8
+      if test -f "$HOME/.config/mise/conf.d/mas.toml"; then
+        cat "$HOME/with-mas"
+      else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
           for cmd in mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
@@ -233,6 +232,16 @@ esac
                 binary = root / name
                 binary.write_text("#!/bin/sh\n" + script + "\n")
                 binary.chmod(0o755)
+
+            expected_tools = ("uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
+                              "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
+                              "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
+                              "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
+            aliases = {"git-delta": "delta", "tree-sitter-cli": "tree-sitter", "pi-coding-agent": "pi",
+                       "go-task": "task", "nanoxd/skl/skl": "github:nanoxd/skl"}
+            inventory = {aliases.get(name, name): [{"installed": True}] for name in expected_tools + ["arbitre"]}
+            (root / "without-mas").write_text(json.dumps(inventory))
+            (root / "with-mas").write_text(json.dumps(dict(inventory, mas=[{"installed": True}])))
 
             def invoke(platform, action, fail="never"):
                 log = root / "calls"
@@ -269,47 +278,9 @@ mise_packages.main()
             self.assertEqual(calls.count("postinstall librsvg"), 1)
             self.assertNotIn("mas 'TestFlight'", calls)
             self.assertNotIn("brew 'mas'", calls)
-            self.assertIn("ls --global --json arbitre", calls)
-            for name in ("stylua", "hyperfine", "oxipng", "sd", "dust", "lazygit", "golangci-lint",
-                         "go", "uv", "shellcheck", "swiftlint", "swiftformat", "xcbeautify",
-                         "xcsift", "cargo-nextest"):
-                self.assertIn(f"ls --global --json {name}", calls)
+            self.assertIn("ls --global --json", calls)
+            for name in expected_tools:
                 self.assertNotIn(f"brew '{name}'", calls)
-            self.assertIn("ls --global --json github:pemistahl/grex", calls)
-            self.assertNotIn("brew 'grex'", calls)
-            self.assertIn("ls --global --json github:hatoo/oha", calls)
-            self.assertNotIn("brew 'oha'", calls)
-            self.assertIn("ls --global --json croc", calls)
-            self.assertNotIn("brew 'croc'", calls)
-            self.assertIn("ls --global --json bat", calls)
-            self.assertNotIn("brew 'bat'", calls)
-            self.assertIn("ls --global --json delta", calls)
-            self.assertNotIn("brew 'git-delta'", calls)
-            self.assertIn("ls --global --json tree-sitter", calls)
-            self.assertNotIn("brew 'tree-sitter-cli'", calls)
-            self.assertIn("ls --global --json yt-dlp", calls)
-            self.assertNotIn("brew 'yt-dlp'", calls)
-            self.assertIn("ls --global --json restic", calls)
-            self.assertNotIn("brew 'restic'", calls)
-            self.assertIn("ls --global --json pi", calls)
-            self.assertNotIn("brew 'pi-coding-agent'", calls)
-            self.assertIn("ls --global --json fd", calls)
-            self.assertNotIn("brew 'fd'", calls)
-            self.assertIn("ls --global --json ripgrep", calls)
-            self.assertNotIn("brew 'ripgrep'", calls)
-            self.assertIn("ls --global --json fzf", calls)
-            self.assertNotIn("brew 'fzf'", calls)
-            self.assertIn("ls --global --json zoxide", calls)
-            self.assertNotIn("brew 'zoxide'", calls)
-            self.assertIn("ls --global --json starship", calls)
-            self.assertNotIn("brew 'starship'", calls)
-            self.assertIn("ls --global --json sheldon", calls)
-            self.assertNotIn("brew 'sheldon'", calls)
-            self.assertIn("ls --global --json eza", calls)
-            self.assertNotIn("brew 'eza'", calls)
-            self.assertIn("ls --global --json task", calls)
-            self.assertNotIn("brew 'go-task'", calls)
-            self.assertIn("ls --global --json github:nanoxd/skl", calls)
             self.assertNotIn("tap 'nanoxd/skl'", calls)
             self.assertNotIn("brew 'nanoxd/skl/skl'", calls)
             self.assertNotIn("jdx/arbitre", calls)
