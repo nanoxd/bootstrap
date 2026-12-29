@@ -3,7 +3,7 @@
 "brew-cask:alfred" = { env = "receipts" }
 "brew-cask:ampcode/tap/amp@beta" = { env = "bundle" }
 "brew-cask:android-studio" = { env = "bundle" }
-"brew-cask:bambu-studio" = { env = "bundle" }
+"brew-cask:bambu-studio" = { env = "receipts" }
 "brew-cask:chatgpt" = { env = "install-chatgpt" }
 "brew-cask:claude" = { env = "bundle" }
 "brew-cask:cleanshot" = { env = "bundle" }
