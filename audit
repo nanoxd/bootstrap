@@ -40,6 +40,11 @@ def manifests(personal):
             line = raw.strip()
             if not line or line.startswith(("#", "tap ")):
                 continue
+            platform_guard = " || !Hardware::CPU.arm? || MacOS.version < :sequoia"
+            if line.endswith(platform_guard):
+                if not mise_packages.supports_switchblade():
+                    continue
+                line = line.removesuffix(platform_guard)
             guard = re.search(r" unless File\.directory\?\('([^']+\.app)'\)$", line)
             if guard:
                 line = line[:guard.start()]

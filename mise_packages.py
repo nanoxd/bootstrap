@@ -13,12 +13,20 @@ from profiles import layers, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
 MINIMUM = (2026, 12, 15)
+SWITCHBLADE = "brew-cask:anomalyco/tap/switchblade"
 APPS = {
+    SWITCHBLADE: "/Applications/Switchblade.app",
     "brew-cask:chatgpt": "/Applications/ChatGPT.app",
     "brew-cask:ardia": "/Applications/Ardia.app",
     "brew-cask:grok-bot": "/Applications/Grok Bot.app",
     "brew-cask:rex-app@snapshot": "/Applications/Rex.app",
 }
+
+
+def supports_switchblade():
+    # Darwin 24 is macOS Sequoia, the minimum supported by the vendor cask.
+    host = os.uname()
+    return host.machine == "arm64" and int(host.release.split(".")[0]) >= 24
 
 
 def supported_version(version, minimum=MINIMUM):
@@ -39,8 +47,10 @@ def package_env(platform, profile, path, preview=False):
     elif preview:
         names.extend(("bundle", "receipts"))
         for key, app in APPS.items():
+            if key == SWITCHBLADE and not supports_switchblade():
+                continue
             if not Path(app).is_dir():
-                names.append("install-" + key.split(":")[1].split("@")[0])
+                names.append("install-" + key.split(":")[1].split("/")[-1].split("@")[0])
         names.append(openssl_env(path))
     return ",".join(names)
 

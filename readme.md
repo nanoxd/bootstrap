@@ -122,7 +122,9 @@ if you want it somewhere else.
 The bootstrap has two profiles, selected via `BOOTSTRAP_PROFILE`:
 
 - `server` (default) — installs only the base `Brewfile`: CLI tools plus the
-  apps every machine gets, like Chrome, Zed, Tailscale and Screens Connect
+  apps every machine gets, like Chrome, Zed, Tailscale and Screens Connect.
+  Both profiles install Switchblade from the vendor tap on Apple Silicon
+  running macOS 15 or later. Existing Switchblade app bundles are preserved.
 - `personal` — also installs `Brewfile.personal`, which adds the rest of the
   casks and the Mac App Store apps
 

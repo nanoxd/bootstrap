@@ -92,5 +92,6 @@
 "brew-cask:font-iosevka-nerd-font" = { env = "bundle" }
 "brew-cask:google-chrome" = { env = "bundle" }
 "brew-cask:screens-connect" = { env = "bundle" }
+"brew-cask:anomalyco/tap/switchblade" = { env = "install-switchblade" }
 "brew-cask:tailscale-app" = { env = "bundle" }
 "brew-cask:zed" = { env = "receipts" }

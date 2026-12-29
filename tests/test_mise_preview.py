@@ -77,7 +77,16 @@ class PreviewTests(unittest.TestCase):
                 binary.symlink_to("/bin/ls")
                 preview.check_cask_commands(["fork"])
 
-    def test_brewfile_parity(self):
+    def test_switchblade_requires_apple_silicon_and_sequoia(self):
+        for arch, release, expected in (("arm64", "24.0", True), ("arm64", "23.6", False),
+                                        ("x86_64", "25.0", False)):
+            with patch.object(preview.os, "uname", return_value=os.uname_result(
+                    ("Darwin", "mac", release, "", arch))), patch.object(Path, "is_dir", return_value=False):
+                layers = preview.package_env("darwin", "server", "", preview=True).split(",")
+                self.assertEqual("install-switchblade" in layers, expected)
+
+    @patch.object(preview, "supports_switchblade", return_value=True)
+    def test_brewfile_parity(self, _supported):
         expected = []
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):

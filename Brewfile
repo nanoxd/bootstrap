@@ -121,5 +121,6 @@ cask 'ardia' unless File.directory?('/Applications/Ardia.app')
 cask 'font-iosevka-nerd-font'
 cask 'google-chrome'
 cask 'screens-connect'
+cask 'anomalyco/tap/switchblade', trusted: true unless File.directory?('/Applications/Switchblade.app') || !Hardware::CPU.arm? || MacOS.version < :sequoia
 cask 'tailscale-app'
 cask 'zed'
