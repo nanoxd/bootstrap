@@ -177,6 +177,11 @@ def main(action):
             return
         if action != "dotfiles-migrate":
             raise ValueError("Legacy links detected. Review make dotfiles-plan before make dotfiles-migrate.")
+        # Older legacy installs expose zupg only through ~/.bin. Allow mise to
+        # add the second link, but only after check() rejects any conflict.
+        zupg = HOME / ".local/bin/zupg"
+        if outside == [zupg] and files[zupg] == (REPO / "bin/zupg", False):
+            outside = []
         if STATE.exists() or outside or len(roots) != len(ROOTS):
             raise ValueError("Migration needs an intact legacy installation and unused " + str(STATE))
         migrate(files, roots)

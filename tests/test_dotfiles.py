@@ -144,12 +144,28 @@ class DotfilesTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
     def test_migrate_and_restore(self):
+        command = self.repo / "bin/zupg"
+        command.parent.mkdir()
+        command.write_text("#!/bin/sh\n")
+        command.chmod(0o755)
+        subprocess.run(["git", "-C", self.repo, "add", "bin/zupg"], check=True)
+        with (self.repo / "deploy/config.macos.toml").open("a") as config:
+            config.write('"~/.local/bin/zupg" = { source = "~/.dotfiles/bin/zupg", mode = "symlink" }\n')
+        link = self.home / ".local/bin/zupg"
+        link.parent.mkdir(parents=True)
+        link.write_text("user command")
         for name in ("aws", "pi"):
             (self.repo / name).mkdir()
             (self.home / ("." + name)).symlink_to(self.repo / name)
         self.config.symlink_to(self.repo / "config")
         self.command("", False)
+        self.command("-migrate", False)
+        self.assertEqual(link.read_text(), "user command")
+        self.assertTrue(self.config.is_symlink())
+        link.unlink()
         self.command("-migrate")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), command)
         self.assertFalse(self.config.is_symlink())
         self.assertTrue((self.config / "fish/config.fish").is_symlink())
         self.assertEqual((self.config / "fish/private").read_text(), "local")
