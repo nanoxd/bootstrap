@@ -19,6 +19,7 @@ MAC_DEVELOPER = {
     "hyperfine": "hyperfine",
     "oxipng": "oxipng",
     "sd": "sd",
+    "dust": "dust",
     "nanoxd/skl/skl": SKL,
 }
 TOOLS = {

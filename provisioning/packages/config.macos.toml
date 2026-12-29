@@ -40,7 +40,7 @@
 "brew:eza" = {}
 "brew:zoxide" = {}
 "brew:sd" = { env = "native" }
-"brew:dust" = {}
+"brew:dust" = { env = "native" }
 "brew:grex" = {}
 "brew:hyperfine" = { env = "native" }
 "brew:editorconfig" = {}
