@@ -44,6 +44,7 @@ class DotfilesTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stderr + result.stdout)
 
+    @unittest.skipUnless(shutil.which("mise"), "mise integration")
     def test_profiles(self):
         def paths(platform, profile):
             return {str(p.relative_to(self.home)) for p in
@@ -84,6 +85,12 @@ class DotfilesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported"):
             entries(self.repo, self.home, "darwin", "server")
 
+    def test_reject_ambient_override_in_deploy_directory(self):
+        (self.repo / "deploy/config.local.toml").write_text(
+            '[dotfiles]\n"~/unrelated" = { content = "unexpected" }\n')
+        with self.assertRaisesRegex(ValueError, "Unexpected configuration"):
+            entries(self.repo, self.home, "darwin", "server")
+
     def test_backend_selection(self):
         command = [sys.executable, "-B", "-c",
                    "import cli_installs; print([i.name for i in cli_installs.selected('server')])"]
@@ -95,13 +102,13 @@ class DotfilesTests(unittest.TestCase):
         self.assertNotIn("'dot'", result)
         self.assertIn("'rustup'", result)
 
-    @unittest.skipUnless(sys.platform == "darwin", "Mac migration")
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
     def test_failed_apply_restores_all_links(self):
         for name in ("aws", "pi", "config"):
             (self.repo / name).mkdir(exist_ok=True)
             (self.home / ("." + name)).symlink_to(self.repo / name)
         bad = self.home / "mise"
-        bad.write_text("#!/bin/sh\nexit 1\n")
+        bad.write_text(f'#!/bin/sh\nif [ "$2" = status ]; then exec "{shutil.which("mise")}" "$@"; fi\nexit 1\n')
         bad.chmod(0o755)
         result = subprocess.run([sys.executable, "-B", "dotfiles.py", "dotfiles-migrate"],
                                 env=dict(HOME=str(self.home), PATH=str(self.home) + ":/usr/bin:/bin"),

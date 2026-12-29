@@ -15,76 +15,64 @@ STATE = HOME / ".bootstrap-dotfiles"
 ROOTS = {HOME / ("." + name): REPO / name for name in ("config", "aws", "pi")}
 
 
-# Restrict the files handed to mise to literal declarations. In particular,
-# status and dry runs must never execute templates, plugins or hooks.
-ENTRY = re.compile(
-    r'"~/([A-Za-z0-9_./ @+-]+)" = \{ source = "~/.dotfiles/([A-Za-z0-9_./ @+-]+)", '
-    r'mode = ("symlink"|"copy", create_if_missing = true|"symlink-each", manifest = "git") \}')
-
-
-class Deployment(dict):
-    """Validated config snapshots plus individual paths for migration and audit."""
-
-    def __init__(self, names):
-        super().__init__()
-        self.names = names
-        self.configs = {}
+def mise(*args, home=HOME, names=None, capture=False):
+    names = names or environments(sys.platform, selected_profile())
+    # Keep receipts ephemeral: changing profiles must not prune existing links.
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(PATH=os.environ["PATH"], HOME=str(home), MISE_CONFIG_DIR=str(home / ".dotfiles/deploy"),
+                   MISE_SYSTEM_CONFIG_DIR=tmp, MISE_AUTO_ENV="false", MISE_ENV=",".join(names), MISE_OFFLINE="1",
+                   MISE_STATE_DIR=tmp, MISE_CACHE_DIR=tmp, MISE_DATA_DIR=tmp, MISE_SELF_UPDATE_AVAILABLE="0")
+        return subprocess.run(["mise", "dot", *args], cwd="/", env=env, check=True,
+                              stdout=subprocess.PIPE if capture else None).stdout
 
 
 def entries(repo, home, platform, profile):
-    result = Deployment(environments(platform, profile))
+    names = environments(platform, profile)
+    deploy = repo / "deploy"
+    # Only literal declarations may participate in an offline status check.
+    # Reject extra config layers (including conf.d and local overrides).
+    allowed = {"config.toml"} | {f"config.{n}.toml" for n in
+                                 ("macos", "omarchy", "personal", "workstation", "editor", "gui")}
+    if deploy.is_symlink() or any(p.name not in allowed or p.is_symlink() for p in deploy.iterdir()):
+        raise ValueError("Unexpected configuration in " + str(deploy))
+    for suffix in ("", *("." + name for name in names)):
+        path = deploy / ("config" + suffix + ".toml")
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or line == "[dotfiles]":
+                continue
+            # Limit inputs to the three safe operations. Mise resolves the paths.
+            if not re.fullmatch(
+                    r'"~/[a-zA-Z0-9_./ @+-]+" = \{ source = "~/.dotfiles/[a-zA-Z0-9_./ @+-]+", '
+                    r'mode = ("symlink"|"copy", create_if_missing = true|"symlink-each", manifest = "git") \}',
+                    line):
+                raise ValueError("Unsupported declaration in " + path.name)
+
+    rows = json.loads(mise("status", "--json", home=home, names=names, capture=True))["files"]
     tracked = set(subprocess.check_output(
         ["git", "-C", repo, "ls-files", "-z"], text=True).split("\0"))
-    for suffix in ("", *("." + name for name in result.names)):
-        path = repo / "deploy" / ("config" + suffix + ".toml")
-        content = path.read_text()
-        result.configs[path.name] = content
-        rows = [line for line in content.splitlines() if line and not line.startswith("#")]
-        if not rows or rows[0] != "[dotfiles]":
-            raise ValueError("Expected [dotfiles] in " + path.name)
-        for row in rows[1:]:
-            match = ENTRY.fullmatch(row)
-            if not match:
-                raise ValueError("Unsupported dotfile declaration in " + path.name)
-            dst, src, mode = match.groups()
-            for name in (src, dst):
-                if Path(name).is_absolute() or ".." in Path(name).parts or Path(name) == Path("."):
-                    raise ValueError("Invalid dotfile path")
-            children = sorted(p for p in tracked if p.startswith(src + "/"))
-            walk = mode.startswith('"symlink-each"')
-            if (src not in tracked and not children) or (walk and not children):
-                raise ValueError("Untracked source " + src)
-            # mise reports symlink-each as one directory. Inspect every target
-            # first because mise will repoint foreign links without --force.
-            for name in children if walk else [src]:
-                source = repo / name
-                target = home / dst
-                if walk:
-                    target /= source.relative_to(repo / src)
-                if not source.exists() or source.resolve() != source:
-                    raise ValueError("Invalid source " + str(source))
-                if any(t == target or t in target.parents or target in t.parents for t in result):
-                    raise ValueError("Overlapping target " + str(target))
-                seed = mode.startswith('"copy"')
-                if seed and not source.is_file():
-                    raise ValueError("Expected file " + str(source))
-                result[target] = (source, seed)
+    result = {}
+    for row in rows:
+        target = home / row["target"].removeprefix("~/")
+        source = Path(row["origin"]["source"])
+        if not target.is_relative_to(home) or ".." in target.parts or target == home:
+            raise ValueError("Invalid target " + str(target))
+        # Native status groups an entire tree into one row. Inspect its links
+        # individually before mise can redirect a foreign link.
+        name = str(source.relative_to(repo))
+        children = [repo / p for p in tracked if p.startswith(name + "/")]
+        if name not in tracked and not children:
+            raise ValueError("Untracked source " + name)
+        for src in children if row["mode"] == "symlink-each" else [source]:
+            if not src.exists() or src.resolve() != src:
+                raise ValueError("Invalid source " + str(src))
+            dest = target / src.relative_to(source)
+            if any(t == dest or t in dest.parents or dest in t.parents for t in result):
+                raise ValueError("Overlapping target " + str(dest))
+            result[dest] = (src, row["mode"] == "copy")
     if not result:
         raise ValueError("Empty dotfiles selection")
     return result
-
-
-def mise(files, *args):
-    with tempfile.TemporaryDirectory() as directory:
-        tmp = str(Path(directory).resolve())
-        env = dict(PATH=os.environ["PATH"], HOME=str(HOME), MISE_CONFIG_DIR=tmp,
-                   MISE_SYSTEM_CONFIG_DIR=tmp + "/etc", MISE_CEILING_PATHS=tmp,
-                   MISE_ENV=",".join(files.names), MISE_STATE_DIR=tmp + "/state",
-                   MISE_DATA_DIR=tmp + "/data", MISE_CACHE_DIR=tmp + "/cache",
-                   MISE_OFFLINE="1", MISE_SELF_UPDATE_AVAILABLE="0")
-        for filename, content in files.configs.items():
-            (Path(tmp) / filename).write_text(content)
-        subprocess.run(["mise", "dot", *args], env=env, cwd=tmp, check=True)
 
 
 def check(files):
@@ -155,7 +143,7 @@ def migrate(files, roots):
             root.rename(STATE / root.name)
             (STATE / (root.name + ".stage")).rename(root)
         check(files)
-        mise(files, "apply", "--yes")
+        mise("apply", "--yes")
         if check(files):
             raise ValueError("Incomplete deployment")
         (STATE / "active").touch()
@@ -197,15 +185,15 @@ def main(action):
         raise ValueError("Interrupted migration. Run make dotfiles-restore.")
     missing = check(files)
     if action == "dotfiles-plan":
-        mise(files, "apply", "--dry-run")
+        mise("apply", "--dry-run")
     elif action == "dotfiles-audit":
-        mise(files, "status", "--missing")
+        mise("status", "--missing")
         if missing:
             raise ValueError("Missing targets: " + str(missing))
     elif action == "dotfiles":
         STATE.mkdir(mode=0o700, exist_ok=True)
         (STATE / "active").touch()
-        mise(files, "apply", "--yes")
+        mise("apply", "--yes")
         if check(files):
             raise ValueError("Incomplete deployment")
     else:
