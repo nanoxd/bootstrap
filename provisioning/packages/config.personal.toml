@@ -16,7 +16,7 @@
 "brew-cask:anomalyco/tap/hex" = { env = "bundle" }
 "brew-cask:iina" = { env = "receipts" }
 "brew-cask:imageoptim" = { env = "receipts" }
-"brew-cask:itsycal" = { env = "bundle" }
+"brew-cask:itsycal" = { env = "receipts" }
 "brew-cask:karabiner-elements" = { env = "bundle" }
 "brew-cask:keepingyouawake" = { env = "receipts" }
 "brew-cask:localsend" = { env = "receipts" }
