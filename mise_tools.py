@@ -73,7 +73,7 @@ def executable(tool):
         return "cargo-install-update"
     if tool == "ripgrep":
         return "rg"
-    return tool.rsplit("/", 1)[-1].removeprefix("cargo:")
+    return tool.rsplit("/", 1)[-1].removeprefix("cargo:").removeprefix("npm:")
 
 
 def install(profile, preview, directory=None):
@@ -155,6 +155,7 @@ def install(profile, preview, directory=None):
 
 COMPANIONS = {"npm:@sentry/cli": ("sentry-cli",),
               "age": ("age-keygen", "age-inspect", "age-plugin-batchpass", "age-plugin-pq", "age-plugin-tag", "age-plugin-tagpq"),
+              "npm:xcodebuildmcp": ("xcodebuildmcp-doctor",),
               "node": ("npm", "npx"),
               "cargo:cargo-update": ("cargo-install-update-config",),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
