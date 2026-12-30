@@ -187,7 +187,14 @@ def main(action):
             HOME / ".local/share/bootstrap/dot-history/config/config.toml": REPO / "history/config.toml",
         }
         outside = [t for t in outside if files[t] != (additions.get(t), False)]
-        if STATE.exists() or outside or len(roots) != len(ROOTS):
+        # Macs provisioned before Pi have no ~/.pi. Only a genuinely absent
+        # root can be seeded. A real directory still needs manual review.
+        pi = HOME / ".pi"
+        expected = set(ROOTS)
+        if not os.path.lexists(pi):
+            expected.remove(pi)
+            outside = [t for t in outside if pi not in t.parents]
+        if STATE.exists() or outside or set(roots) != expected:
             raise ValueError("Migration needs an intact legacy installation and unused " + str(STATE))
         migrate(files, roots)
         return

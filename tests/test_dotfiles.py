@@ -213,3 +213,20 @@ fi
         self.assertTrue(self.config.is_symlink())
         self.assertEqual((self.config / "settings").read_text(), "default")
         self.assertEqual((self.home / ".bootstrap-dotfiles/.config.after/settings").read_text(), "later")
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
+    def test_pre_pi_mac_only_seeds_an_absent_pi_directory(self):
+        for name in ("aws", "config"):
+            (self.repo / name).mkdir(exist_ok=True)
+            (self.home / ("." + name)).symlink_to(self.repo / name)
+        pi = self.home / ".pi"
+        pi.mkdir()
+        self.command("-migrate", False)
+        self.assertTrue(self.config.is_symlink())
+        pi.rmdir()
+        self.command("-migrate")
+        self.assertEqual((pi / "file").read_text(), "default")
+        self.assertFalse(self.config.is_symlink())
+        self.command("-restore")
+        self.assertTrue(self.config.is_symlink())
+        self.assertTrue((self.home / ".aws").is_symlink())
