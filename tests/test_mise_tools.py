@@ -84,6 +84,14 @@ esac
             selected = set(self.log.read_text().splitlines()[-1].split()[-1].split(","))
             self.assertEqual(selected & {"difftastic", "bottom", "watchexec"}, expected)
 
+    def test_http_executable_requires_a_digest(self):
+        from unittest.mock import patch
+        row = '"http:example" = { version = "1", url = "https://example.org/tool" }'
+        with patch.object(mise_tools, "CONFIG", self.home):
+            (self.home / "config.test.toml").write_text("[tools]\n" + row + "\n")
+            with self.assertRaisesRegex(ValueError, "Invalid"):
+                mise_tools.profile_defaults("test")
+
     def test_duplicate_layer_cannot_silently_override_a_pin(self):
         with self.assertRaisesRegex(ValueError, "Duplicate tools"):
             mise_tools.compose(("node", "node"))
@@ -103,6 +111,8 @@ esac
                 names = set(call.split()[-1].replace('"', '').split(","))
                 self.assertTrue({"gh", "ripgrep", "opencode"} <= names)
                 self.assertTrue({"lazygit", "fzf", "eza", "starship", "zoxide"} <= names)
+                for script in ("http:fzf-preview.sh", "http:fzf-tmux"):
+                    self.assertEqual(script in names, profile in ("server", "personal"))
                 self.assertEqual("sheldon" in names, profile in ("server", "personal"))
                 self.assertEqual("yt-dlp" in names, profile in ("server", "personal"))
                 self.assertEqual("tealdeer" in names, profile == "personal")

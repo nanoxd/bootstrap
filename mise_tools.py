@@ -21,6 +21,10 @@ def profile_defaults(group):
     defaults = {}
     for row in rows:
         match = re.fullmatch(r'("[a-zA-Z0-9@:/_-]+"|[a-z0-9-]+) = "[a-zA-Z0-9.-]+"', row)
+        if not match:
+            match = re.fullmatch(
+                r'("http:[a-zA-Z0-9_.-]+") = \{ version = "[a-zA-Z0-9.-]+", '
+                r'url = "https://[a-zA-Z0-9_./-]+", checksum = "sha256:[0-9a-f]{64}" \}', row)
         if not match or match[1].strip('"') in defaults:
             raise ValueError(f"Invalid or duplicate entry in {group}: {row}")
         defaults[match[1].strip('"')] = f"[tools]\n{row}\n".encode()
@@ -145,7 +149,7 @@ def install(profile, preview, directory=None):
                 missing.append(keys[tool])
             continue
         name = executable(tool)
-        target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")
+        target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name.replace('.', '-')}.toml")
         # Dotfiles can seed mas.toml before offline discovery knows any releases.
         # Let mise resolve the declared version without replacing the file.
         if (tool == "mas" and not target.is_symlink() and target.is_file()
