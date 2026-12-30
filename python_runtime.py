@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from mise_env import isolated
+
 import mise_tools
 
 VERSION = "3.15"
@@ -66,8 +68,8 @@ def zprofile(snippet):
         (root / "config.toml").write_text(
             '[dotfiles]\n"~/.zprofile/bootstrap-python" = { block = ' + json.dumps(snippet) + ' }\n')
         subprocess.run(["mise", "dot", "apply"], cwd="/", check=True,
-                       env=dict(HOME=str(root), PATH=os.environ["PATH"], MISE_CONFIG_DIR=str(root),
-                                MISE_SYSTEM_CONFIG_DIR=str(root / "system"), MISE_OFFLINE="1"))
+                       env=isolated(root, HOME=str(root), MISE_SYSTEM_CONFIG_DIR=str(root / "system"),
+                                    MISE_OFFLINE="1"))
         updated = staged.read_text()
     if file.is_symlink() or (file.read_text() if file.exists() else "") != original:
         raise ValueError(f"Concurrent change in {file}")

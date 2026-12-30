@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+from mise_env import isolated
+
 import mise_tools
 import recovery
 from profiles import configuration, selected_profile
@@ -375,9 +377,7 @@ def execute(args, profile):
     mise = shutil.which("mise", path=path)
     if not mise:
         raise ValueError("Install mise 2026.12.15 or newer")
-    env = dict(PATH=path, HOME=str(Path.home()), MISE_CONFIG_DIR=str(ROOT / "packages"),
-               MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false",
-               MISE_SELF_UPDATE_AVAILABLE="0", HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
+    env = isolated(ROOT / "packages", PATH=path, HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
     version = subprocess.check_output([mise, "--version"], cwd="/", env=env, text=True)
     if not supported_version(version):
         raise ValueError("Install mise 2026.12.15 or newer")

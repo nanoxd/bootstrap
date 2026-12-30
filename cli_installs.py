@@ -10,6 +10,8 @@ import sys
 import tempfile
 from typing import Optional, Tuple
 
+from mise_env import installer, isolated
+
 
 @dataclass(frozen=True)
 class Installer:
@@ -30,9 +32,7 @@ class Installer:
         if self.name == "rustup" and os.getenv("BOOTSTRAP_BACKEND") == "mise":
             # Let rustup keep its default. A scoped config avoids overriding project pins.
             config = Path(__file__).resolve().parent / "provisioning/rust"
-            env = {k: v for k, v in os.environ.items() if not k.startswith("MISE_")}
-            env.update(MISE_CONFIG_DIR=str(config), MISE_SYSTEM_CONFIG_DIR="/dev/null",
-                       MISE_AUTO_ENV="false")
+            env = installer(config)
             subprocess.run(["mise", "bootstrap", "--only", "tools", "--yes"],
                            cwd="/", env=env, check=True)
             if not self.installed():
@@ -69,8 +69,7 @@ T3 = Installer("t3-code", "apps", "/Applications/T3 Code (Nightly).app",
 def t3_env():
     arch = {"arm64": "arm64", "x86_64": "x64"}[os.uname().machine]
     config = Path(__file__).resolve().parent / "provisioning/t3"
-    return dict(PATH=os.environ["PATH"], HOME=str(Path.home()), MISE_CONFIG_DIR=str(config),
-                MISE_ENV=arch, MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false")
+    return isolated(config, MISE_ENV=arch)
 
 
 def t3_install(preview=False):

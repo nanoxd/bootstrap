@@ -16,7 +16,7 @@ class CliInstallTests(unittest.TestCase):
         # A system uv would skip the fresh-install paths.
         for command in ("make", "env", "uname", "sh", "bash", "cat", "mkdir", "cp"):
             (self.bin / command).symlink_to(shutil.which(command))
-        for name in ("Makefile", "cli_installs.py"):
+        for name in ("Makefile", "cli_installs.py", "mise_env.py"):
             shutil.copyfile(Path(__file__).resolve().parents[1] / name, self.home / name)
         # Keep even a wrongly scheduled app install inside this temporary home.
         (self.home / "install-muse").write_text("raise SystemExit('unexpected Muse install')")
@@ -69,7 +69,7 @@ exit "${DOWNLOAD_STATUS:-0}"
 
     def test_mise_installs_only_missing_agent_and_preserves_vendor_binary(self):
         repo = Path(__file__).resolve().parents[1]
-        for filename in ("mise_tools.py", "mise_shims.py"):
+        for filename in ("mise_tools.py", "mise_shims.py", "mise_env.py"):
             shutil.copyfile(repo / filename, self.home / filename)
         shutil.copytree(repo / "provisioning/tools", self.home / "provisioning/tools")
         vendor = self.home / ".local/bin/claude"

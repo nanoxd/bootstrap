@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from mise_env import installer
+
 from mise_shims import ensure_shims
 
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
@@ -206,10 +208,7 @@ def install_groups(groups, preview, selected, directory=None):
                        cwd=home, check=True)
     if defaults:
         # Limit bootstrap to the missing tools, without loading other user hooks.
-        env = dict(os.environ, MISE_CONFIG_DIR=str(CONFIG), MISE_SYSTEM_CONFIG_DIR="/dev/null",
-                   MISE_AUTO_ENV="false", MISE_ENV=",".join(modules))
-        for key in ("MISE_GLOBAL_CONFIG_FILE", "MISE_CONFIG_FILE"):
-            env.pop(key, None)
+        env = installer(CONFIG, MISE_ENV=",".join(modules))
         command = ["mise", "bootstrap", "--only", "tools", "--dry-run" if preview else "--yes"]
         if os.getenv("BOOTSTRAP_BACKEND") == "native":
             # Omarchy already requires mise, even without bootstrap support.

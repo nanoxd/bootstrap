@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from mise_env import isolated
+
 import mise_packages
 
 
@@ -15,10 +17,9 @@ def package_status(config):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = str(Path(tmp).resolve())
         (Path(tmp) / "config.toml").write_text(config)
-        env = dict(PATH=os.environ["PATH"], HOME=tmp,
-                   MISE_OFFLINE="1", MISE_CONFIG_DIR=tmp, MISE_CEILING_PATHS=tmp,
-                   MISE_SYSTEM_CONFIG_DIR=tmp + "/etc", HOMEBREW_NO_AUTO_UPDATE="1",
-                   HOMEBREW_NO_ANALYTICS="1")
+        env = isolated(tmp, HOME=tmp, MISE_OFFLINE="1", MISE_CEILING_PATHS=tmp,
+                       MISE_SYSTEM_CONFIG_DIR=tmp + "/etc", HOMEBREW_NO_AUTO_UPDATE="1",
+                       HOMEBREW_NO_ANALYTICS="1")
         version = subprocess.run(["mise", "--version"], cwd=tmp, env=env,
                                  capture_output=True, text=True, timeout=10)
         if version.returncode or not mise_packages.supported_version(version.stdout):

@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 
+from mise_env import isolated
+
 from repo_manifest import inventory, manifest_path
 
 
@@ -13,10 +15,7 @@ def batch(rows, preview):
     # A private snapshot excludes sibling configs and any paths we must leave alone.
     with tempfile.TemporaryDirectory() as config:
         (Path(config) / "config.toml").write_text("[bootstrap.repos]\n" + "\n".join(rows) + "\n")
-        env = {key: os.environ[key] for key in ("HOME", "PATH", "SSH_AUTH_SOCK", "USER", "LANG", "TERM")
-               if key in os.environ}
-        env.update(MISE_CONFIG_DIR=config, MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false",
-                   MISE_SELF_UPDATE_AVAILABLE="0", GIT_TERMINAL_PROMPT="0")
+        env = isolated(config, inherit=("SSH_AUTH_SOCK", "USER", "LANG", "TERM"), GIT_TERMINAL_PROMPT="0")
         return subprocess.run(["mise", "bootstrap", "repos", "apply", "--dry-run" if preview else "--yes"],
                               cwd="/", env=env, stdin=subprocess.DEVNULL).returncode
 

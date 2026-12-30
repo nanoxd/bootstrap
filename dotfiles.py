@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from mise_env import isolated
+
 from profiles import environments, selected_profile
 
 HOME = Path.home().resolve()
@@ -19,9 +21,9 @@ def mise(*args, home=HOME, names=None, capture=False):
     names = names or environments(sys.platform, selected_profile(), home)
     # Keep receipts ephemeral: changing profiles must not prune existing links.
     with tempfile.TemporaryDirectory() as tmp:
-        env = dict(PATH=os.environ["PATH"], HOME=str(home), MISE_CONFIG_DIR=str(home / ".dotfiles/deploy"),
-                   MISE_SYSTEM_CONFIG_DIR=tmp, MISE_AUTO_ENV="false", MISE_ENV=",".join(names), MISE_OFFLINE="1",
-                   MISE_STATE_DIR=tmp, MISE_CACHE_DIR=tmp, MISE_DATA_DIR=tmp, MISE_SELF_UPDATE_AVAILABLE="0")
+        env = isolated(home / ".dotfiles/deploy", HOME=str(home), MISE_ENV=",".join(names),
+                       MISE_SYSTEM_CONFIG_DIR=tmp, MISE_OFFLINE="1",
+                       MISE_STATE_DIR=tmp, MISE_CACHE_DIR=tmp, MISE_DATA_DIR=tmp)
         return subprocess.run(["mise", "dot", *args], cwd="/", env=env, check=True,
                               stdout=subprocess.PIPE if capture else None).stdout
 
