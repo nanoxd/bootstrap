@@ -16,6 +16,7 @@ from mise_env import isolated
 
 import mise_tools
 import recovery
+import repositories
 from profiles import configuration, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
@@ -352,6 +353,8 @@ def record_drift(profile, code):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     receipt = {"profile": profile, "status": {0: "clean", 2: "drift"}.get(code, "unknown"),
                "checkedAt": time.time_ns() // 1_000_000}
+    if profile != "production":
+        receipt["repositories"] = repositories.health()
     with tempfile.NamedTemporaryFile(dir=directory, mode="w", delete=False) as temp:
         json.dump(receipt, temp)
     os.replace(temp.name, directory / "drift.json")

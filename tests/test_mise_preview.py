@@ -489,8 +489,12 @@ esac
                 preview.record_drift("personal", code)
                 result = json.loads(receipt.read_text())
                 self.assertGreater(result.pop("checkedAt"), 0)
+                repos = result.pop("repositories")
+                self.assertEqual(repos["dotfiles"], {"state": "missing"})
                 self.assertEqual(result, {"profile": "personal", "status": status})
-                self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+            preview.record_drift("production", 0)
+            self.assertNotIn("repositories", json.loads(receipt.read_text()))
+            self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
 
     def test_failed_discovery_replaces_stale_clean_receipt(self):
         with tempfile.TemporaryDirectory() as home:

@@ -1,5 +1,4 @@
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -36,7 +35,7 @@ class Updates(unittest.TestCase):
 
     def test_conflict_stops_both_then_preserves_unrelated_staging(self):
         (self.dot / "file").write_text("mine")
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaisesRegex(ValueError, "conflict"):
             repositories.update()
         self.assertEqual((self.repos["bootstrap"] / "file").read_text(), "original")
         repositories.git(self.dot, "restore", "file")
@@ -48,8 +47,30 @@ class Updates(unittest.TestCase):
             self.assertEqual((repo / "file").read_text(), "incoming")
         self.assertEqual(repositories.git(self.dot, "show", ":other"), "local")
 
+    def test_cached_health_does_not_fetch_or_expose_local_paths(self):
+        self.assertEqual(repositories.health()["dotfiles"]["state"], "current")
+        repositories.git(self.dot, "fetch", "-q")
+        self.assertEqual(repositories.health()["dotfiles"]["state"], "behind")
+        (self.dot / "file").write_text("private")
+        self.assertEqual(repositories.health()["dotfiles"], {
+            "revision": repositories.git(self.dot, "rev-parse", "HEAD")[:12], "state": "conflict"})
+        self.commit(self.dot, "mine")
+        self.assertEqual(repositories.health()["dotfiles"]["state"], "diverged")
+
+    def test_ignored_quicklinks_block_before_bootstrap_advances(self):
+        source = self.dot.with_name("dotfiles-origin")
+        (source / "quicklinks").write_text("shared")
+        repositories.git(source, "add", "quicklinks")
+        self.commit(source, "new defaults")
+        (self.dot / ".git/info/exclude").write_text("quicklinks\n")
+        (self.dot / "quicklinks").write_text("personal")
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            repositories.update()
+        self.assertEqual((self.repos["bootstrap"] / "file").read_text(), "original")
+        self.assertEqual((self.dot / "quicklinks").read_text(), "personal")
+
     def test_divergent_dotfiles_stop_both(self):
         self.commit(self.dot, "different")
-        with self.assertRaisesRegex(ValueError, "local commits"):
+        with self.assertRaisesRegex(ValueError, "diverged"):
             repositories.update()
         self.assertEqual((self.repos["bootstrap"] / "file").read_text(), "original")
