@@ -59,7 +59,9 @@ Rust utilities and App Store sign-in keep separate steps.
 
 Both Mac and Omarchy profiles use the portable defaults for uv (including
 uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
-and just. Macs also load the macOS and shell
+and just. The shared shell profile selects Lazygit, fzf, eza, Starship and zoxide.
+Omarchy keeps its base pacman packages for shell startup and recovery.
+Macs also load the macOS
 profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
 These include aria2 (aria2c), Gifsicle (including gifdiff), Forgejo CLI (`fj`), GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global

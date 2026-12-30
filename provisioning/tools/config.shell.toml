@@ -2,5 +2,5 @@
 fzf = "latest"
 zoxide = "latest"
 starship = "latest"
-sheldon = "latest"
 eza = "latest"
+lazygit = "latest"

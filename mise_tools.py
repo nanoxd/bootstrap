@@ -27,8 +27,8 @@ def profile_defaults(group):
     return defaults
 
 
-SHARED = ("portable", "gh", "ripgrep")
-MAC = (*SHARED, "macos", "shell", "tmux", "xcodes", "go", "skl", "cargo")
+SHARED = ("portable", "gh", "ripgrep", "shell")
+MAC = (*SHARED, "macos", "tmux", "xcodes", "go", "skl", "cargo")
 BASE = ("node", "bun", "opencode")
 SERVER = (*MAC, *BASE, "arbitre", "yt-dlp")
 WORKSTATION = ("java", "go", "tmux")
@@ -40,7 +40,7 @@ MODULES = {
     "omarchy-workstation": (*SHARED, *BASE, *WORKSTATION),
     "worker": ("node",), "workstation": ("node", *WORKSTATION),
     "rust": ("cargo-whatfeatures", "proximity-sort"),
-    **{name: (name,) for name in ("portable", "opencode", "xcodes", "python", "codex", "claude",
+    **{name: (name,) for name in ("shell", "portable", "opencode", "xcodes", "python", "codex", "claude",
                                    "arbitre", "yt-dlp", "bun", "mas", "skl")},
 }
 DECLARATIONS = {name: profile_defaults(name) for name in set().union(*MODULES.values())}

@@ -78,6 +78,8 @@ esac
                 self.assertTrue(call.startswith("bootstrap --only tools --dry-run "))
                 names = set(call.split()[-1].replace('"', '').split(","))
                 self.assertTrue({"gh", "ripgrep", "opencode"} <= names)
+                self.assertTrue({"lazygit", "fzf", "eza", "starship", "zoxide"} <= names)
+                self.assertEqual("sheldon" in names, profile in ("server", "personal"))
                 self.assertEqual("yt-dlp" in names, profile in ("server", "personal"))
                 self.assertEqual("tealdeer" in names, profile == "personal")
                 self.assertEqual("amp" in names, profile == "personal")
