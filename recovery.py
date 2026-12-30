@@ -27,7 +27,9 @@ def receipt_casks(group):
 
 
 def manifest(group):
-    return receipt_casks(group), store_apps() if group == "personal" else {}
+    rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
+    formulae = re.findall(r'^"brew:([a-z0-9@+_.-]+)" = \{\}$', rows, re.M)
+    return formulae, receipt_casks(group), store_apps() if group == "personal" else {}
 
 
 def brewfile(filename, root=Path(".")):
@@ -37,8 +39,8 @@ def brewfile(filename, root=Path(".")):
     directive = f'require_relative "recovery"; Recovery.apply(self, "{group}")'
     if directive not in source.splitlines():
         return source
-    casks, apps = manifest(group)
-    rows = [f"cask '{name}'" for name in casks]
+    formulae, casks, apps = manifest(group)
+    rows = [f"brew '{name}'" for name in formulae] + [f"cask '{name}'" for name in casks]
     for key, (name, guard) in apps.items():
         rows.append(f"mas '{name}', id: {key}" + (f" unless File.directory?('{guard}')" if guard else ""))
     return source.replace(directive, "\n".join(rows))

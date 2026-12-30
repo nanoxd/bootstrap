@@ -1,5 +1,4 @@
 # Git formulas
-brew 'git'
 brew 'git-delta'
 brew 'gh'
 brew 'forgejo-cli'
@@ -21,7 +20,6 @@ brew 'cargo-update'
 brew 'cargo-nextest'
 brew 'cargo-outdated'
 
-brew 'lua'
 brew 'stylua'
 
 brew 'uv'
@@ -31,8 +29,6 @@ brew 'shellcheck'
 brew 'mise'
 
 # Shells
-brew 'bash'
-brew 'fish'
 brew 'sheldon'
 
 # Tools
@@ -41,11 +37,6 @@ brew 'neovim'
 brew 'tree-sitter-cli'
 brew 'jq'
 brew 'httpie'
-brew 'trash'
-brew 'binutils'
-brew 'gnu-sed'
-brew 'coreutils'
-brew 'rename'
 brew 'fzf'
 brew 'ripgrep'
 brew 'fd'
@@ -55,12 +46,9 @@ brew 'sd'
 brew 'dust'
 brew 'grex'
 brew 'hyperfine'
-brew 'editorconfig'
-brew 'grc'
 brew 'bat'
 brew 'starship'
 brew 'restic'
-brew 'ack'
 brew 'just'
 brew 'awscli'
 # Native recovery only. Mise selects Arbitre directly. The tap is
@@ -70,7 +58,6 @@ cask 'jdx/arbitre/arbitre', trusted: true
 brew 'cmake'
 brew 'mosh'
 brew 'croc'
-brew 'nmap'
 brew 'oha'
 brew 'playwright-cli'
 brew 'steipete/tap/sag', trusted: true
@@ -85,15 +72,8 @@ brew 'mattt/tap/mdexclude', trusted: true
 
 # Media
 brew 'fonttools'
-brew 'ttfautohint'
 brew 'gifsicle'
-brew 'imagemagick'
-brew 'librsvg'
-brew 'ffmpeg'
-brew 'handbrake'
-brew 'pngcrush'
 brew 'oxipng'
-brew 'potrace'
 
 # Swift/Xcode tooling
 brew 'aria2'
@@ -102,12 +82,10 @@ brew 'swiftlint'
 brew 'xcbeautify'
 brew 'xcsift'
 brew 'xclogparser'
-brew 'create-dmg'
 brew 'xcodes'
 brew 'getsentry/xcodebuildmcp/xcodebuildmcp', trusted: true
 
 # Hardware / microcontrollers
-brew 'dfu-util'
 brew 'esptool'
 
 # Headless-friendly casks — services and background daemons safe on servers
