@@ -7,6 +7,7 @@ brew 'tig'
 brew 'tmux'
 brew 'lazygit'
 brew 'openssl'
+brew 'age'
 
 # Go
 brew 'go'

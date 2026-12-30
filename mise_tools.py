@@ -154,6 +154,7 @@ def install(profile, preview, directory=None):
 
 
 COMPANIONS = {"npm:@sentry/cli": ("sentry-cli",),
+              "age": ("age-keygen", "age-inspect", "age-plugin-batchpass", "age-plugin-pq", "age-plugin-tag", "age-plugin-tagpq"),
               "node": ("npm", "npx"),
               "cargo:cargo-update": ("cargo-install-update-config",),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
