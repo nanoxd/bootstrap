@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ class FleetTests(unittest.TestCase):
         self.manifest.write_text(f"other\tmissing\nt3-fleet\t{self.source}\n")
         self.target = self.home / "dev/t3-fleet"
         self.env = dict(HOME=str(self.home), REPOS_MANIFEST=str(self.manifest),
-                        PATH="/usr/bin:/bin", GIT_CONFIG_NOSYSTEM="1")
+                        BOOTSTRAP_BACKEND="native", PATH="/usr/bin:/bin", GIT_CONFIG_NOSYSTEM="1")
 
     def install(self, **env):
         return subprocess.run(["make", "t3-fleet"], cwd=Path(__file__).resolve().parents[1],
@@ -74,3 +75,17 @@ with pathlib.Path('calls').open('a') as log:
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Skipping Fleet", result.stdout)
+
+    @unittest.skipUnless(shutil.which("mise"), "requires mise")
+    def test_mise_clones_only_missing_fleet_and_preserves_dirty_checkout(self):
+        self.fixture("from pathlib import Path\nPath('installed').touch()")
+        env = dict(BOOTSTRAP_BACKEND="mise", PATH=os.environ["PATH"])
+        first = self.install(**env)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertTrue((self.target / "installed").exists())
+        self.assertFalse((self.home / "dev/other").exists())
+        self.source.rename(self.home / "offline")
+        (self.target / "install.py").write_text("raise SystemExit(42)")
+        again = self.install(**env)
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn("42", again.stderr)

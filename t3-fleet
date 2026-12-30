@@ -19,9 +19,13 @@ def main():
     if not url:
         print("No t3-fleet entry in the private manifest. Skipping Fleet.")
         return
-    if not root.exists():
+    if not os.path.lexists(root):
         root.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--", url, str(root)], check=True)
+        if os.getenv("BOOTSTRAP_BACKEND", "mise") == "mise":
+            subprocess.run([Path(__file__).resolve().with_name("mise-bootstrap"), "repos", "apply", "--yes"],
+                           env=dict(os.environ, REPO_TARGET=str(root), REPO_URL=url), check=True)
+        else:
+            subprocess.run(["git", "clone", "--", url, str(root)], check=True)
     if not (root / ".git").exists() or not (root / "install.py").is_file():
         sys.exit(f"Expected a Fleet checkout at {root}")
     origin = subprocess.check_output(["git", "config", "--get", "remote.origin.url"],
