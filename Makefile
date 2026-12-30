@@ -58,6 +58,7 @@ ifeq ($(PACKAGE_BACKEND),mise)
 	/usr/bin/python3 -B mise_packages.py install
 else
 	brew bundle --verbose --file=./Brewfile
+	/usr/bin/python3 -B mise_tools.py yt-dlp
 ifeq ($(BOOTSTRAP_PROFILE),personal)
 	@# Personal apps shouldn't stop the bootstrap. mas fails when the App Store
 	@# is signed out, and one broken cask shouldn't block fish, signing or Rust.

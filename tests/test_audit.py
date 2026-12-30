@@ -27,6 +27,11 @@ defaults -currentHost write NSGlobalDomain tap -int 1
         (self.home / "opt").mkdir()
         (self.home / "opt/openssl").symlink_to("../Cellar/openssl@4/4.1")
         self.write("Caskroom/helper/.metadata/INSTALL_RECEIPT.json", '{"installed_on_request":false}')
+        self.tool("mise", """
+test "$*" = "which yt-dlp" && test "$MISE_OFFLINE" = 1 || exit 9
+echo "$HOME/yt-dlp"
+""")
+        self.tool("yt-dlp", "exit 0")
         self.tool("brew", '''
 case "$*" in
   "list --formula --full-name") printf '%s\\n' openssl@4 foo dep tmux ;;
@@ -63,6 +68,12 @@ esac''')
         return subprocess.run(["/usr/bin/python3", "-B", str(self.script), profile],
                               cwd=self.home, env={"HOME": str(self.home), "PATH": str(self.home), "AUDIT_BACKEND": "native", **env},
                               capture_output=True, text=True)
+
+    def test_native_recovery_needs_mise_yt_dlp(self):
+        (self.home / "yt-dlp").unlink()
+        result = self.audit()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Missing: yt-dlp", result.stdout)
 
     def test_desktop_drift_is_read_only(self):
         self.tool("sudo", 'echo called > forbidden')
@@ -103,7 +114,7 @@ esac''')
         self.tool("brew", 'echo swiftlint')
         self.tool("mise", 'exit 1')
         result = self.audit(AUDIT_BACKEND="mise")
-        self.assertIn("Mise developer tools: 0/1", result.stdout)
+        self.assertIn("Mise developer tools: 0/2", result.stdout)
         self.assertIn("Missing: swiftlint", result.stdout)
 
     def test_arbitre_cask_does_not_mask_missing_mise_selection(self):

@@ -68,6 +68,7 @@ Macs use npm’s `@sentry/cli` v4 for both `sentry` and `sentry-cli`.
 Personal Macs also get Tuist and tealdeer (`tldr`). Existing Fleet pins take precedence.
 Xcodes runs before Xcode selection. Node supplies npm and npx for login shells and Playwright CLI,
 and uv installs HTTPie with managed Python. Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
+Both Mac backends use mise for yt-dlp because its Homebrew formula installs Deno. The default yt-dlp configuration enables Node for JavaScript challenges.
 Native recovery retains the Homebrew formulae and Omarchy's pacman uv and just.
 
 ## Rust utilities and Omarchy runtimes

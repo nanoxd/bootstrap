@@ -30,10 +30,10 @@ def profile_defaults(group):
 SHARED = ("portable", "gh", "ripgrep")
 MAC = (*SHARED, "macos", "shell", "tmux", "xcodes", "go", "skl", "cargo")
 BASE = ("node", "bun", "opencode")
-SERVER = (*MAC, *BASE, "arbitre")
+SERVER = (*MAC, *BASE, "arbitre", "yt-dlp")
 WORKSTATION = ("java", "go", "tmux")
 MODULES = {
-    "developer": (*MAC, "node"), "cargo": ("cargo",),
+    "developer": (*MAC, "node", "yt-dlp"), "cargo": ("cargo",),
     "server": SERVER,
     "personal": (*SERVER, "tuist", "amp", "personal"),
     "omarchy-worker": (*SHARED, *BASE),
@@ -41,7 +41,7 @@ MODULES = {
     "worker": ("node",), "workstation": ("node", *WORKSTATION),
     "rust": ("cargo-whatfeatures", "proximity-sort"),
     **{name: (name,) for name in ("portable", "opencode", "xcodes", "python", "codex", "claude",
-                                   "arbitre", "bun", "mas", "skl")},
+                                   "arbitre", "yt-dlp", "bun", "mas", "skl")},
 }
 DECLARATIONS = {name: profile_defaults(name) for name in set().union(*MODULES.values())}
 TOOLS = {profile: {tool: row for name in modules for tool, row in DECLARATIONS[name].items()}
