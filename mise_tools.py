@@ -60,10 +60,10 @@ TOOLS["workstation"] = {**TOOLS["worker"], "java": DECLARATIONS["workstation"]["
                         **DECLARATIONS["desktop"]}
 TOOLS["developer"] = {k: v for k, v in TOOLS["server"].items() if k not in ("bun", "opencode", "arbitre")}
 RUST = tuple(TOOLS["rust"])
-FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
 PROVIDERS = json.loads((CONFIG / "providers.json").read_text())
 CASKS = {name: tool for tool, name in PROVIDERS["casks"].items()}
-COMMANDS = json.loads((CONFIG / "commands.json").read_text())
+FORMULAE = PROVIDERS["formulae"]
+COMMANDS = PROVIDERS["commands"]
 
 
 def rust_crates():
