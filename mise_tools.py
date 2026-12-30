@@ -135,7 +135,8 @@ def install(profile, preview, directory=None):
         ensure_shims(home, data, commands(TOOLS[profile]), directory)
 
 
-COMPANIONS = {"cargo:cargo-update": ("cargo-install-update-config",),
+COMPANIONS = {"node": ("npm", "npx"),
+              "cargo:cargo-update": ("cargo-install-update-config",),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
               "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
               "python": ("python3",)}

@@ -204,7 +204,7 @@ case "$1" in
       else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in cargo-install-update-config cargo-install-update cargo-outdated cargo-gc tmux amp opencode bun bunx tuist gh http https httpie node xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in cargo-install-update-config cargo-install-update cargo-outdated cargo-gc tmux amp opencode bun bunx tuist gh http https httpie node npm npx xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -295,6 +295,8 @@ mise_packages.main()
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
             self.assertEqual(link.readlink(), root / ".local/share/mise/shims/mas")
+            for cmd in ("node", "npm", "npx"):
+                self.assertEqual((link.parent / cmd).readlink(), root / ".local/share/mise/shims" / cmd)
             self.assertIn(f"path={root}/selected/bin:", calls)
             status, calls = invoke("darwin", "install")
             self.assertEqual(status, 0)
