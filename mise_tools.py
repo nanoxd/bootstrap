@@ -16,7 +16,7 @@ CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 def profile_defaults(group):
     # One literal assignment per line lets us omit user-pinned tools on Python 3.9.
     header, *rows = (CONFIG / f"config.{group}.toml").read_text().splitlines()
-    if header != "[tools]" or not rows:
+    if header != "[tools]" or (not rows and group not in ("omarchy", "workstation")):
         raise ValueError(f"Invalid tool profile: {group}")
     defaults = {}
     for row in rows:
@@ -32,20 +32,32 @@ MAC = (*SHARED, "macos", "tmux", "xcodes", "go", "skl", "cargo")
 BASE = ("node", "bun", "opencode")
 SERVER = (*MAC, *BASE, "arbitre", "yt-dlp")
 WORKSTATION = ("java", "go", "tmux")
+OMARCHY = (*SHARED, *BASE, "omarchy")
 MODULES = {
     "developer": (*MAC, "node", "yt-dlp"), "cargo": ("cargo",),
     "server": SERVER,
     "personal": (*SERVER, "tuist", "amp", "personal"),
-    "omarchy-worker": (*SHARED, *BASE),
-    "omarchy-workstation": (*SHARED, *BASE, *WORKSTATION),
+    "omarchy-worker": OMARCHY,
+    "omarchy-workstation": (*OMARCHY, *WORKSTATION, "workstation"),
     "worker": ("node",), "workstation": ("node", *WORKSTATION),
     "rust": ("cargo-whatfeatures", "proximity-sort"),
     **{name: (name,) for name in ("shell", "portable", "opencode", "xcodes", "python", "codex", "claude",
                                    "arbitre", "yt-dlp", "bun", "mas", "skl")},
 }
 DECLARATIONS = {name: profile_defaults(name) for name in set().union(*MODULES.values())}
-TOOLS = {profile: {tool: row for name in modules for tool, row in DECLARATIONS[name].items()}
-         for profile, modules in MODULES.items()}
+
+
+def compose(modules):
+    tools = {}
+    for name in modules:
+        overlap = tools.keys() & DECLARATIONS[name].keys()
+        if overlap:
+            raise ValueError(f"Duplicate tools in {name}: {sorted(overlap)}")
+        tools.update(DECLARATIONS[name])
+    return tools
+
+
+TOOLS = {profile: compose(modules) for profile, modules in MODULES.items()}
 RUST = tuple(TOOLS["rust"])
 FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
 COMMANDS = json.loads((CONFIG / "commands.json").read_text())

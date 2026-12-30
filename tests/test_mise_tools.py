@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 import tempfile
 import unittest
 
@@ -64,6 +65,28 @@ esac
                               cwd=ROOT, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
+
+    def test_new_tool_needs_only_a_profile_declaration(self):
+        repo = self.home / "bootstrap"
+        shutil.copytree(mise_tools.CONFIG, repo / "provisioning/tools")
+        for name in ("mise_tools.py", "mise_shims.py"):
+            shutil.copy(ROOT / name, repo)
+        for layer, tool in (("portable", "difftastic"), ("omarchy", "bottom"),
+                            ("workstation", "watchexec")):
+            with (repo / f"provisioning/tools/config.{layer}.toml").open("a") as file:
+                file.write(f'{tool} = "latest"\n')
+        for profile, expected in (("server", {"difftastic"}), ("personal", {"difftastic"}),
+                                  ("omarchy-worker", {"difftastic", "bottom"}),
+                                  ("omarchy-workstation", {"difftastic", "bottom", "watchexec"})):
+            subprocess.run(["/usr/bin/python3", "-B", "mise_tools.py", profile, "--dry-run"],
+                           cwd=repo, check=True, env=dict(HOME=str(self.home),
+                           PATH=f"{self.home}:/usr/bin:/bin"))
+            selected = set(self.log.read_text().splitlines()[-1].split()[-1].split(","))
+            self.assertEqual(selected & {"difftastic", "bottom", "watchexec"}, expected)
+
+    def test_duplicate_layer_cannot_silently_override_a_pin(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate tools"):
+            mise_tools.compose(("node", "node"))
 
     def test_machine_profiles_batch_tools_and_keep_personal_apps_scoped(self):
         for profile, include, exclude in (

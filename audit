@@ -284,10 +284,9 @@ def main():
               ("Cargo", cargo), ("Setup files", setup_files, personal)]
     commands = {"yt-dlp"}
     if USE_MISE:
-        providers = mise_tools.BREW_TOOLS
-        tools = packages["brew"].intersection(providers)
-        packages["brew"].difference_update(tools)
-        commands.update(mise_tools.commands(providers[name] for name in tools))
+        packages["brew"].difference_update(mise_tools.BREW_TOOLS)
+        profile = "personal" if personal else "server"
+        commands.update(mise_tools.commands(mise_tools.TOOLS[profile]))
     checks.append(("Mise tools", developer_tools, commands))
     if personal:
         checks.extend([("App Store", app_store, apps, present), ("Repository paths", repositories)])

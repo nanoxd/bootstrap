@@ -7,6 +7,27 @@ this checkout and reapply it, or `make audit` to report drift. A full install
 can change packages, configuration and services. To update only Python, run
 `make python`. Verify with `make python-audit`.
 
+## Add a command-line tool
+
+Add one line such as `watchexec = "latest"` under `[tools]` in the matching
+file in `provisioning/tools/`. Choose the narrowest scope that fits.
+
+| Scope | File |
+| --- | --- |
+| All machines | `config.portable.toml` |
+| All Macs using mise | `config.macos.toml` |
+| Personal Macs only | `config.personal.toml` |
+| All Omarchy hosts | `config.omarchy.toml` |
+| Omarchy workstations only | `config.workstation.toml` |
+
+Use one literal assignment per line. Quote backend-qualified names.
+A matching command name needs no additional metadata. For a different
+executable name or companion binaries, list them in `commands.json`.
+Keep existing native recovery entries. Add a Brewfile or pacman entry
+only when the native backend should also install the tool. Map differing
+Homebrew names in `homebrew.json`. The offline audit reads the active
+mise tool profile directly. Use `zupg` for upgrades.
+
 ## Defaults and recovery
 
 Apple Silicon Macs and Omarchy use mise 2026.12.15 or newer for supported

@@ -114,7 +114,8 @@ esac''')
         self.tool("brew", 'echo swiftlint')
         self.tool("mise", 'exit 1')
         result = self.audit(AUDIT_BACKEND="mise")
-        self.assertIn("Mise developer tools: 0/2", result.stdout)
+        self.assertIn("Missing: bunx", result.stdout)  # No Brewfile entry in this home.
+        self.assertNotIn("Missing: tldr", result.stdout)
         self.assertIn("Missing: swiftlint", result.stdout)
 
     def test_arbitre_cask_does_not_mask_missing_mise_selection(self):

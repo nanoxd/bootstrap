@@ -47,8 +47,12 @@ class PreviewTests(unittest.TestCase):
             for row in rows:
                 self.assertRegex(row, r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
             keys = [r.split('"')[1] for r in rows]
-            if name == "macos":
-                keys.extend("brew:" + formula for formula in preview.mise_tools.MAC_DEVELOPER)
+            if name in ("macos", "personal"):
+                # Native recovery can include a mise tool, but mise-only tools
+                # need no Homebrew equivalent.
+                tools = (preview.mise_tools.MAC_DEVELOPER if name == "macos"
+                         else preview.mise_tools.PERSONAL_FORMULAE)
+                keys.extend(k for k in expected if k.startswith("brew:") and k[5:] in tools)
             self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
 
     def test_preview_uses_explicit_homebrew_tap_urls(self):
@@ -205,7 +209,7 @@ case "$1" in
       else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in aria2c wget mosh mosh-client mosh-server gifsicle gifdiff fj xcodebuildmcp xcodebuildmcp-doctor age age-keygen age-inspect age-plugin-batchpass age-plugin-pq age-plugin-tag age-plugin-tagpq sentry sentry-cli tldr xclogparser sag fonttools ttx pyftmerge pyftsubset esptool espefuse espsecure esp_rfc2217_server esptool.py espefuse.py espsecure.py esp_rfc2217_server.py cargo-install-update-config cargo-install-update cargo-outdated cargo-gc tmux amp opencode bun bunx tuist gh http https httpie node npm npx xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in $(cat "$HOME/shims") mas; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -233,18 +237,8 @@ esac
                               "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
                               "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
-            aliases = {"aria2": "conda:aria2", "wget": "conda:wget", "mosh": "conda:mosh", "gifsicle": "conda:gifsicle",
-                       "forgejo-cli": "cargo:forgejo-cli",
-                       "getsentry/xcodebuildmcp/xcodebuildmcp": "npm:xcodebuildmcp",
-                       "getsentry/tools/sentry": "npm:@sentry/cli",
-                       "esptool": "pipx:esptool",
-                       "fonttools": "pipx:fonttools",
-                       "xclogparser": "github:MobileNativeFoundation/XCLogParser", "steipete/tap/sag": "github:steipete/sag",
-                       "leostera/cargo-gc/cargo-gc": "github:leostera/cargo-gc",
-                       "cargo-update": "cargo:cargo-update", "cargo-outdated": "cargo:cargo-outdated",
-                       "ampcode/tap/ampcode": "amp", "playwright-cli": "npm:@playwright/cli", "httpie": "pipx:httpie", "neovim": "aqua:neovim/neovim", "git-delta": "delta", "tree-sitter-cli": "tree-sitter", "pi-coding-agent": "pi",
-                       "go-task": "task", "nanoxd/skl/skl": "github:nanoxd/skl"}
-            inventory = {aliases.get(name, name): [{"installed": True}] for name in expected_tools + ["arbitre", "node", "tuist", "bun", "opencode"]}
+            inventory = {tool: [{"installed": True}] for tool in preview.mise_tools.TOOLS["personal"]}
+            (root / "shims").write_text(" ".join(preview.mise_tools.commands(inventory)))
             (root / "without-mas").write_text(json.dumps(inventory))
             (root / "with-mas").write_text(json.dumps(dict(inventory, mas=[{"installed": True}])))
 
