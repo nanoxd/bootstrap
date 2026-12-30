@@ -95,7 +95,7 @@ class PreviewTests(unittest.TestCase):
             for line in (ROOT / filename).read_text().splitlines():
                 if line.startswith("brew ") and line.split("'")[1] in preview.mise_tools.MAC_DEVELOPER:
                     continue
-                if line.startswith(("cask 'tuist'", "cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
+                if line.startswith(("brew 'ampcode/tap/ampcode'", "cask 'tuist'", "cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
                     continue
                 if line == "brew 'mas'" or not line.startswith(("brew ", "cask ")):
                     continue
@@ -124,7 +124,9 @@ class PreviewTests(unittest.TestCase):
         script = (ROOT / "omarchy").read_text()
         base = re.search(r"^packages=\(([^)]+)\)", script, re.M)[1].split()
         extras = re.findall(r"packages\+=\(([^)]+)\)", script)
-        base.remove("uv")
+        for name in ("uv", "github-cli", "ripgrep"):
+            base.remove(name)
+        extras.remove("tmux")
         extras.remove("just")
         with tempfile.TemporaryDirectory() as path:
             full = packages(preview.package_env("linux", "workstation", path))
@@ -195,7 +197,7 @@ case "$1" in
       else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in opencode bun bunx tuist gh http https httpie node xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in tmux amp opencode bun bunx tuist gh http https httpie node xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -219,11 +221,11 @@ esac
                 binary.write_text("#!/bin/sh\n" + script + "\n")
                 binary.chmod(0o755)
 
-            expected_tools = ("gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
+            expected_tools = ("tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
                               "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
                               "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
-            aliases = {"playwright-cli": "npm:@playwright/cli", "httpie": "pipx:httpie", "neovim": "aqua:neovim/neovim", "git-delta": "delta", "tree-sitter-cli": "tree-sitter", "pi-coding-agent": "pi",
+            aliases = {"ampcode/tap/ampcode": "amp", "playwright-cli": "npm:@playwright/cli", "httpie": "pipx:httpie", "neovim": "aqua:neovim/neovim", "git-delta": "delta", "tree-sitter-cli": "tree-sitter", "pi-coding-agent": "pi",
                        "go-task": "task", "nanoxd/skl/skl": "github:nanoxd/skl"}
             inventory = {aliases.get(name, name): [{"installed": True}] for name in expected_tools + ["arbitre", "node", "tuist", "bun", "opencode"]}
             (root / "without-mas").write_text(json.dumps(inventory))

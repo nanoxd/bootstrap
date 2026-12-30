@@ -1,14 +1,14 @@
 [bootstrap.packages]
 "pacman:base-devel" = {}
 "pacman:git" = {}
-"pacman:github-cli" = {}
+"pacman:github-cli" = { env = "native" }
 "pacman:mise-bin" = {}
 "pacman:uv" = { env = "native" }
 "pacman:python" = {}
 "pacman:docker" = {}
 "pacman:docker-compose" = {}
 "pacman:docker-buildx" = {}
-"pacman:ripgrep" = {}
+"pacman:ripgrep" = { env = "native" }
 "pacman:tailscale" = {}
 "pacman:rust" = { env = "install-rust" }
 "pacman:just" = { env = "native" }

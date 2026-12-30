@@ -62,9 +62,9 @@ esac
 
     def test_machine_profiles_batch_tools_and_keep_personal_apps_scoped(self):
         for profile, include, exclude in (
-                ("server", {"gh", "bun", "arbitre", "xcodes", "node"}, {"tuist", "mas"}),
+                ("server", {"gh", "bun", "arbitre", "xcodes", "node"}, {"tuist", "mas", "amp"}),
                 ("personal", {"gh", "bun", "arbitre", "tuist", "pipx:httpie", "npm:@playwright/cli"}, {"mas"}),
-                ("omarchy-worker", {"bun", "node", "uv", "just"}, {"go", "java", "gh", "tuist"}),
+                ("omarchy-worker", {"bun", "node", "uv", "just"}, {"go", "java", "tmux", "tuist"}),
                 ("omarchy-workstation", {"bun", "node", "uv", "go", "java"}, {"xcodes", "tuist"})):
             with self.subTest(profile=profile):
                 self.log.write_text("")
@@ -73,7 +73,9 @@ esac
                 call, = self.log.read_text().splitlines()
                 self.assertTrue(call.startswith("bootstrap --only tools --dry-run "))
                 names = set(call.split()[-1].replace('"', '').split(","))
-                self.assertIn("opencode", names)
+                self.assertTrue({"gh", "ripgrep", "opencode"} <= names)
+                self.assertEqual("amp" in names, profile == "personal")
+                self.assertEqual("tmux" in names, profile != "omarchy-worker")
                 self.assertFalse(include - names)
                 self.assertFalse(exclude & names)
                 self.assertFalse(self.config.exists())
@@ -151,7 +153,7 @@ if test "$2" = ctest; then echo "$HOME/absent"; else echo /bin/sh; fi
         self.assertIn('java = "temurin-21"', (self.config / "bootstrap-java.toml").read_text())
         self.assertIn('go = "latest"', (self.config / "bootstrap-go.toml").read_text())
         self.assertEqual(self.log.read_text().splitlines(), [
-            "bootstrap --only tools --yes node", "bootstrap --only tools --yes java,go"])
+            "bootstrap --only tools --yes node", "bootstrap --only tools --yes java,go,tmux"])
 
     def test_omarchy_recovery_does_not_need_bootstrap_support(self):
         result = self.run_tools("worker", BOOTSTRAP_BACKEND="native")

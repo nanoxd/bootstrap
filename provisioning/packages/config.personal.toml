@@ -1,5 +1,5 @@
 [bootstrap.packages]
-"brew:ampcode/tap/ampcode" = { env = "bundle" }
+"brew:ampcode/tap/ampcode" = { env = "native" }
 "brew-cask:alfred" = { env = "receipts" }
 "brew-cask:ampcode/tap/amp@beta" = { env = "bundle" }
 "brew-cask:android-studio" = { env = "receipts" }

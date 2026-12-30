@@ -86,7 +86,7 @@ def split_bundle(source, group):
         match = re.fullmatch(r"brew '([^']+)'(?:, trusted: true)?", line)
         if match:
             key = f"brew:{match[1]}"
-            if match[1] in mise_tools.MAC_DEVELOPER:
+            if match[1] in mise_tools.MAC_DEVELOPER or match[1] in mise_tools.PERSONAL_FORMULAE:
                 continue
             if core_formula(match[1]) and f'"{key}" = {{}}' in manifest:
                 managed.append(key)

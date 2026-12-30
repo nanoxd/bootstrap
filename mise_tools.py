@@ -34,6 +34,7 @@ MAC_DEFAULTS = {**PORTABLE, **profile_defaults("macos"), **profile_defaults("she
 DEFAULTS = {**MAC_DEFAULTS, **profile_defaults("runtimes")}
 FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
 MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go", SKL)}
+PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp"}
 TOOLS = {
     "portable": PORTABLE,
     "developer": (*MAC_DEVELOPER.values(), "node"),
@@ -46,9 +47,10 @@ TOOLS = {
 
 # One tool phase per machine. The standalone groups remain available for recovery.
 TOOLS["server"] = (*TOOLS["developer"], "arbitre", "bun", "opencode")
-TOOLS["personal"] = (*TOOLS["server"], "tuist")
+TOOLS["personal"] = (*TOOLS["server"], "tuist", *PERSONAL_FORMULAE.values())
+TOOLS["workstation"] = (*TOOLS["workstation"], "tmux")
 for role in ("worker", "workstation"):
-    TOOLS["omarchy-" + role] = (*PORTABLE, *TOOLS[role], "bun", "opencode")
+    TOOLS["omarchy-" + role] = (*PORTABLE, "gh", "ripgrep", *TOOLS[role], "bun", "opencode")
 
 
 def executable(tool):
@@ -112,7 +114,7 @@ def install(profile, preview, directory=None):
                 env.setdefault("UV_PYTHON_PREFERENCE", "only-managed")
             # Isolated bootstrap cannot see the user's selected runtimes. New
             # runtimes in this batch are ordered by mise itself.
-            for name, runtime in (("http", "uv"), ("playwright-cli", "node")):
+            for name, runtime in (("http", "uv"), ("playwright-cli", "node"), ("amp", "node")):
                 if name in defaults and runtime not in defaults:
                     binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
                                                      env=dict(os.environ, MISE_OFFLINE="1")).strip()

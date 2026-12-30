@@ -1,2 +1,3 @@
 [bootstrap.packages]
+"pacman:tmux" = { env = "native" }
 "pacman:postgresql-libs" = {}

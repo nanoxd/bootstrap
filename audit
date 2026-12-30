@@ -283,10 +283,11 @@ def main():
     checks = [("Formulae", formulae, packages["brew"]), ("Casks", casks, packages["cask"], present),
               ("Cargo", cargo), ("Setup files", setup_files, personal)]
     if USE_MISE:
-        tools = packages["brew"].intersection(mise_tools.MAC_DEVELOPER)
+        providers = {**mise_tools.MAC_DEVELOPER, **mise_tools.PERSONAL_FORMULAE}
+        tools = packages["brew"].intersection(providers)
         packages["brew"].difference_update(tools)
         if tools:
-            commands = {mise_tools.executable(mise_tools.MAC_DEVELOPER[name]) for name in tools}
+            commands = {mise_tools.executable(providers[name]) for name in tools}
             checks.append(("Mise tools", developer_tools, commands))
     if personal:
         checks.extend([("App Store", app_store, apps, present), ("Repository paths", repositories)])

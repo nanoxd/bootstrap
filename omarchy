@@ -12,7 +12,8 @@ command -v cargo >/dev/null || packages+=(rust)
 command -v just >/dev/null || packages+=(just)
 case "${OMARCHY_PROFILE:-worker}" in
   worker) ;;
-  workstation) packages+=(postgresql-libs) ;;
+  workstation) packages+=(postgresql-libs)
+    packages+=(tmux) ;;
   *) echo "Unknown OMARCHY_PROFILE (worker or workstation)" >&2; exit 1 ;;
 esac
 # Keep direct invocation consistent with make, including the final audit.
@@ -33,7 +34,10 @@ case "${1:-}" in
     if [[ $audit_backend == mise ]]; then
       system_names=()
       for package in "${packages[@]}"; do
-        [[ $package == uv || $package == just ]] || system_names+=("$package")
+        case "$package" in
+          uv|just|github-cli|ripgrep|tmux) continue ;;
+        esac
+        system_names+=("$package")
       done
       /usr/bin/python3 -B mise_audit.py "${system_names[@]}" || failed=1
       /usr/bin/python3 -B mise_tools.py "omarchy-${OMARCHY_PROFILE:-worker}" --audit || failed=1

@@ -4,6 +4,7 @@ brew 'git-delta'
 brew 'gh'
 brew 'forgejo-cli'
 brew 'tig'
+brew 'tmux'
 brew 'lazygit'
 brew 'openssl'
 

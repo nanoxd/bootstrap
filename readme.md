@@ -561,3 +561,9 @@ Mac, unload the old `dev.nanoxd.dot-history` agent and move its plist out of
 This project is heavily inspired by the following projects:
 
 * [@thoughtbot Laptop](https://github.com/thoughtbot/laptop)
+
+Mise provides tmux wherever the editor profile is active, plus gh and
+ripgrep on both Omarchy profiles. Personal Macs use the Amp CLI through
+mise while the desktop beta stays in Homebrew. Amp publishes prerelease
+builds, so update the exact version in provisioning/tools/config.amp.toml
+from `npm view @ampcode/cli version` and verify `amp --version`.
