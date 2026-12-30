@@ -7,6 +7,37 @@ this checkout and reapply it, or `make audit` to report drift. A full install
 can change packages, configuration and services. To update only Python, run
 `make python`. Verify with `make python-audit`.
 
+## Apply changes on a configured machine
+
+From the updated checkout, select the same profile you installed. For
+example, on a personal Mac run the following commands.
+
+```sh
+export BOOTSTRAP_PROFILE=personal
+make plan
+make apply
+make verify
+make audit
+```
+
+The Mac default is `server`. On Omarchy set `OMARCHY_PROFILE=workstation`
+or use the `worker` default. Run `make apply` after pulling or editing
+the manifests. It uses the current checkout and requires mise and an
+active dotfiles deployment. For a new machine use `make install`.
+
+The plan includes full setup resources. Apply is limited to missing software
+and managed dotfiles. It checks package plans before installing, skips clean
+package groups, uses Bundle without upgrades, repairs tool shims and
+refreshes the Fleet drift receipt. Existing global selections win. Removal,
+update or unknown actions in the package plan require review. Apply leaves
+preferences, accounts, repositories, firewall and services to their dedicated
+targets or full setup. It never initiates a cleanup. A failed run may have
+installed some items. Resolve the reported conflict and run it again.
+
+Use `make verify` for shell and runtime checks and `make audit` for the
+offline inventory. Review any remaining drift with `make plan`. A successful
+apply can still report drift in resources outside its scope.
+
 ## Add a command-line tool
 
 Add one line such as `watchexec = "latest"` under `[tools]` in the matching

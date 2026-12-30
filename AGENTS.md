@@ -40,6 +40,7 @@ make install           # Same as above - full installation
 ### Individual Components
 ```bash
 make plan              # Preview mise resources without applying them
+make apply             # Reconcile software and dotfiles on a configured mise host
 make verify            # Verify the deployed dotfiles profile and tools
 make audit             # Read-only local comparison for BOOTSTRAP_PROFILE
 make brew              # Install Homebrew packages from Brewfile
@@ -112,6 +113,11 @@ Preserve native recovery declarations. Rerun the command checks, tool audit
 and profile verification after removal. Routine bootstrap runs do not prune.
 
 ### Adding New Packages
+- **Mise CLI tools**: Add a literal assignment to the appropriate
+  `provisioning/tools/config.{portable,macos,personal,omarchy,workstation}.toml`.
+  Only add command or formula mappings for exceptions. Preserve native
+  recovery entries and mirror any new native packages. Check `make plan`,
+  repeat `make apply` and run `make verify` on authorized pilots.
 Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Mac App Store apps**: Mirror personal Brewfile IDs in `provisioning/appstore/config.toml`. Keep `mas` scoped to the personal install and audits offline.

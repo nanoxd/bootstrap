@@ -166,7 +166,22 @@ dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore:
 dotfiles-verify:
 	@BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py
 
-.PHONY: plan verify
+.PHONY: plan apply verify
+apply:
+ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
+	@echo "make apply requires mise. Use make install for native recovery." >&2; exit 1
+else
+	@HOMEBREW_NO_AUTO_UPDATE=1 /usr/bin/python3 -B mise_packages.py apply
+ifeq ($(shell uname -s),Darwin)
+	@$(MAKE) rust
+	@$(MAKE) cli CLI_STAGE=apps
+else
+	@$(MAKE) runtimes
+	@command -v skl >/dev/null || /usr/bin/python3 -B mise_tools.py skl
+endif
+	@$(MAKE) record-drift
+endif
+
 plan: mise-plan
 ifeq ($(BOOTSTRAP_BACKEND),mise)
 	@/usr/bin/python3 -B mise_tools.py python --dry-run

@@ -118,7 +118,7 @@ def supports_receipts(version):
     return bool(match and tuple(map(int, match.groups())) >= (6, 0, 22))
 
 
-def install(platform, profile, run, dry_run, receipts=False):
+def install(platform, profile, run, dry_run, receipts=False, changes=None):
     def apply(manager, name):
         run(name, ["packages", "apply", "--manager", manager, "--dry-run" if dry_run else "--yes"])
 
@@ -136,11 +136,11 @@ def install(platform, profile, run, dry_run, receipts=False):
             if managed:
                 apply("brew", group)
         except subprocess.CalledProcessError:
-            if filename == "Brewfile" or dry_run:
+            if changes is not None or filename == "Brewfile" or dry_run:
                 raise
             print("Some personal mise packages failed. Retry make brew.", file=sys.stderr)
         # mise can install librsvg without registering its GdkPixbuf SVG loader.
-        if "brew:librsvg" in managed:
+        if "brew:librsvg" in managed and (changes is None or "brew:librsvg" in changes):
             if dry_run:
                 print("brew postinstall librsvg")
             else:
@@ -169,10 +169,12 @@ def install(platform, profile, run, dry_run, receipts=False):
             print(f"Remaining {filename} entries for Homebrew Bundle:")
             print(native)
             continue
-        result = subprocess.run(["brew", "bundle", "--verbose", "--file=-"],
-                                input=native, text=True)
+        bundle = ["brew", "bundle", "--verbose", "--file=-"]
+        if changes is not None:
+            bundle.append("--no-upgrade")
+        result = subprocess.run(bundle, input=native, text=True)
         if result.returncode:
-            if filename == "Brewfile":
+            if changes is not None or filename == "Brewfile":
                 raise subprocess.CalledProcessError(result.returncode, result.args)
             print("Some personal apps failed. Check App Store sign-in and retry make brew.",
                   file=sys.stderr)
@@ -196,7 +198,11 @@ def app_store(mise, action, env):
     def invoke(*args):
         subprocess.run([mise, *args], env=store_env(mise, env), cwd="/", check=True)
 
-    if action == "install":
+    if action == "apply":
+        mise_tools.install("mas", preview=False)
+        if pending(mise, store_env(mise, env)):
+            invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
+    elif action == "install":
         try:
             try:
                 mise_tools.install("mas", preview=False)
@@ -221,6 +227,19 @@ def missing_dotfiles(profile):
         raise ValueError("Unexpected dotfiles checkout symlink")
     files = dotfiles.entries(dotfiles.REPO, dotfiles.HOME, sys.platform, profile)
     return ["~/" + str(p.relative_to(dotfiles.HOME)) for p in dotfiles.check(files)]
+
+
+def pending(mise, env):
+    plan = json.loads(subprocess.check_output(
+        [mise, "bootstrap", "plan", "--unprivileged", "--json"], cwd="/", env=env))
+    changes = set()
+    for row in plan["resources"]:
+        if row["action"] == "noop":
+            continue
+        if row["action"] != "create":
+            raise ValueError("Review package changes with make plan before applying")
+        changes.add(row["id"]["name"])
+    return changes
 
 
 def drift(mise, env, names, profile):
@@ -273,7 +292,7 @@ def record_drift(profile, code):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("drift", "plan", "status", "install", "dry-run"))
+    parser.add_argument("action", choices=("drift", "plan", "status", "apply", "install", "dry-run"))
     parser.add_argument("--record", action="store_true", help="Save the latest drift result for Fleet")
     args = parser.parse_args()
     if args.record and args.action != "drift":
@@ -312,11 +331,25 @@ def execute(args, profile):
         subprocess.run([mise, "bootstrap", *command], cwd="/",
                        env=dict(env, MISE_ENV=group or names), check=True)
 
-    if args.action in ("install", "dry-run"):
+    changes = None
+    if args.action == "apply":
+        import dotfiles
+        if (dotfiles.STATE.is_symlink() or not (dotfiles.STATE / "active").is_file()
+                or not dotfiles.REPO.is_dir()):
+            raise ValueError("Run make install or finish dotfile migration before make apply")
+        # Reject foreign links and conflicting local files before installing software.
+        missing = missing_dotfiles(profile)
+        preview = package_env(sys.platform, profile, path, preview=True)
+        changes = pending(mise, dict(env, MISE_ENV=preview))
+        if missing:
+            dotfiles.main("dotfiles")
+
+    if args.action in ("install", "dry-run", "apply"):
         receipts = (sys.platform == "darwin" and
                     supported_version(version, (2026, 12, 21)) and
                     supports_receipts(subprocess.check_output(["brew", "--version"], text=True)))
-        install(sys.platform, profile, run, args.action == "dry-run", receipts)
+        if changes is None or changes:
+            install(sys.platform, profile, run, args.action == "dry-run", receipts, changes)
     elif args.action == "plan":
         run(None, ["plan", "--unprivileged"])
     else:
@@ -338,7 +371,10 @@ def execute(args, profile):
             print(f"Bootstrap {section} defaults", flush=True)
             subprocess.run([mise, "bootstrap", "status"], cwd="/", check=True,
                            env=dict(env, MISE_CONFIG_DIR=str(ROOT / section), MISE_ENV=",".join(modules)))
-    if sys.platform == "darwin" and args.action == "install":
+    if args.action == "apply" and "python" in mise_tools.missing_tools(profile):
+        import python_runtime
+        python_runtime.install()
+    if sys.platform == "darwin" and args.action in ("install", "apply"):
         mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":
         if args.action in ("plan", "dry-run"):
