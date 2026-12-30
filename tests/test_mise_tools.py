@@ -37,12 +37,16 @@ print(json.dumps(tools))' ;;
   bootstrap)
     if test -z "$MISE_ENV"; then
       MISE_ENV=$(sed -n 's/ = .*//p' "$MISE_CONFIG_DIR/config.toml" | paste -sd, -)
+    else
+      MISE_ENV=$(for module in $(echo "$MISE_ENV" | tr , ' '); do
+        sed -n 's/ = .*//p' "$MISE_CONFIG_DIR/config.$module.toml" || exit 1
+      done | sed 's/"//g;s/^cargo://;s|^github:nanoxd/skl$|skl|' | paste -sd, -)
     fi
     echo "$* $MISE_ENV" >> "$HOME/calls"
     test "$FAIL" != yes || exit 5
     test "$4" != --dry-run || exit 0
     for name in $(echo "$MISE_ENV" | tr , ' '); do
-      test -f "$MISE_CONFIG_DIR/config.$name.toml" || test -f "$MISE_CONFIG_DIR/config.toml"
+      test -n "$name"
       mkdir -p "$HOME/.local/share/mise/shims"
       ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$name"
     done ;;

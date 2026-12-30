@@ -11,8 +11,6 @@ import tempfile
 from mise_shims import ensure_shims
 
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
-RUST = ("cargo:cargo-whatfeatures", "cargo:proximity-sort")
-SKL = "github:nanoxd/skl"
 
 
 def profile_defaults(group):
@@ -29,28 +27,29 @@ def profile_defaults(group):
     return defaults
 
 
-PORTABLE = profile_defaults("portable")
-MAC_DEFAULTS = {**PORTABLE, **profile_defaults("macos"), **profile_defaults("shell")}
-DEFAULTS = {**MAC_DEFAULTS, **profile_defaults("runtimes")}
-FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
-MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go", SKL)}
-PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp"}
-TOOLS = {
-    "portable": PORTABLE,
-    "developer": (*MAC_DEVELOPER.values(), "node"),
-    "opencode": ("opencode",),
-    "xcodes": ("xcodes",),
-    "python": ("python",),
-    "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
-    "arbitre": ("arbitre",), "bun": ("bun",), "mas": ("mas",), "skl": (SKL,),
+SHARED = ("portable", "gh", "ripgrep")
+MAC = (*SHARED, "macos", "shell", "tmux", "xcodes", "go", "skl")
+BASE = ("node", "bun", "opencode")
+SERVER = (*MAC, *BASE, "arbitre")
+WORKSTATION = ("java", "go", "tmux")
+MODULES = {
+    "developer": (*MAC, "node"),
+    "server": SERVER,
+    "personal": (*SERVER, "tuist", "amp"),
+    "omarchy-worker": (*SHARED, *BASE),
+    "omarchy-workstation": (*SHARED, *BASE, *WORKSTATION),
+    "worker": ("node",), "workstation": ("node", *WORKSTATION),
+    "rust": ("cargo-whatfeatures", "proximity-sort"),
+    **{name: (name,) for name in ("portable", "opencode", "xcodes", "python",
+                                   "arbitre", "bun", "mas", "skl")},
 }
-
-# One tool phase per machine. The standalone groups remain available for recovery.
-TOOLS["server"] = (*TOOLS["developer"], "arbitre", "bun", "opencode")
-TOOLS["personal"] = (*TOOLS["server"], "tuist", *PERSONAL_FORMULAE.values())
-TOOLS["workstation"] = (*TOOLS["workstation"], "tmux")
-for role in ("worker", "workstation"):
-    TOOLS["omarchy-" + role] = (*PORTABLE, "gh", "ripgrep", *TOOLS[role], "bun", "opencode")
+DECLARATIONS = {name: profile_defaults(name) for name in set().union(*MODULES.values())}
+TOOLS = {profile: {tool: row for name in modules for tool, row in DECLARATIONS[name].items()}
+         for profile, modules in MODULES.items()}
+RUST = tuple(TOOLS["rust"])
+FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
+MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for name in MAC for tool in DECLARATIONS[name]}
+PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp"}
 
 
 def executable(tool):
@@ -87,7 +86,7 @@ def install(profile, preview, directory=None):
         target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
-        content = DEFAULTS.get(tool) or (CONFIG / f"config.{name}.toml").read_bytes()
+        content = TOOLS[profile][tool]
         defaults[name] = (target, content)
 
     if missing:
@@ -96,7 +95,7 @@ def install(profile, preview, directory=None):
     if defaults:
         # Limit bootstrap to the missing tools, without loading other user hooks.
         env = dict(os.environ, MISE_CONFIG_DIR=str(CONFIG), MISE_SYSTEM_CONFIG_DIR="/dev/null",
-                   MISE_AUTO_ENV="false", MISE_ENV=",".join(defaults))
+                   MISE_AUTO_ENV="false", MISE_ENV=",".join(MODULES[profile]))
         for key in ("MISE_GLOBAL_CONFIG_FILE", "MISE_CONFIG_FILE"):
             env.pop(key, None)
         command = ["mise", "bootstrap", "--only", "tools", "--dry-run" if preview else "--yes"]
@@ -104,7 +103,9 @@ def install(profile, preview, directory=None):
             # Omarchy already requires mise, even without bootstrap support.
             command = ["mise", "install", *(["--dry-run"] if preview else [])]
         with tempfile.TemporaryDirectory() as scratch:
-            if profile not in ("mas", "rust", "arbitre", "skl"):
+            # On fresh hosts let mise compose the checked-in environments.
+            # For partial installs isolate just the missing declarations.
+            if len(defaults) != len(TOOLS[profile]):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]
