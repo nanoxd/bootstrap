@@ -73,7 +73,13 @@ fi
         base = {".config/fish/config.fish", ".config/settings"}
         self.assertEqual(paths("linux", "worker"), base)
         self.assertEqual(paths("linux", "workstation"), base | {".editor"})
-        base.update({".aws/config", ".pi/file"})
+        (self.repo / "deploy/config.editor.toml").write_text(
+            '[dotfiles]\n"~/.starship" = { source = "~/.dotfiles/config/settings", mode = "symlink" }\n')
+        self.assertIn(".starship", paths("linux", "workstation"))
+        (self.home / ".bootstrap-dotfiles").mkdir()
+        (self.home / ".bootstrap-dotfiles/omarchy-editors").touch()
+        self.assertEqual(paths("linux", "workstation"), base | {".editor"})
+        base.update({".aws/config", ".pi/file", ".starship"})
         self.assertEqual(paths("darwin", "server"), base)
         self.assertEqual(paths("darwin", "personal"), base | {"Library/App Support/test"})
 

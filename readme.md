@@ -620,3 +620,11 @@ the first install. Homebrew retains all three for native recovery.
 Signing defaults use mise Git settings scoped to `~/.gitconfig.local`.
 The signing script supplies machine-specific paths. Shell activation stays
 in the managed dotfiles because noninteractive Fish needs shim-only mode.
+
+### Keeping Omarchy editor settings
+
+On an existing workstation where Omarchy maintains Neovim, tmux and Starship,
+create `~/.bootstrap-dotfiles/omarchy-editors` before the first deployment.
+This selects the shared, Omarchy, workstation and GUI layers while leaving the
+editor layer with Omarchy. Removing the marker restores the normal conflict
+checks. Existing files alone never disable a layer.

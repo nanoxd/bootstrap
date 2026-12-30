@@ -16,7 +16,7 @@ ROOTS = {HOME / ("." + name): REPO / name for name in ("config", "aws", "pi")}
 
 
 def mise(*args, home=HOME, names=None, capture=False):
-    names = names or environments(sys.platform, selected_profile())
+    names = names or environments(sys.platform, selected_profile(), home)
     # Keep receipts ephemeral: changing profiles must not prune existing links.
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(PATH=os.environ["PATH"], HOME=str(home), MISE_CONFIG_DIR=str(home / ".dotfiles/deploy"),
@@ -35,7 +35,7 @@ LITERAL = re.compile(
 
 
 def entries(repo, home, platform, profile):
-    names = environments(platform, profile)
+    names = environments(platform, profile, home)
     deploy = repo / "deploy"
     allowed = {"config.toml"} | {f"config.{n}.toml" for n in
                                  ("macos", "omarchy", "personal", "workstation", "editor", "gui")}

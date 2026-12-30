@@ -16,9 +16,12 @@ def layers(platform, profile):
     raise ValueError(f"Invalid {platform} profile: {profile}")
 
 
-def environments(platform, profile):
+def environments(platform, profile, home):
     names = layers(platform, profile)
-    if platform == "darwin" or profile == "workstation":
+    # Omarchy may already own the whole editor layer. Never infer an opt-out
+    # from a conflicting file, which would hide drift on an enrolled machine.
+    if platform == "darwin" or (profile == "workstation" and not
+                                (home / ".bootstrap-dotfiles/omarchy-editors").is_file()):
         names += ("editor",)
     if profile in ("personal", "workstation"):
         names += ("gui",)
