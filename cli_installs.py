@@ -55,13 +55,16 @@ T3 = Installer("t3-code", "apps", "/Applications/T3 Code (Nightly).app",
                personal=True)
 
 
-def t3_install(preview=False):
+def t3_env():
     arch = {"arm64": "arm64", "x86_64": "x64"}[os.uname().machine]
     config = Path(__file__).resolve().parent / "provisioning/t3"
-    env = dict(PATH=os.environ["PATH"], HOME=str(Path.home()), MISE_CONFIG_DIR=str(config),
-               MISE_ENV=arch, MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false")
+    return dict(PATH=os.environ["PATH"], HOME=str(Path.home()), MISE_CONFIG_DIR=str(config),
+                MISE_ENV=arch, MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false")
+
+
+def t3_install(preview=False):
     subprocess.run([*T3.command, "--dry-run" if preview else "--yes"],
-                   cwd="/", env=env, check=True)
+                   cwd="/", env=t3_env(), check=True)
 
 
 # Early dependencies must work before dotfiles, Brewfile packages, and cargo-gc.

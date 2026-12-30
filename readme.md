@@ -246,6 +246,15 @@ individually. TSV inventories and custom `DEV_DIR` destinations use individual
 clones from the start. Use `./repos plan` for a preview. Native recovery
 uses the same inventory with recursive Git clones.
 
+### Check for drift
+
+Run `/usr/bin/python3 -B mise_packages.py drift` for one JSON object containing
+native mise plans for packages and the Mac firewall or Linux services.
+Personal Macs include App Store apps and a missing T3 Code Nightly bundle.
+Exit 0 means no changes, 2 means changes, and 1 means unknown state or an
+error. Use the script directly to preserve these codes. Keep using `make plan`
+and `make verify` for tools, dotfiles and other resources outside this check.
+
 ### Preview package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration

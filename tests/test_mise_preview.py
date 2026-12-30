@@ -340,3 +340,28 @@ mise_packages.main()
             keg.mkdir(parents=True)
             self.assertEqual(preview.openssl_env(directory), "openssl-4")
             self.assertIn("brew:openssl@4", packages("macos,openssl-4"))
+
+    def test_drift_preserves_both_scopes_and_prioritizes_errors(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as directory:
+            mise = Path(directory) / "mise"
+            mise.write_text("""#!/bin/sh
+test "$*" = "bootstrap plan --unprivileged --json --detailed-exitcode" || exit 5
+printf '{"scope":"%s"}' "$MISE_ENV"
+case "$MISE_ENV" in
+  omarchy) exit "$PACKAGES" ;;
+  services) exit "$SERVICES" ;;
+  *) exit 5 ;;
+esac
+""")
+            mise.chmod(0o755)
+            for packages_code, services_code, expected in ((0, 0, 0), (2, 0, 2), (0, 2, 2),
+                                                           (1, 2, 1), (2, 1, 1)):
+                out = io.StringIO()
+                env = dict(PACKAGES=str(packages_code), SERVICES=str(services_code))
+                with patch("sys.platform", "linux"), contextlib.redirect_stdout(out):
+                    result = preview.drift(mise, env, "omarchy", "worker")
+                self.assertEqual(result, expected)
+                self.assertEqual(json.loads(out.getvalue()), {
+                    "packages": {"scope": "omarchy"}, "services": {"scope": "services"}})

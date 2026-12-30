@@ -1,6 +1,7 @@
 """Preview packages or install the selected profile with mise."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -184,19 +185,23 @@ def tool_binary(mise, name):
     return None
 
 
-def app_store(mise, action, env):
+def store_env(mise, env):
     # Packages normally run before tools. Resolve mas first on a fresh Mac.
     config = ROOT / "appstore"
     env = dict(env, MISE_CONFIG_DIR=str(config), HOME=str(Path.home()))
     if not Path("/Applications/2Do.app").is_dir():
         env["MISE_ENV"] = "store-2do"
 
+    # Resolve the global shim outside the isolated package environment.
+    binary = tool_binary(mise, "mas")
+    if binary:
+        env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
+    return env
+
+
+def app_store(mise, action, env):
     def invoke(*args):
-        # The isolated package environment cannot resolve a global mise shim.
-        binary = tool_binary(mise, "mas")
-        if binary:
-            env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
-        subprocess.run([mise, *args], env=env, cwd="/", check=True)
+        subprocess.run([mise, *args], env=store_env(mise, env), cwd="/", check=True)
 
     if action == "install":
         try:
@@ -215,16 +220,39 @@ def app_store(mise, action, env):
         invoke("bootstrap", "status")
 
 
+def drift(mise, env, names, profile):
+    section = "services" if sys.platform == "linux" else "firewall"
+    scopes = {"packages": dict(env, MISE_ENV=names),
+              section: dict(env, MISE_CONFIG_DIR=str(ROOT / "resources"), MISE_ENV=section)}
+    if sys.platform == "darwin" and profile == "personal":
+        from cli_installs import T3, t3_env
+        scopes["appstore"] = store_env(mise, env)
+        if not T3.installed():
+            scopes["t3"] = t3_env()
+    plans = {}
+    code = 0
+    for name, settings in scopes.items():
+        result = subprocess.run([mise, "bootstrap", "plan", "--unprivileged", "--json",
+                                 "--detailed-exitcode"], env=settings, cwd="/", stdout=subprocess.PIPE)
+        if result.returncode not in (0, 2):
+            code = 1
+        elif result.returncode == 2 and not code:
+            code = 2
+        plans[name] = json.loads(result.stdout) if result.stdout else None
+    print(json.dumps(plans))
+    return code
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("plan", "status", "install", "dry-run"))
+    parser.add_argument("action", choices=("drift", "plan", "status", "install", "dry-run"))
     args = parser.parse_args()
     path = os.environ["PATH"]
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
                                (".local/share/mise/shims", ".local/bin", ".cargo/bin"))
     profile = selected_profile()
-    names = package_env(sys.platform, profile, path, args.action in ("plan", "status"))
+    names = package_env(sys.platform, profile, path, args.action in ("drift", "plan", "status"))
     mise = shutil.which("mise", path=path)
     if not mise:
         parser.error("Install mise 2026.12.15 or newer")
@@ -234,6 +262,9 @@ def main():
     version = subprocess.check_output([mise, "--version"], cwd="/", env=env, text=True)
     if not supported_version(version):
         parser.error("Install mise 2026.12.15 or newer")
+
+    if args.action == "drift":
+        return drift(mise, env, names, profile)
 
     def run(group, command):
         subprocess.run([mise, "bootstrap", *command], cwd="/",
