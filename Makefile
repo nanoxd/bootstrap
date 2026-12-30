@@ -34,6 +34,11 @@ update:
 	git pull --ff-only
 	$(MAKE) install
 
+.PHONY: opencode
+opencode:
+	/usr/bin/python3 -B mise_tools.py opencode
+	/usr/bin/python3 -B mise_tools.py opencode --audit
+
 bun:
 	/usr/bin/python3 -B bun_runtime.py install
 

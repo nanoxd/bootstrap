@@ -73,6 +73,7 @@ esac
                 call, = self.log.read_text().splitlines()
                 self.assertTrue(call.startswith("bootstrap --only tools --dry-run "))
                 names = set(call.split()[-1].replace('"', '').split(","))
+                self.assertIn("opencode", names)
                 self.assertFalse(include - names)
                 self.assertFalse(exclude & names)
                 self.assertFalse(self.config.exists())

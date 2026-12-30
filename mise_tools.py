@@ -37,6 +37,7 @@ MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for tool in (*MAC_DEFAULTS, "go"
 TOOLS = {
     "portable": PORTABLE,
     "developer": (*MAC_DEVELOPER.values(), "node"),
+    "opencode": ("opencode",),
     "xcodes": ("xcodes",),
     "python": ("python",),
     "rust": RUST, "worker": ("node",), "workstation": ("node", "java", "go"),
@@ -44,10 +45,10 @@ TOOLS = {
 }
 
 # One tool phase per machine. The standalone groups remain available for recovery.
-TOOLS["server"] = (*TOOLS["developer"], "arbitre", "bun")
+TOOLS["server"] = (*TOOLS["developer"], "arbitre", "bun", "opencode")
 TOOLS["personal"] = (*TOOLS["server"], "tuist")
 for role in ("worker", "workstation"):
-    TOOLS["omarchy-" + role] = (*PORTABLE, *TOOLS[role], "bun")
+    TOOLS["omarchy-" + role] = (*PORTABLE, *TOOLS[role], "bun", "opencode")
 
 
 def executable(tool):

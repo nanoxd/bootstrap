@@ -132,7 +132,7 @@ make fish-plugins
 
 fancy_echo "Installing mise runtimes ..."
 (cd "$HOME" && mise install)
-if [ "${PACKAGE_BACKEND:-mise}" = mise ]; then make bun-audit; else make bun; fi
+if [ "${PACKAGE_BACKEND:-mise}" = mise ]; then make bun-audit; else make bun opencode; fi
 
 make cli CLI_STAGE=tools
 make python

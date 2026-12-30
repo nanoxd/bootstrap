@@ -52,8 +52,9 @@ Run `make python-audit` to check both commands from a clean login PATH.
 
 ## Developer tools
 
-Each machine profile batches its missing developer tools and Bun into one
-`mise bootstrap --only tools` run. Early Xcodes, Python login integration,
+Each machine profile batches its missing developer tools, OpenCode and Bun into one
+`mise bootstrap --only tools` run. Use `make opencode` for just the OpenCode CLI on macOS or Omarchy. Existing mise pins are preserved.
+Early Xcodes, Python login integration,
 Rust utilities and App Store sign-in keep separate steps.
 
 Both Mac and Omarchy profiles use the portable defaults for uv (including
