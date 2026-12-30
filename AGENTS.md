@@ -126,7 +126,7 @@ the offline audit read the same entries. Keep guarded apps, third-party taps
 and packages with installer scripts in both native and mise manifests.
 
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
-- **Mac App Store apps**: Mirror personal Brewfile IDs in `provisioning/appstore/config.toml`. Keep `mas` scoped to the personal install and audits offline.
+- **Mac App Store apps**: Declare IDs once in `provisioning/appstore/config.toml` with the app name in the trailing comment. Keep `mas` scoped to the personal install and audits offline.
 - **Standalone app bundles**: Prefer [macos-app](https://mise.jdx.dev/bootstrap/packages/macos-app.html) for stable versioned downloads with verified SHA-256 checksums. Preserve vendor identity checks when a signed feed supplies changing URLs, as with Muse.
 - **Rust tools**: Prefer a Homebrew formula in `Brewfile`. If `brew info <name>` finds nothing, mirror the crate in `Cargofile`, `mise_tools.py` and `provisioning/tools/`.
 - **Standalone installers**: Add an `Installer` entry to `cli_installs.py` so `make cli` and `make audit` use the same target. Use the early stage only for prerequisites of dotfile linking. Keep app-specific verification in a dedicated helper when needed.

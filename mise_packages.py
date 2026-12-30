@@ -13,6 +13,7 @@ import tempfile
 import time
 
 import mise_tools
+import recovery
 from profiles import configuration, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
@@ -91,6 +92,10 @@ def brewfile(filename, root=Path(".")):
     directive = (f'File.read(File.join(__dir__, "provisioning/packages/config.{group}.toml"))'
                  f'.scan(/{RECEIPT_CASK}/) {{ |name| cask name.first }}')
     source = (root / filename).read_text()
+    if "Recovery.store(self)" in source:
+        rows = [f"mas '{name}', id: {key}" + (f" unless File.directory?('{guard}')" if guard else "")
+                for key, (name, guard) in recovery.store_apps().items()]
+        source = source.replace('require_relative "recovery"\nRecovery.store(self)', "\n".join(rows))
     if directive not in source:
         return source
     return source.replace(directive, "\n".join(f"cask '{name}'" for name in receipt_casks(group)))

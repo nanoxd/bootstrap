@@ -134,7 +134,9 @@ class PreviewTests(unittest.TestCase):
             self.assertCountEqual(actual, set(expected) - set(guards))
 
     def test_personal_store_ids_and_standalone_guard(self):
-        source = (ROOT / "Brewfile.personal").read_text()
+        source = preview.brewfile("Brewfile.personal", ROOT)
+        self.assertIn("mas '2Do', id: 477670270 unless File.directory?('/Applications/2Do.app')", source)
+        self.assertIn("mas 'TestFlight', id: 899247664", source)
         apps = (ROOT / "provisioning/appstore/config.toml").read_text()
         self.assertCountEqual(re.findall(r"^mas '[^']+', id: (\d+)", source, re.M),
                               re.findall(r'^"mas:(\d+)"', apps, re.M))
