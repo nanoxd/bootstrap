@@ -3,7 +3,36 @@
 set -e
 
 agent_config_dir="${AGENT_CONFIG_DIR:-$HOME/dev/agent-config}"
-for tool in git gh uv; do
+case "$agent_config_dir" in /*) ;; *) agent_config_dir="$PWD/$agent_config_dir" ;; esac
+installer="$agent_config_dir/agent-config"
+
+prepare_installer() {
+  # The launcher checks the binary against the committed native tree.
+  if [ ! -x "$installer" ]; then
+    echo "Missing native launcher. Update agent-config with make agent-config before syncing." >&2
+    exit 1
+  fi
+  if ! help=$("$installer" --help 2>/dev/null); then
+    "$(dirname "$0")/blood-build" "$agent_config_dir" native/package.blood >/dev/null
+    help=$("$installer" --help)
+  fi
+}
+
+# Preflight before skl can remove links. Do not update the checkout or
+# apply preferences when the owner asked only for mirrors.
+if [ "$#" -eq 1 ] && [ "$1" = --prepare-skills ]; then
+  prepare_installer
+  printf '%s\n' "$help" | grep -Eq '^[[:space:]]*--skills-only([[:space:]]|$)' || {
+    echo "Update agent-config to a version supporting --skills-only before syncing." >&2
+    exit 1
+  }
+  exit 0
+elif [ "$#" -ne 0 ]; then
+  echo 'Usage: agent-config [--prepare-skills]' >&2
+  exit 2
+fi
+
+for tool in git gh; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     printf 'Missing required command: %s\n' "$tool" >&2
     exit 1
@@ -11,7 +40,6 @@ for tool in git gh uv; do
 done
 
 if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
-  case "$agent_config_dir" in /*) ;; *) agent_config_dir="$PWD/$agent_config_dir" ;; esac
   if [ -e "$agent_config_dir" ]; then
     git -C "$agent_config_dir" symbolic-ref -q HEAD >/dev/null || {
       echo "Expected a checked-out branch in $agent_config_dir" >&2
@@ -36,11 +64,13 @@ else
     printf 'Not a Git checkout: %s\n' "$agent_config_dir" >&2
     exit 1
   fi
-  if [ -n "$(git -C "$agent_config_dir" status --porcelain)" ]; then
+  changes=$(git -C "$agent_config_dir" status --porcelain)
+  if [ -n "$changes" ]; then
     printf 'Commit or stash changes in %s before updating agent configuration.\n' "$agent_config_dir" >&2
     exit 1
   fi
   git -C "$agent_config_dir" pull --ff-only
 fi
 
-uv run "$agent_config_dir/install.py" --apply
+prepare_installer
+exec "$installer" --apply

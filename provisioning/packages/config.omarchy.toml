@@ -1,5 +1,11 @@
 [bootstrap.packages]
 "pacman:base-devel" = {}
+"pacman:clang" = {}
+"pacman:curl" = {}
+"pacman:json-c" = {}
+"pacman:openssl" = {}
+"pacman:sqlite" = {}
+"pacman:zlib" = {}
 "pacman:git" = {}
 "pacman:github-cli" = { env = "native" }
 "pacman:mise-bin" = {}

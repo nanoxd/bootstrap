@@ -11,7 +11,8 @@ from repo_manifest import repositories
 
 def main():
     home = Path.home()
-    root = Path(os.getenv("DEV_DIR", home / "dev")) / "t3-fleet"
+    root = Path(os.getenv("DEV_DIR", home / "dev")).absolute() / "t3-fleet"
+    bootstrap = Path(__file__).resolve().parent
     try:
         url = repositories().get("t3-fleet")
     except (OSError, ValueError) as error:
@@ -22,11 +23,11 @@ def main():
     if not os.path.lexists(root):
         root.parent.mkdir(parents=True, exist_ok=True)
         if os.getenv("BOOTSTRAP_BACKEND", "mise") == "mise":
-            subprocess.run([Path(__file__).resolve().with_name("mise-bootstrap"), "repos", "apply", "--yes"],
+            subprocess.run([bootstrap / "mise-bootstrap", "repos", "apply", "--yes"],
                            env=dict(os.environ, REPO_TARGET=str(root), REPO_URL=url), check=True)
         else:
             subprocess.run(["git", "clone", "--", url, str(root)], check=True)
-    if not (root / ".git").exists() or not (root / "install.py").is_file():
+    if not (root / ".git").is_dir():
         sys.exit(f"Expected a Fleet checkout at {root}")
     origin = subprocess.check_output(["git", "config", "--get", "remote.origin.url"],
                                      cwd=root, text=True).strip()
@@ -39,9 +40,24 @@ def main():
     cli = shutil.which("t3", path=env["PATH"])
     if cli:
         env.setdefault("FLEET_CLI", cli)
-    result = subprocess.run([sys.executable, "install.py"], cwd=root, env=env,
+    provision = root / "provision"
+    build = subprocess.run([bootstrap / "blood-build", provision], cwd=root, env=env,
+                           stdout=subprocess.PIPE, text=True)
+    if build.returncode:
+        sys.exit(build.returncode)
+    # The fresh install builds the collector before publishing compiler links.
+    compiler = build.stdout.removesuffix("\n")
+    if not os.path.isabs(compiler) or "\n" in compiler or os.pathsep in compiler:
+        sys.exit("Invalid Blood compiler path returned by the build.")
+    env["PATH"] = compiler + os.pathsep + env["PATH"]
+    env.pop("BLOOD_TOOLCHAIN", None)
+    env["BLOOD_TOOLCHAIN_AUTO"] = "0"
+    installer = provision / "fleet-install"
+    if not installer.is_file() or not os.access(installer, os.X_OK):
+        sys.exit("Fleet build did not produce provision/fleet-install.")
+    result = subprocess.run([installer, "--apply"], cwd=root, env=env,
                             stderr=subprocess.PIPE, text=True)
-    if result.returncode == 1 and result.stderr.strip() == "Unrecognized fleet host":
+    if result.returncode == 1 and result.stderr.strip() == "Unrecognized Fleet host or platform":
         print("Skipping Fleet on this unrecognized host.")
         return
     sys.stderr.write(result.stderr)

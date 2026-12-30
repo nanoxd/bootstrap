@@ -436,15 +436,17 @@ Full setup warns and continues with Rust and simulator setup if skills fail.
 It initializes the machine profile once. Use `skl profile set personal`
 or `skl profile set server` to change it later.
 
-The skills target also works on Linux with Git, tar, uv, the
+The skills target also works on Linux with Git, tar, the
 [skl release](https://github.com/nanoxd/skl/releases), the dotfiles manifest
 and lock in `~/.config/skl`, and a current agent-config checkout in
-`~/dev/agent-config`. Run only `make skills` there. Linux uses `--locked`
+`~/dev/agent-config`. The [native installer](#agent-preferences) builds on
+first use. Run only `make skills` there. Linux uses `--locked`
 by default. Use `make skills SKL_SYNC_FLAGS=--locked` on a Mac with cached
 app exports to keep pins fixed. A fresh Mac needs a normal sync with Xcode
 ready to export its skills.
 
-Before the first sync on an existing machine, preview `uv run ~/dev/agent-config/install.py --skills-only --adopt-mirrors`.
+Before the first sync on an existing machine, preview
+`~/dev/agent-config/agent-config --skills-only --adopt-mirrors`.
 Add `--apply` only after reviewing which provider links will be managed and pruned.
 
 On a machine with existing manual skills, inspect `skl doctor` and preview
@@ -509,16 +511,21 @@ to `/Applications`. Existing copies are left to Muse’s own updater.
 
 ### T3 Fleet
 
-Both profiles run `make t3-fleet` after simulator setup. The target reads the
+Both Mac profiles run `make t3-fleet` after simulator setup. Omarchy runs
+it after checking the T3 CLI. Bootstrap uses its shared Python reader for the
 `t3-fleet` entry from the private agent-config repository manifest. It clones
 only that entry if missing and reuses an existing checkout with the same origin
 without pulling. After updating the checkout, rerun the target.
 
-Fleet's installer selects the collector or hub by hostname, installs its
-LaunchAgent and writes `~/.local/bin/fleet-feedback`. Hosts unknown to Fleet
-and manifests without a Fleet entry skip installation. Set `FLEET_CLI` to
-override the detected T3 executable. Run the target again after installing
-T3 if its CLI wasn't available during setup.
+Bootstrap runs `provision/build.sh` and then `provision/fleet-install --apply`.
+Fleet selects the hub or collector by hostname, installs the launchd or
+systemd jobs and writes `~/.local/bin/fleet-feedback`. Set `FLEET_CLI` to
+override the detected T3 executable. A missing manifest entry skips the
+build. An unregistered host skips installation. Other errors stop setup.
+
+Use `provision/fleet-install` without flags in a built Fleet checkout to
+preview the plan. A full Fleet install still runs Python release checks
+and, on Macs, separate Python maintenance tools.
 
 ### Agent preferences
 
@@ -527,6 +534,25 @@ After GitHub authentication, bootstrap clones or updates the private
 shared instructions and merges portable preferences while preserving local
 settings. Existing files are backed up by its installer. Override the checkout
 location with `AGENT_CONFIG_DIR` or rerun this step with `make agent-config`.
+
+Bootstrap runs the native launcher with `--apply`. It leaves T3 preferences
+alone. The launcher checks the committed installer sources, so a settings
+edit can reuse the build. If the build is missing or stale, bootstrap runs
+the checkout's `build.sh`. A failed build stops before applying changes.
+Update old checkouts that only have `install.py`.
+
+### Building the native installers
+
+Both installers use Clang and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28).
+[The build helper](blood-build) looks for a matching compiler first. On
+Apple Silicon and Linux x86-64 or ARM64, it can download the pinned release
+and verify its SHA-256 before extracting it under `~/.blood/toolchains`.
+It leaves the default compiler alone. Fleet manages its own command links.
+An existing `fleet-run` reserves capacity for the build.
+
+The first build also fetches locked dependencies. Set `BLOOD_OFFLINE=1`
+once the compiler and packages are cached. This setting applies to Blood.
+Git updates and skill downloads still need their usual access.
 
 ### Git commit signing
 

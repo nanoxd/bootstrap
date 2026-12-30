@@ -1,0 +1,88 @@
+#!/bin/bash
+# Both checkouts build before Fleet is installed. Leave the user's default
+# alone. Only the selected bin directory goes to stdout for Fleet's later builds.
+set -eu
+dir=$1
+manifest="$dir/${2:-package.blood}"
+test -x "$dir/build.sh" && test -f "$manifest" || {
+  echo "Missing native build in $dir. Update the checkout first." >&2
+  exit 1
+}
+version=$(sed -n 's/^[[:space:]]*toolchain: "\([0-9.]*\)"[[:space:]]*$/\1/p' "$manifest")
+case "$version" in
+  0.0.28) ;;
+  *) echo "Unsupported Blood pin in $manifest. Update bootstrap." >&2; exit 1 ;;
+esac
+unset BLOOD_TOOLCHAIN
+export BLOOD_TOOLCHAIN_AUTO=0
+chains="$HOME/.blood/toolchains"
+target="$chains/v$version"
+
+matches() {
+  local report
+  report=$(cd / && "$1" --version 2>/dev/null) || return 1
+  case "$report" in "blood $version"|"blood $version "*) return 0 ;; *) return 1 ;; esac
+}
+
+# Only fetch a release after checking the package pin. Publish the complete
+# archive beside other managed toolchains, never over an existing installation.
+install_compiler() (
+  set -eu
+  umask 077
+  if [ "${BLOOD_OFFLINE:-0}" = 1 ]; then
+    echo "Blood $version is required for this build (offline)." >&2
+    exit 1
+  fi
+  case "$(uname -sm)" in
+    "Darwin arm64") host=macos-arm64; sha=67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1 ;;
+    "Linux x86_64") host=linux-x86_64; sha=6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b ;;
+    "Linux aarch64") host=linux-arm64; sha=657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce ;;
+    *) echo "No Blood $version release for $(uname -sm)." >&2; exit 1 ;;
+  esac
+  if [ -L "$HOME/.blood" ] || [ -L "$chains" ]; then
+    echo "Refusing to download into a redirected Blood directory." >&2
+    exit 1
+  fi
+  mkdir -p "$chains"
+  stage=$(mktemp -d "$chains/.bootstrap.XXXXXXXX")
+  trap 'find "$stage" -depth -delete' EXIT
+  archive="blood-$version-$host.tar.gz"
+  curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 180 \
+    "https://github.com/anomalyco/blood/releases/download/v$version/$archive" -o "$stage/$archive"
+  if command -v sha256sum >/dev/null; then
+    actual=$(sha256sum < "$stage/$archive")
+  else
+    actual=$(shasum -a 256 < "$stage/$archive")
+  fi
+  if [ "${actual%% *}" != "$sha" ]; then
+    echo "Checksum mismatch for $archive." >&2
+    exit 1
+  fi
+  mkdir "$stage/v$version"
+  tar -xzf "$stage/$archive" -C "$stage/v$version"
+  matches "$stage/v$version/blood"
+  mv -n "$stage/v$version" "$chains/"
+)
+
+bin="$target"
+if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+  candidate=$(command -v blood || :)
+  for compiler in "$candidate" "$HOME/.blood/bin/blood" "$HOME/.local/blood/blood" "$HOME/.blood/blood"; do
+    if [[ "$compiler" = /* ]] && matches "$compiler"; then
+      bin=${compiler%/*}
+      break
+    fi
+  done
+  if [ "$bin" = "$target" ]; then install_compiler; fi
+fi
+if [ -L "$target" ] || ! matches "$bin/blood"; then
+  echo "Expected Blood $version in $bin. Check the existing installation." >&2
+  exit 1
+fi
+export PATH="$bin:$PATH"
+if [ -x "$HOME/.local/bin/fleet-run" ] && [ -z "${FLEET_JOB:-}" ]; then
+  "$HOME/.local/bin/fleet-run" --class focused -- "$dir/build.sh" >&2
+else
+  "$dir/build.sh" >&2
+fi
+printf '%s\n' "$bin"

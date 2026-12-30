@@ -93,27 +93,45 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         self.assertFalse(self.log.exists())
 
     @unittest.skipUnless(shutil.which("mise"), "mise integration")
-    @unittest.skipUnless(shutil.which("mise"), "mise integration")
     def test_agent_config_fast_forwards_but_never_applies_a_dirty_tree(self):
         source = self.home / "source"
         target = self.home / "dev/agent-config"
         self.tool("gh", "echo https")
-        self.tool("uv", 'echo applied >> "$HOME/calls"')
+        self.tool("uv", "exit 89")
+        self.tool("blood", "echo 'blood 0.0.28'")
+        self.env["BLOOD_OFFLINE"] = "1"
         self.execute("git", "init", "-q", str(source)).check_returncode()
         self.execute("git", "config", "--global", f"url.{source}.insteadOf",
                      "https://github.com/nanoxd/agent-config.git").check_returncode()
+        (source / "native").mkdir()
+        (source / "native/package.blood").write_text('Package {\n    toolchain: "0.0.28"\n}\n')
+        launcher = source / "agent-config"
+        launcher.write_text("""#!/bin/sh
+set -e
+cd "$(dirname "$0")"
+cmp -s native/version .git/built || exit 1
+case "$*" in
+  --help) echo '--skills-only' ;;
+  --apply) cat .git/built >> "$HOME/calls" ;;
+  *) exit 2 ;;
+esac
+""")
+        build = source / "build.sh"
+        build.write_text('#!/bin/sh\ncd "$(dirname "$0")" && cp native/version .git/built\n')
+        for script in (launcher, build):
+            script.chmod(0o755)
         for version in ("first", "next"):
-            (source / "install.py").write_text(version)
-            self.execute("git", "-C", str(source), "add", "install.py").check_returncode()
+            (source / "native/version").write_text(version + "\n")
+            self.execute("git", "-C", str(source), "add", "agent-config", "build.sh", "native").check_returncode()
             self.execute("git", "-C", str(source), "-c", "user.name=test", "-c",
                          "user.email=test@example.org", "commit", "-qm", version).check_returncode()
             result = self.execute("./agent-config")
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual((target / "install.py").read_text(), version)
-        (target / "install.py").write_text("local")
+            self.assertEqual((target / "native/version").read_text().strip(), version)
+        (target / "native/version").write_text("local")
         self.assertNotEqual(self.execute("./agent-config").returncode, 0)
-        self.assertEqual((target / "install.py").read_text(), "local")
-        self.assertEqual(self.log.read_text().splitlines(), ["applied", "applied"])
+        self.assertEqual((target / "native/version").read_text(), "local")
+        self.assertEqual(self.log.read_text().splitlines(), ["first", "next"])
 
     def test_personal_repos_skip_existing_continue_and_clone(self):
         source = self.home / "source"

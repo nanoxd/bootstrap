@@ -56,6 +56,7 @@ class PreviewTests(unittest.TestCase):
     def test_recovery_maps_tools_without_installing_mise_helpers(self):
         common, _, _ = recovery.manifest("macos")
         personal, _, _ = recovery.manifest("personal")
+        self.assertIn("json-c", common)
         self.assertTrue({"git-delta", "leostera/cargo-gc/cargo-gc", "gh"}.issubset(common))
         self.assertFalse({"bun", "node", "arbitre", "tealdeer"}.intersection(common))
         self.assertFalse(any(":" in name for name in common))
@@ -178,7 +179,8 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn("899247664", present)
 
     def test_omarchy_profiles_and_existing_providers(self):
-        base = "base-devel git mise-bin python docker docker-compose docker-buildx tailscale".split()
+        base = ("base-devel git mise-bin python docker docker-compose docker-buildx tailscale "
+                "clang curl json-c openssl sqlite zlib").split()
         extras = ["postgresql-libs", "rust"]
         with patch("recovery.shutil.which", return_value=None):
             self.assertCountEqual(recovery.pacman("workstation", "native"),

@@ -118,15 +118,11 @@ muse:
 	$(MAKE) cli BOOTSTRAP_PROFILE=personal CLI_ITEM=muse CLI_STAGE=apps
 
 skills:
-	@test -f "$(AGENT_CONFIG_DIR)/install.py" || { echo "Missing agent-config. Run make agent-config first." >&2; exit 1; }
-	@command -v uv >/dev/null || { echo "Install uv to mirror agent skills." >&2; exit 1; }
-	@help=$$(uv run "$(AGENT_CONFIG_DIR)/install.py" --help) && \
-		printf '%s\n' "$$help" | grep -q -- '--skills-only' || \
-		{ echo "Update agent-config to a version supporting --skills-only before syncing." >&2; exit 1; }
+	@AGENT_CONFIG_DIR="$(AGENT_CONFIG_DIR)" ./agent-config --prepare-skills
 	@sync_status=0; mirror_status=0; \
 		skl sync $(SKL_SYNC_FLAGS) || sync_status=$$?; \
 		if [ "$$sync_status" -eq 0 ] || [ -d "$(HOME)/.agents/skills" ]; then \
-			uv run "$(AGENT_CONFIG_DIR)/install.py" --skills-only --apply || mirror_status=$$?; \
+			"$(AGENT_CONFIG_DIR)/agent-config" --skills-only --apply || mirror_status=$$?; \
 		fi; \
 		if [ "$$sync_status" -ne 0 ]; then exit "$$sync_status"; fi; \
 		exit "$$mirror_status"
