@@ -1,6 +1,8 @@
 """Shared environment selection for package and dotfile provisioning."""
 import os
 import sys
+import tempfile
+from pathlib import Path
 from typing import NamedTuple
 
 
@@ -29,7 +31,12 @@ def configuration(platform, profile):
 
 def selected_profile(explicit=False):
     key, default = ("OMARCHY_PROFILE", "worker") if sys.platform == "linux" else ("BOOTSTRAP_PROFILE", "server")
-    name = os.getenv(key) or (None if explicit else default)
+    name = os.getenv(key)
+    if not name and not explicit:
+        try:
+            name = profile_file().read_text().strip()
+        except FileNotFoundError:
+            name = default
     configuration(sys.platform, name)
     return name
 
@@ -48,3 +55,19 @@ def environments(platform, profile, home):
     if profile in ("personal", "workstation"):
         names += ("gui",)
     return names
+
+def profile_file():
+    return Path.home() / ".local/state/bootstrap/profile"
+
+
+def remember():
+    name = selected_profile(explicit=True)
+    target = profile_file()
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as out:
+        print(name, file=out)
+    os.replace(out.name, target)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["remember"]:
+    remember()

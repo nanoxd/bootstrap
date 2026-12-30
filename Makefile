@@ -1,6 +1,27 @@
 .PHONY: update bun bun-audit python python-audit install audit brew cli muse skills fish-plugins agent-config desktop-power macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
+HOST_OS := $(shell uname -s)
+PROFILE_FILE := $(HOME)/.local/state/bootstrap/profile
+ifneq ($(wildcard $(PROFILE_FILE)),)
+SAVED_PROFILE := $(shell /bin/cat "$(PROFILE_FILE)")
+ifeq ($(HOST_OS),Linux)
+OMARCHY_PROFILE ?= $(SAVED_PROFILE)
+else
+BOOTSTRAP_PROFILE ?= $(SAVED_PROFILE)
+endif
+endif
+OMARCHY_PROFILE ?= worker
 BOOTSTRAP_PROFILE ?= server
+export BOOTSTRAP_PROFILE OMARCHY_PROFILE
+ifneq ($(words $(BOOTSTRAP_PROFILE) $(OMARCHY_PROFILE)),2)
+$(error Invalid profile selection)
+endif
+ifeq ($(filter server personal production,$(BOOTSTRAP_PROFILE)),)
+$(error Invalid BOOTSTRAP_PROFILE)
+endif
+ifeq ($(filter worker workstation,$(OMARCHY_PROFILE)),)
+$(error Invalid OMARCHY_PROFILE)
+endif
 ifeq ($(BOOTSTRAP_PROFILE),production)
 ifeq ($(strip $(MAKECMDGOALS)),)
 $(error Production requires an explicit read-only target)
@@ -10,7 +31,6 @@ $(error Production supports only plan, record-drift and schedule-drift)
 endif
 endif
 # Intel Macs retain native Homebrew. Pass the same selection to nested makes.
-HOST_OS := $(shell uname -s)
 HOST_PLATFORM := $(HOST_OS)-$(shell uname -m)
 BOOTSTRAP_BACKEND ?= $(if $(filter Darwin-x86_64,$(HOST_PLATFORM)),native,mise)
 PACKAGE_BACKEND ?= $(BOOTSTRAP_BACKEND)
@@ -35,9 +55,14 @@ endif
 
 install:
 	$(INSTALL_COMMAND)
+	@$(MAKE) remember-profile
 ifeq ($(PACKAGE_BACKEND),mise)
 	@$(MAKE) post-install-drift
 endif
+
+.PHONY: remember-profile
+remember-profile:
+	@/usr/bin/python3 -B profiles.py remember
 
 .PHONY: audit-software
 audit audit-software:

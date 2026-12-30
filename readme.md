@@ -14,11 +14,13 @@ older checkout will still run a full install if you start with `make update`.
 
 ## Apply changes on a configured machine
 
-From the updated checkout, select the same profile you installed. For
-example, on a personal Mac run the following commands.
+A successful install remembers the profile. On an existing personal Mac run
+`make remember-profile BOOTSTRAP_PROFILE=personal` once. On an Omarchy
+workstation use `make remember-profile OMARCHY_PROFILE=workstation`.
+Explicit profile overrides apply to one invocation unless installing or
+saving the profile. Production remains read-only.
 
 ```sh
-export BOOTSTRAP_PROFILE=personal
 make plan
 make apply
 make check
