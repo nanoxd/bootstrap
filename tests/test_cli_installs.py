@@ -69,7 +69,7 @@ exit "${DOWNLOAD_STATUS:-0}"
 
     def test_mise_installs_only_missing_agent_and_preserves_vendor_binary(self):
         repo = Path(__file__).resolve().parents[1]
-        for filename in ("mise_tools.py", "mise_shims.py", "mise_env.py"):
+        for filename in ("mise_tools.py", "mise_shims.py", "mise_env.py", "profiles.py"):
             shutil.copyfile(repo / filename, self.home / filename)
         shutil.copytree(repo / "provisioning/tools", self.home / "provisioning/tools")
         vendor = self.home / ".local/bin/claude"

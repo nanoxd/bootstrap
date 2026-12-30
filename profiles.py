@@ -12,6 +12,18 @@ class Profile(NamedTuple):
     service: str
     read_only: bool = False
 
+    @property
+    def tool_layers(self):
+        # Machine layers share their names with package and dotfile profiles.
+        if self.read_only:
+            return ()
+        shared = ("portable", "common", "shell")
+        if "macos" in self.packages:
+            return (*shared, *self.packages, "desktop", "xcodes", "cargo")
+        if "workstation" in self.packages:
+            return (*shared, *self.packages, "desktop")
+        return (*shared, *self.packages)
+
 
 PROFILES = {
     ("darwin", "server"): Profile(("macos",), ("server", "python", "rust"), "firewall"),

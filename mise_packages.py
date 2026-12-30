@@ -441,7 +441,6 @@ def execute(args, profile):
     else:
         env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")
         run(",".join(n for n in names.split(",") if n != "bundle"), ["status"])
-        machine = configuration(sys.platform, profile).tools[0]
         resources = ("services",)
         if sys.platform == "darwin":
             resources = ("firewall", "user")
@@ -451,7 +450,7 @@ def execute(args, profile):
             else:
                 resources += ("macos",)
         for section, modules in (
-            ("tools", mise_tools.MODULES[machine]),
+            ("tools", configuration(sys.platform, profile).tool_layers),
             ("resources", resources),
         ):
             print(f"Bootstrap {section} defaults", flush=True)

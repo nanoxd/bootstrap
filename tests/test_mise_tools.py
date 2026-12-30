@@ -102,7 +102,7 @@ esac
     def test_new_tool_needs_only_a_profile_declaration(self):
         repo = self.home / "bootstrap"
         shutil.copytree(mise_tools.CONFIG, repo / "provisioning/tools")
-        for name in ("mise_tools.py", "mise_shims.py", "mise_env.py"):
+        for name in ("mise_tools.py", "mise_shims.py", "mise_env.py", "profiles.py"):
             shutil.copy(ROOT / name, repo)
         for layer, tool in (("portable", "difftastic"), ("omarchy", "bottom"),
                             ("workstation", "watchexec")):

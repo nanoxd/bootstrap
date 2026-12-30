@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from mise_env import installer
+from profiles import PROFILES, configuration
 
 from mise_shims import ensure_shims
 
@@ -34,30 +35,22 @@ def profile_defaults(group):
     return defaults
 
 
-SHARED = ("portable", "common", "shell")
-SERVER = (*SHARED, "macos", "desktop", "xcodes", "cargo")
-OMARCHY = (*SHARED, "omarchy")
-MODULES = {
-    "server": SERVER,
-    "personal": (*SERVER, "personal"),
-    "omarchy-worker": OMARCHY,
-    "omarchy-workstation": (*OMARCHY, "workstation", "desktop"),
-    **{name: (name,) for name in ("shell", "portable", "xcodes", "python", "mas", "cargo", "rust")},
-}
-DECLARATIONS = {name: profile_defaults(name) for name in {"agents"}.union(*MODULES.values())}
+ENVIRONMENTS = {p.tools[0]: p.tool_layers for p in PROFILES.values() if not p.read_only}
+ENVIRONMENTS.update({name: (name,) for name in ("shell", "portable", "xcodes", "python", "mas", "cargo", "rust")})
+DECLARATIONS = {name: profile_defaults(name) for name in {"agents"}.union(*ENVIRONMENTS.values())}
 
 
-def compose(modules):
+def compose(modules, declarations=DECLARATIONS):
     tools = {}
     for name in modules:
-        overlap = tools.keys() & DECLARATIONS[name].keys()
+        overlap = tools.keys() & declarations[name].keys()
         if overlap:
             raise ValueError(f"Duplicate tools in {name}: {sorted(overlap)}")
-        tools.update(DECLARATIONS[name])
+        tools.update(declarations[name])
     return tools
 
 
-TOOLS = {profile: compose(modules) for profile, modules in MODULES.items()}
+TOOLS = {profile: compose(modules) for profile, modules in ENVIRONMENTS.items()}
 # Focused installers share declarations with full machine profiles.
 for name in ("bun", "opencode", "arbitre", "yt-dlp", "codex", "claude", "github:nanoxd/skl"):
     group, = (data for data in DECLARATIONS.values() if name in data)
@@ -138,7 +131,6 @@ def selections(selected, tools):
 
 def missing_tools(profile):
     selected = global_tools()
-    from profiles import configuration
     profiles = configuration(sys.platform, profile).tools
     tools = [tool for group in profiles for tool in TOOLS[group]]
     keys = selections(selected, tools)
@@ -151,7 +143,6 @@ def install(profile, preview, directory=None):
 
 
 def reconcile(profile, preview, *, setup=False):
-    from profiles import configuration
     settings = configuration(sys.platform, profile)
     if settings.read_only:
         raise ValueError("Production cannot install tools")
@@ -177,8 +168,8 @@ def reconcile(profile, preview, *, setup=False):
 
 
 def install_groups(groups, preview, selected, directory=None):
-    modules = [module for group in groups for module in MODULES.get(group, ())]
-    tools = {key: value for group in groups for key, value in TOOLS[group].items()}
+    modules = [module for group in groups for module in ENVIRONMENTS.get(group, ())]
+    tools = compose(groups, TOOLS)
     home = Path.home()
     base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
@@ -217,7 +208,7 @@ def install_groups(groups, preview, selected, directory=None):
         with tempfile.TemporaryDirectory() as scratch:
             # On fresh hosts let mise compose the checked-in environments.
             # For partial installs isolate just the missing declarations.
-            if len(defaults) != len(tools) or any(group not in MODULES for group in groups):
+            if len(defaults) != len(tools) or any(group not in ENVIRONMENTS for group in groups):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]

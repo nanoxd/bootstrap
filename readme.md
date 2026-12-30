@@ -706,7 +706,7 @@ builds, so update the exact version in provisioning/tools/config.personal.toml
 from `npm view @ampcode/cli version` and verify `amp --version`.
 
 Tool profiles use mise environments in `provisioning/tools`. Fresh installs
-load the modules selected by `mise_tools.MODULES` together. Partial installs
+let mise layer the shared tools and the same platform and role used for packages. Partial installs
 filter out existing selections before applying any defaults. For example,
 preview the common CLI modules from the checkout with
 `MISE_CONFIG_DIR="$PWD/provisioning/tools" mise -E portable,common,shell bootstrap --only tools --dry-run`.
