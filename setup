@@ -129,7 +129,11 @@ make dotfiles
 fancy_echo "Updating Homebrew formulas ..."
 brew update
 
-make brew
+if [ "${PACKAGE_BACKEND:-mise}" = mise ] && [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
+  make brew-setup
+else
+  make brew
+fi
 make fish-plugins
 
 fancy_echo "Installing mise runtimes ..."
@@ -194,7 +198,9 @@ elif ! make skills; then
   printf '\nSkills need attention. Run make skills again.\n' >&2
 fi
 
-make rust
+if [ "${PACKAGE_BACKEND:-mise}" != mise ] || [ "${BOOTSTRAP_BACKEND:-mise}" != mise ]; then
+  make rust
+fi
 
 # Shuts down iOS Simulators nothing has used for 30 minutes, whatever booted
 # them. Loads a LaunchAgent that runs one short pass every 5 minutes.

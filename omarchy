@@ -83,7 +83,11 @@ case "${1:-}" in
       fi
     fi
     make dotfiles
-    make runtimes
+    if [[ $package_backend == mise && $BOOTSTRAP_BACKEND == mise ]]; then
+      /usr/bin/python3 -B mise_packages.py setup
+    else
+      make runtimes
+    fi
     if [[ $package_backend == mise ]]; then make bun-audit; else make bun opencode; fi
     make python
     if [[ $BOOTSTRAP_BACKEND == mise || -d $HOME/.local/share/bootstrap/mise-python/bin ]]; then

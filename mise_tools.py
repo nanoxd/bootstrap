@@ -136,7 +136,7 @@ def install(profile, preview, directory=None):
     install_groups((profile,), preview, global_tools(), directory)
 
 
-def reconcile(profile, preview):
+def reconcile(profile, preview, *, setup=False):
     from profiles import configuration
     settings = configuration(sys.platform, profile)
     if settings.read_only:
@@ -145,7 +145,13 @@ def reconcile(profile, preview):
     if sys.platform == "linux" and not shutil.which("skl"):
         groups.append("skl")
     selected = global_tools()
-    if not preview:
+    if setup:
+        # Full setup always integrates Python with login shells separately.
+        # App Store setup remains best-effort on Macs without an account.
+        groups.remove("python")
+        if "mas" in groups:
+            groups.remove("mas")
+    elif not preview:
         # Python owns its dedicated shim directory and login-shell integration.
         groups.remove("python")
         key = selections(selected, ["python"]).get("python")

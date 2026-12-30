@@ -77,6 +77,15 @@ esac
         self.assertEqual(result, {"unique": Path("/bin/sh"), "duplicate": None, "absent": None})
         self.assertEqual([call.args[1] for call in resolve.call_args_list], ["duplicate", "absent"])
 
+    def test_setup_batches_rust_but_leaves_python_and_store_to_their_installers(self):
+        subprocess.run(["/usr/bin/python3", "-B", "-c",
+                        'import sys,mise_tools; sys.platform="darwin"; mise_tools.reconcile("personal", True, setup=True)'],
+                       cwd=ROOT, check=True, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin"))
+        batch, = self.log.read_text().splitlines()
+        tools = batch.split()[-1].split(",")
+        self.assertTrue({"cargo-whatfeatures", "tuist", "bun"}.issubset(tools))
+        self.assertFalse({"mas", "python"}.intersection(tools))
+
     def test_personal_preview_is_one_batch_and_preserves_pins(self):
         subprocess.run(["/usr/bin/python3", "-B", "-c",
                         'import sys, mise_tools; sys.platform="darwin"; mise_tools.reconcile("personal", True)'],

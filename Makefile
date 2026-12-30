@@ -62,11 +62,12 @@ python:
 python-audit:
 	/usr/bin/python3 -B python_runtime.py audit
 
-brew:
+.PHONY: brew-setup
+brew brew-setup:
 ifeq ($(PACKAGE_BACKEND),mise)
 	@test "$$(uname -s)" = Darwin || { echo "make brew requires macOS"; exit 1; }
 	@command -v mise >/dev/null || brew install mise
-	/usr/bin/python3 -B mise_packages.py install
+	/usr/bin/python3 -B mise_packages.py $(if $(filter brew-setup,$@),setup,install)
 else
 	brew bundle --verbose --file=./Brewfile
 	/usr/bin/python3 -B mise_tools.py yt-dlp

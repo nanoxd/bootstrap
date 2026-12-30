@@ -324,7 +324,7 @@ def record_drift(profile, code):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("drift", "preview-tools", "plan", "status", "apply", "install", "dry-run"))
+    parser.add_argument("action", choices=("drift", "setup", "preview-tools", "plan", "status", "apply", "install", "dry-run"))
     parser.add_argument("--record", action="store_true", help="Save the latest drift result for Fleet")
     args = parser.parse_args()
     if args.record and args.action != "drift":
@@ -342,6 +342,8 @@ def main():
 def execute(args, profile):
     if profile == "production" and args.action not in ("plan", "drift"):
         raise ValueError("Production is read-only. Use make plan or make record-drift.")
+    if args.action == "setup" and sys.platform == "linux":
+        return mise_tools.reconcile(profile, preview=False, setup=True)
     if args.action == "preview-tools":
         return mise_tools.reconcile(profile, preview=True)
     path = os.environ["PATH"]
@@ -379,7 +381,7 @@ def execute(args, profile):
         if missing:
             dotfiles.main("dotfiles")
 
-    if args.action in ("install", "dry-run", "apply"):
+    if args.action in ("install", "setup", "dry-run", "apply"):
         receipts = (sys.platform == "darwin" and
                     supported_version(version, (2026, 12, 21)) and
                     supports_receipts(subprocess.check_output(["brew", "--version"], text=True)))
@@ -408,8 +410,8 @@ def execute(args, profile):
             print(f"Bootstrap {section} defaults", flush=True)
             subprocess.run([mise, "bootstrap", "status"], cwd="/", check=True,
                            env=dict(env, MISE_CONFIG_DIR=str(ROOT / section), MISE_ENV=",".join(modules)))
-    if args.action == "apply":
-        mise_tools.reconcile(profile, preview=False)
+    if args.action in ("apply", "setup"):
+        mise_tools.reconcile(profile, preview=False, setup=args.action == "setup")
     elif sys.platform == "darwin" and args.action == "install":
         mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":
@@ -417,7 +419,7 @@ def execute(args, profile):
             from cli_installs import T3, t3_install
             if not T3.installed():
                 t3_install(preview=True)
-        app_store(mise, args.action, env)
+        app_store(mise, "install" if args.action == "setup" else args.action, env)
 
 
 if __name__ == "__main__":
