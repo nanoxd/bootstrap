@@ -89,7 +89,8 @@ make() { echo "$1"; test "$FAIL" != "$1"; }
         ]:
             result = subprocess.run(["/bin/bash", "-c", stubs + tail], cwd=self.root,
                                     env={"HOME": str(self.root), "FAIL": fail,
-                                         "BOOTSTRAP_PROFILE": "personal"},
+                                         "BOOTSTRAP_PROFILE": "personal",
+                                         "PACKAGE_BACKEND": "mise", "BOOTSTRAP_BACKEND": "mise"},
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("make skills", result.stderr)

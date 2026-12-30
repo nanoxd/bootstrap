@@ -78,6 +78,18 @@ fi''')
             self.assertEqual(result.returncode == 0, code == 0)
             self.assertIn("verify []" if code else "verify ['--after-audit']", log.read_text())
 
+    def test_direct_mac_setup_respects_recovery_and_package_overrides(self):
+        script = (ROOT / "setup").read_text().split('fancy_echo "Bootstrapping', 1)[0]
+        script += 'echo "$BOOTSTRAP_BACKEND $PACKAGE_BACKEND"'
+        for overrides, expected in (
+            ({}, "mise mise"), ({"CPU": "x86_64"}, "native native"),
+            ({"BOOTSTRAP_BACKEND": "native"}, "native native"),
+            ({"PACKAGE_BACKEND": "native"}, "mise native"),
+        ):
+            output = subprocess.check_output(["/bin/bash", "-c", script], text=True,
+                                             env=dict(self.env, **overrides))
+            self.assertEqual(output.strip(), expected)
+
     def test_first_and_repeat_mac_install(self):
         calls, output = self.make("brew", "macOS", "audit")
         self.assertEqual(calls, ["brew install mise", "mise install", "preferences mise", "tools bun --audit"])

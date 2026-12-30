@@ -16,7 +16,13 @@ case "$BOOTSTRAP_PROFILE" in
   server|personal) ;;
   *) printf "Unknown BOOTSTRAP_PROFILE: %s (use server or personal)\n" "$BOOTSTRAP_PROFILE" >&2; exit 1 ;;
 esac
-export BOOTSTRAP_PROFILE
+# Direct ./setup uses the same defaults as make, including Intel recovery.
+if [ -z "$BOOTSTRAP_BACKEND" ]; then
+  BOOTSTRAP_BACKEND=mise
+  if [ "$(uname -m)" = x86_64 ]; then BOOTSTRAP_BACKEND=native; fi
+fi
+PACKAGE_BACKEND="${PACKAGE_BACKEND:-$BOOTSTRAP_BACKEND}"
+export BOOTSTRAP_PROFILE BOOTSTRAP_BACKEND PACKAGE_BACKEND
 fancy_echo "Bootstrapping with profile: $BOOTSTRAP_PROFILE"
 
 BOOTSTRAP_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -31,7 +37,7 @@ export PATH="$HOME/.bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
 # Install the password manager before tools that need account credentials.
 # Keep the desktop app on its own updater, outside Homebrew.
-if [ "${BOOTSTRAP_PROFILE:-server}" = personal ]; then
+if [ "$BOOTSTRAP_PROFILE" = personal ]; then
   if [ ! -d /Applications/1Password.app ] && [ ! -d "$HOME/Applications/1Password.app" ]; then
     printf '\nInstall 1Password from https://1password.com/downloads/mac/ and sign in.\n'
     if [ ! -t 0 ]; then
@@ -58,7 +64,7 @@ brew analytics off
 
 fancy_echo "Enabling the application firewall ..."
 # On a fresh Mac this runs before Xcode and the first Homebrew formula.
-if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ] && command -v mise >/dev/null &&
+if [ "$BOOTSTRAP_BACKEND" = mise ] && command -v mise >/dev/null &&
    mise bootstrap firewall apply --help >/dev/null 2>&1; then
   ./mise-bootstrap firewall apply --yes
 else
@@ -73,19 +79,15 @@ make desktop-power
 # Homebrew's installer only brings the Command Line Tools. Some formulas need
 # full Xcode to build or link, so switch to it before the Brewfile runs.
 fancy_echo "Installing latest Xcode ..."
-if [ "${PACKAGE_BACKEND:-mise}" = mise ]; then
+if [ "$PACKAGE_BACKEND" = mise ]; then
   command -v mise >/dev/null || brew install mise
   /usr/bin/python3 -B mise_tools.py xcodes
   export PATH="$HOME/.local/bin:$PATH"
-  formulas=
 else
-  formulas="xcodes aria2"
+  for formula in xcodes aria2; do
+    brew list --formula "$formula" >/dev/null 2>&1 || brew install "$formula"
+  done
 fi
-for formula in $formulas; do
-  if ! brew list --formula "$formula" >/dev/null 2>&1; then
-    brew install "$formula"
-  fi
-done
 
 if [ -z "$(xcodes installed 2>/dev/null)" ]; then
   xcodes install --latest --experimental-unxip --select
@@ -116,7 +118,7 @@ fi
 
 command -v mise >/dev/null || brew install mise
 make cli CLI_STAGE=early
-if [ "${BOOTSTRAP_BACKEND:-native}" != mise ]; then
+if [ "$BOOTSTRAP_BACKEND" != mise ]; then
   rustup component add rust-analyzer rustfmt clippy
 fi
 
@@ -129,7 +131,7 @@ make dotfiles
 fancy_echo "Updating Homebrew formulas ..."
 brew update
 
-if [ "${PACKAGE_BACKEND:-mise}" = mise ] && [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
+if [ "$PACKAGE_BACKEND-$BOOTSTRAP_BACKEND" = mise-mise ]; then
   make brew-setup
 else
   make brew
@@ -138,12 +140,12 @@ make fish-plugins
 
 fancy_echo "Installing mise runtimes ..."
 (cd "$HOME" && mise install)
-if [ "${PACKAGE_BACKEND:-mise}" = mise ]; then make bun-audit; else make bun opencode; fi
+if [ "$PACKAGE_BACKEND" = mise ]; then make bun-audit; else make bun opencode; fi
 
 make cli CLI_STAGE=tools
 make python
 
-if [ "${BOOTSTRAP_BACKEND:-mise}" = mise ]; then
+if [ "$BOOTSTRAP_BACKEND" = mise ]; then
   ./mise-bootstrap user apply --yes
 else
   fish_path="$(which fish)"
@@ -198,7 +200,7 @@ elif ! make skills; then
   printf '\nSkills need attention. Run make skills again.\n' >&2
 fi
 
-if [ "${PACKAGE_BACKEND:-mise}" != mise ] || [ "${BOOTSTRAP_BACKEND:-mise}" != mise ]; then
+if [ "$PACKAGE_BACKEND-$BOOTSTRAP_BACKEND" != mise-mise ]; then
   make rust
 fi
 
