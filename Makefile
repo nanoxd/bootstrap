@@ -75,7 +75,7 @@ ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 	@echo "Routine updates require mise. Use make install for native recovery." >&2; exit 1
 else
 	/usr/bin/python3 -B repositories.py
-	$(MAKE) apply
+	$(MAKE) apply-resources
 	$(MAKE) check
 endif
 
@@ -184,7 +184,11 @@ dotfiles-verify:
 	@BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py
 
 .PHONY: plan apply verify check
-apply:
+apply: apply-resources
+	@$(MAKE) record-drift
+
+.PHONY: apply-resources
+apply-resources:
 ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 	@echo "make apply requires mise. Use make install for native recovery." >&2; exit 1
 else
@@ -192,7 +196,6 @@ else
 ifeq ($(HOST_OS),Darwin)
 	@$(MAKE) cli CLI_STAGE=apps
 endif
-	@$(MAKE) record-drift
 endif
 
 plan: mise-plan

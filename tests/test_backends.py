@@ -49,13 +49,22 @@ fi''')
     def test_update_runs_new_checkout_in_order_and_stops_on_failure(self):
         (self.home / "repositories.py").write_text('print("preflight", file=open("calls", "a"))')
         self.tool("dispatch", 'echo "$1" >> calls; test "$1" != "$FAIL"')
-        for fail, expected in (("", ["apply", "check"]), ("apply", ["apply"])):
+        for fail, expected in (("", ["apply-resources", "check"]), ("apply-resources", ["apply-resources"])):
             log = self.home / "calls"
             log.write_text("")
             result = subprocess.run(["/usr/bin/make", "-s", "update", "MAKE=./dispatch"],
                                     cwd=self.home, env=dict(self.env, FAIL=fail), capture_output=True)
             self.assertEqual(result.returncode == 0, not fail)
             self.assertEqual(log.read_text().splitlines(), ["preflight", *expected])
+
+    def test_update_records_once_and_standalone_apply_still_records(self):
+        (self.home / "repositories.py").write_text("")
+        (self.home / "verify_dotfiles.py").write_text("")
+        self.tool("mise", 'echo "$*" >> calls')
+        for target in ("update", "apply"):
+            calls, _ = self.make(target)
+            self.assertEqual(calls.count("drift"), 1)
+            self.assertLess(calls.index("apply"), calls.index("drift"))
 
     def test_check_reuses_only_successful_audits_and_keeps_failures(self):
         (self.home / "verify_dotfiles.py").write_text(
