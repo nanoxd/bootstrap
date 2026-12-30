@@ -5,12 +5,16 @@ root="$(cd "$(/usr/bin/dirname "$0")/provisioning" && pwd)"
 if [ "$1 $2" = "macos defaults" ]; then
   profile=${BOOTSTRAP_PROFILE:-server}
   case "$profile" in server|personal) ;; *) echo "Invalid Mac profile" >&2; exit 1 ;; esac
-  test -f "$root/preferences/config.toml"
-  test -f "$root/preferences/config.$profile.toml"
+  layers=macos
+  test -f "$root/packages/config.macos.toml"
+  if [ "$profile" = personal ]; then
+    test -f "$root/packages/config.personal.toml"
+    layers=macos,personal
+  fi
   cd /
   exec /usr/bin/env -i HOME="$HOME" PATH="$PATH" MISE_OFFLINE=1 MISE_AUTO_ENV=false \
-    MISE_CONFIG_DIR="$root/preferences" MISE_SYSTEM_CONFIG_DIR=/dev/null \
-    MISE_ENV="$profile" mise bootstrap "$@"
+    MISE_CONFIG_DIR="$root/packages" MISE_SYSTEM_CONFIG_DIR=/dev/null \
+    MISE_ENV="$layers" mise bootstrap "$@"
 fi
 config="$root/resources"
 test -f "$config/config.$1.toml"

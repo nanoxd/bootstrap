@@ -225,7 +225,7 @@ To preview the subset of preferences supported by mise, run
 `BOOTSTRAP_PROFILE=personal`. Neither closes apps or changes preferences.
 
 By default, `make macOS` reads `[bootstrap.settings.macos]` directly from
-`provisioning/preferences/config.toml` and the selected profile. Personal
+`provisioning/packages/config.macos.toml` and the optional `config.personal.toml` override. Personal
 Macs keep the Dock visible. Servers hide it automatically. Two entries use
 `host = "current"` for the trackpad and Image Capture. The script closes
 System Settings and restarts affected apps. It retries the batch with

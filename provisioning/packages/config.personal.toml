@@ -32,3 +32,6 @@
 "brew-cask:veracrypt" = { env = "bundle" }
 "brew-cask:darrylmorley/whatcable/whatcable" = { env = "bundle" }
 "brew-cask:zoom" = { env = "bundle" }
+
+[bootstrap.settings.macos.defaults."com.apple.dock"]
+"autohide" = false

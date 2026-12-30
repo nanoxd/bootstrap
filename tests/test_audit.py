@@ -18,10 +18,13 @@ class AuditTests(unittest.TestCase):
         self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
         self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
         self.write(".cache/file", "")
-        self.write("provisioning/preferences/config.toml", '[bootstrap.settings.macos.defaults."NSGlobalDomain"]\n"tap" = 1')
-        for profile, value in (("personal", "false"), ("server", "true")):
-            self.write(f"provisioning/preferences/config.{profile}.toml",
-                       f'[bootstrap.settings.macos.defaults."com.apple.dock"]\n"autohide" = {value}')
+        self.write("provisioning/packages/config.macos.toml", """[bootstrap.settings.macos.defaults."NSGlobalDomain"]
+"tap" = 1
+
+[bootstrap.settings.macos.defaults."com.apple.dock"]
+"autohide" = true""")
+        self.write("provisioning/packages/config.personal.toml",
+                   '[bootstrap.settings.macos.defaults."com.apple.dock"]\n"autohide" = false')
         self.write("macOS", """: > forbidden
 """)
         self.write("Cellar/openssl@4/4.1/bin/openssl", "")

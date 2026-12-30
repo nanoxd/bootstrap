@@ -8,11 +8,14 @@ import subprocess
 TYPES = {bool: "-bool", int: "-int", float: "-float", str: "-string"}
 
 
-def targets(personal, root=Path("provisioning/preferences")):
+def targets(personal, root=Path("provisioning/packages")):
     result = {}
-    profile = "personal" if personal else "server"
-    for file in (root / "config.toml", root / f"config.{profile}.toml"):
+    for group in ("macos", "personal") if personal else ("macos",):
+        file = root / f"config.{group}.toml"
+        layer = {}
         for block in file.read_text().strip().split("\n\n"):
+            if block.startswith("[bootstrap.packages]\n"):
+                continue
             header, *rows = block.splitlines()
             if not rows or any(marker in block for marker in ("{{", "{%", "{#", "$", "`")):
                 raise ValueError(f"Invalid preferences in {file}")
@@ -33,9 +36,10 @@ def targets(personal, root=Path("provisioning/preferences")):
                 if not all(isinstance(s, str) and s and not s.startswith("-") for s in (domain, key)):
                     raise ValueError("Invalid preference name")
                 target = domain, key, host
-                if target in result or type(value) not in TYPES:
+                if target in layer or type(value) not in TYPES:
                     raise ValueError(f"Invalid or duplicate preference: {target}")
-                result[target] = value
+                layer[target] = value
+        result.update(layer)
     return result
 
 
@@ -50,5 +54,5 @@ if __name__ == "__main__":
     profile = os.getenv("BOOTSTRAP_PROFILE") or "server"
     if profile not in ("server", "personal"):
         raise SystemExit("Invalid Mac profile")
-    for command in writes(targets(profile == "personal", Path(__file__).parent / "provisioning/preferences")):
+    for command in writes(targets(profile == "personal", Path(__file__).parent / "provisioning/packages")):
         subprocess.run(command, check=False)

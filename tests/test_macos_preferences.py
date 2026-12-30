@@ -17,13 +17,16 @@ class MacDefaultsTests(unittest.TestCase):
     def test_checked_in_settings_match_native_fallback(self):
         for personal in (False, True):
             with self.subTest(personal=personal):
-                preferences(targets(personal), personal)
+                settings = targets(personal)
+                self.assertIs(settings["com.apple.dock", "autohide", "any"], not personal)
+                self.assertEqual(settings["com.apple.dock", "tilesize", "any"], 45.0)
+                preferences(settings, personal)
 
     def test_reject_expansions_and_duplicate_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
             for value in ('"$(date)"', '"{{ exec() }}"', '1\n"key" = 2'):
                 with self.subTest(value=value), self.assertRaises(ValueError):
-                    (Path(tmp) / "config.toml").write_text(
+                    (Path(tmp) / "config.macos.toml").write_text(
                         '[bootstrap.settings.macos.defaults."example"]\n"key" = ' + value)
                     targets(False, Path(tmp))
 
@@ -35,7 +38,7 @@ class MacDefaultsTests(unittest.TestCase):
             (home / "macOS").write_text(script)
             shutil.copy(ROOT / "mise-bootstrap", home)
             shutil.copy(ROOT / "preferences.py", home)
-            shutil.copytree(ROOT / "provisioning/preferences", home / "provisioning/preferences")
+            shutil.copytree(ROOT / "provisioning/packages", home / "provisioning/packages")
             for name in ("osascript", "killall", "defaults", "plistbuddy", "tput", "sysctl",
                          "dirname", "mise", "mktemp", "rm"):
                 tool = home / name
@@ -45,7 +48,7 @@ case "${0##*/}" in
   rm) /bin/rm "$@" ;;
   dirname) echo "$HOME" ;;
   sysctl) echo 12 ;;
-  mise) test "$MISE_ENV" = personal || exit 4; echo "$*" >> "$HOME/log"; read result < "$HOME/result"; exit "$result" ;;
+  mise) test "$MISE_ENV" = macos,personal || exit 4; echo "$*" >> "$HOME/log"; read result < "$HOME/result"; exit "$result" ;;
   defaults|plistbuddy)
     echo "$*" >> "$HOME/log"
     case "$1" in

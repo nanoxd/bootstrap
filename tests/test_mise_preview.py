@@ -61,7 +61,7 @@ class PreviewTests(unittest.TestCase):
                         for kind, pkg in re.findall(r"^(brew|cask) '([^']+)'", source, re.M)
                         if pkg != "mas"]
             config = ROOT / "provisioning/packages" / f"config.{name}.toml"
-            header, *rows = config.read_text().splitlines()
+            header, *rows = config.read_text().partition("\n\n")[0].splitlines()
             self.assertEqual(header, "[bootstrap.packages]")
             for row in rows:
                 self.assertRegex(row, r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
