@@ -21,5 +21,28 @@ def store_apps():
     return apps
 
 
+def receipt_casks(group):
+    rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
+    return re.findall(r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$', rows, re.M)
+
+
+def manifest(group):
+    return receipt_casks(group), store_apps() if group == "personal" else {}
+
+
+def brewfile(filename, root=Path(".")):
+    """Expand the recovery include for offline audits and filtered Bundle runs."""
+    group = "macos" if filename == "Brewfile" else "personal"
+    source = (root / filename).read_text()
+    directive = f'require_relative "recovery"; Recovery.apply(self, "{group}")'
+    if directive not in source.splitlines():
+        return source
+    casks, apps = manifest(group)
+    rows = [f"cask '{name}'" for name in casks]
+    for key, (name, guard) in apps.items():
+        rows.append(f"mas '{name}', id: {key}" + (f" unless File.directory?('{guard}')" if guard else ""))
+    return source.replace(directive, "\n".join(rows))
+
+
 if __name__ == "__main__":
-    print(json.dumps(store_apps()))
+    print(json.dumps(manifest(sys.argv[1])))

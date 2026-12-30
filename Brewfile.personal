@@ -6,7 +6,6 @@ brew 'ampcode/tap/ampcode', trusted: true
 
 brew 'tealdeer'
 ### Casks ###
-File.read(File.join(__dir__, "provisioning/packages/config.personal.toml")).scan(/^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$/) { |name| cask name.first }
 cask 'ampcode/tap/amp@beta', trusted: true
 cask 'chatgpt' unless File.directory?('/Applications/ChatGPT.app')
 cask 'grok-bot' unless File.directory?('/Applications/Grok Bot.app')
@@ -18,7 +17,4 @@ cask 'tuist'
 cask 'veracrypt'
 cask 'darrylmorley/whatcable/whatcable', trusted: true
 cask 'zoom'
-
-### MAS ###
-require_relative "recovery"
-Recovery.store(self)
+require_relative "recovery"; Recovery.apply(self, "personal")

@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import mise_packages as preview
+import recovery
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,7 +32,7 @@ class PreviewTests(unittest.TestCase):
         # Keep the recovery check runnable even on hosts without mise.
         for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal"),
                              ("omarchy", "omarchy"), ("workstation", "omarchy")):
-            source = preview.brewfile(native, ROOT) if native != "omarchy" else (ROOT / native).read_text()
+            source = recovery.brewfile(native, ROOT) if native != "omarchy" else (ROOT / native).read_text()
             if native == "omarchy":
                 base = re.search(r"^packages=\(([^)]+)\)", source, re.M)[1].split()
                 shared, profiles = source.split('case "${OMARCHY_PROFILE', 1)
@@ -81,11 +82,12 @@ class PreviewTests(unittest.TestCase):
                 '"brew-cask:editor-2" = { env = "receipts" }\n'
                 '"brew-cask:other" = { env = "bundle" }\n')
             (directory / "config.macos.toml").write_text("")
-            with patch.object(preview, "ROOT", directory.parent):
-                personal = preview.brewfile("Brewfile.personal", ROOT)
+            shutil.copytree(ROOT / "provisioning/appstore", directory.parent / "appstore")
+            with patch.object(recovery, "ROOT", directory.parent):
+                personal = recovery.brewfile("Brewfile.personal", ROOT)
                 self.assertEqual(personal.splitlines().count("cask 'editor-2'"), 1)
                 self.assertNotIn("cask 'other'", personal)
-                self.assertNotIn("editor-2", preview.brewfile("Brewfile", ROOT))
+                self.assertNotIn("editor-2", recovery.brewfile("Brewfile", ROOT))
 
     def test_cask_commands_reject_unrelated_executable(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -112,7 +114,7 @@ class PreviewTests(unittest.TestCase):
         expected = []
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
-            for line in preview.brewfile(filename, ROOT).splitlines():
+            for line in recovery.brewfile(filename, ROOT).splitlines():
                 if line.startswith("brew ") and line.split("'")[1] in (preview.mise_tools.MAC_DEVELOPER.keys() | preview.mise_tools.PERSONAL_FORMULAE.keys()):
                     continue
                 if line.startswith(("brew 'ampcode/tap/ampcode'", "cask 'tuist'", "cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
@@ -134,7 +136,7 @@ class PreviewTests(unittest.TestCase):
             self.assertCountEqual(actual, set(expected) - set(guards))
 
     def test_personal_store_ids_and_standalone_guard(self):
-        source = preview.brewfile("Brewfile.personal", ROOT)
+        source = recovery.brewfile("Brewfile.personal", ROOT)
         self.assertIn("mas '2Do', id: 477670270 unless File.directory?('/Applications/2Do.app')", source)
         self.assertIn("mas 'TestFlight', id: 899247664", source)
         apps = (ROOT / "provisioning/appstore/config.toml").read_text()
@@ -413,6 +415,7 @@ esac
 
     @patch.object(preview.mise_tools, "missing_tools", return_value=[])
     @patch.object(preview, "missing_dotfiles", return_value=[])
+    @patch("sys.platform", "darwin")
     def test_production_detects_missing_external_app_without_reinstall(self, dots, tools):
         import contextlib
         import io

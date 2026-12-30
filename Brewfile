@@ -117,7 +117,7 @@ cask 'orbstack'
 
 # Apps installed on every machine, servers included
 cask 'ardia' unless File.directory?('/Applications/Ardia.app')
-File.read(File.join(__dir__, "provisioning/packages/config.macos.toml")).scan(/^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$/) { |name| cask name.first }
+require_relative "recovery"; Recovery.apply(self, "macos")
 cask 'screens-connect'
 cask 'anomalyco/tap/switchblade', trusted: true unless File.directory?('/Applications/Switchblade.app') || !Hardware::CPU.arm? || MacOS.version < :sequoia
 cask 'tailscale-app'
