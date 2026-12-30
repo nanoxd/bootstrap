@@ -22,7 +22,6 @@
 "brew:nmap" = {}
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:ttfautohint" = {}
-"brew:gifsicle" = {}
 "brew:imagemagick" = {}
 "brew:librsvg" = {}
 "brew:ffmpeg" = {}

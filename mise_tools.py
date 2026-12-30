@@ -65,6 +65,8 @@ def executable(tool):
         return "xclogparser"
     if tool.startswith("pipx:"):
         return tool.removeprefix("pipx:")
+    if tool.startswith("conda:"):
+        return tool.removeprefix("conda:")
     if tool == "cargo:forgejo-cli":
         return "fj"
     if tool == "tealdeer":
@@ -158,6 +160,7 @@ def install(profile, preview, directory=None):
 COMPANIONS = {"npm:@sentry/cli": ("sentry-cli",),
               "age": ("age-keygen", "age-inspect", "age-plugin-batchpass", "age-plugin-pq", "age-plugin-tag", "age-plugin-tagpq"),
               "npm:xcodebuildmcp": ("xcodebuildmcp-doctor",),
+              "conda:gifsicle": ("gifdiff",),
               "node": ("npm", "npx"),
               "cargo:cargo-update": ("cargo-install-update-config",),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
