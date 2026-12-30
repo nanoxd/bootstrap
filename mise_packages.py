@@ -191,25 +191,27 @@ def store_env(mise, env):
 
 
 def app_store(mise, action, env):
-    def invoke(*args):
-        subprocess.run([mise, *args], env=store_env(mise, env), cwd="/", check=True)
-
-    if action == "apply":
-        if pending(mise, store_env(mise, env)):
-            invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
-    elif action == "install":
-        try:
+    try:
+        if action == "install":
             try:
                 mise_tools.install("mas", preview=False)
             except (OSError, ValueError) as error:
                 print(f"Could not set up mas for login shells: {error}", file=sys.stderr)
-            invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
-        except subprocess.CalledProcessError:
-            print("App Store setup failed. Check sign-in and retry make brew.", file=sys.stderr)
-    elif action == "dry-run":
-        invoke("bootstrap", "packages", "apply", "--dry-run")
-    else:
-        invoke("bootstrap", "status")
+
+        scope = store_env(mise, env)
+        if action == "apply" and not pending(mise, scope):
+            return
+        if action in ("apply", "install"):
+            args = ["packages", "apply", "--manager", "mas", "--yes"]
+        elif action == "dry-run":
+            args = ["packages", "apply", "--dry-run"]
+        else:
+            args = ["status"]
+        subprocess.run([mise, "bootstrap", *args], env=scope, cwd="/", check=True)
+    except subprocess.CalledProcessError:
+        if action != "install":
+            raise
+        print("App Store setup failed. Check sign-in and retry make brew.", file=sys.stderr)
 
 
 def missing_dotfiles(profile):

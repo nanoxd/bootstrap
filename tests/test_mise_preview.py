@@ -242,6 +242,27 @@ brew 'new-unmirrored-formula'
         self.assertIn("brew 'org/tools/cli', trusted: true", remaining)
         self.assertIn("brew 'new-unmirrored-formula'", remaining)
 
+    def test_store_apply_uses_the_same_mas_as_its_plan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            mise = root / "mise"
+            mise.write_text("""#!/bin/sh
+root=${0%/*}
+case "$1 $2" in
+  "which mas")
+    if test -f "$root/planned"; then echo /other/bin/mas; else echo /selected/bin/mas; fi ;;
+  "bootstrap plan")
+    echo "$PATH" > "$root/planned"
+    echo '{"resources":[{"action":"create","id":{"name":"mas:123"}}]}' ;;
+  "bootstrap packages") echo "$PATH" > "$root/applied" ;;
+  *) exit 9 ;;
+esac
+""")
+            mise.chmod(0o755)
+            preview.app_store(str(mise), "apply", {"PATH": "/usr/bin"})
+            for step in ("planned", "applied"):
+                self.assertEqual((root / step).read_text().strip(), "/selected/bin:/usr/bin")
+
     def test_install_routes_and_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
