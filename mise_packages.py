@@ -232,9 +232,26 @@ def missing_dotfiles(profile):
     return ["~/" + str(p.relative_to(dotfiles.HOME)) for p in dotfiles.check(files)]
 
 
+def read_plan(mise, env, *, detailed=False):
+    command = [mise, "bootstrap", "plan", "--unprivileged", "--json"]
+    if detailed:
+        command.append("--detailed-exitcode")
+    result = subprocess.run(command, cwd="/", env=env, stdout=subprocess.PIPE)
+    if not detailed:
+        result.check_returncode()
+    try:
+        plan = json.loads(result.stdout)
+        if not isinstance(plan, dict):
+            raise ValueError("Expected a mise plan object")
+    except ValueError:
+        if not detailed:
+            raise
+        return None, 1
+    return plan, result.returncode
+
+
 def pending(mise, env):
-    plan = json.loads(subprocess.check_output(
-        [mise, "bootstrap", "plan", "--unprivileged", "--json"], cwd="/", env=env))
+    plan, _ = read_plan(mise, env)
     changes = set()
     for row in plan["resources"]:
         if row["action"] == "noop":
@@ -295,17 +312,11 @@ def drift(mise, env, names, profile, *, summary=False):
     plans = {}
     code = 0
     for name, settings in scopes.items():
-        result = subprocess.run([mise, "bootstrap", "plan", "--unprivileged", "--json",
-                                 "--detailed-exitcode"], env=settings, cwd="/", stdout=subprocess.PIPE)
-        if result.returncode not in (0, 2):
+        plans[name], result = read_plan(mise, settings, detailed=True)
+        if result not in (0, 2):
             code = 1
-        elif result.returncode == 2 and not code:
+        elif result == 2 and not code:
             code = 2
-        try:
-            plans[name] = json.loads(result.stdout)
-        except ValueError:
-            plans[name] = None
-            code = 1
     production = profile == "production"
     if production:
         apps = ["/Applications/OrbStack.app", "/Applications/Screens Connect.app"]
@@ -415,8 +426,7 @@ def execute(args, profile):
             for scope in scopes.values():
                 subprocess.run(command, cwd="/", env=scope, check=True)
         else:
-            show_changes({name: json.loads(subprocess.check_output(
-                [*command, "--json"], cwd="/", env=scope)) for name, scope in scopes.items()})
+            show_changes({name: read_plan(mise, scope)[0] for name, scope in scopes.items()})
         return
     else:
         env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")

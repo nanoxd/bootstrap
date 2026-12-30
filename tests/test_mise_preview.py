@@ -28,6 +28,15 @@ def packages(names):
 
 
 class PreviewTests(unittest.TestCase):
+    def test_invalid_plan_blocks_apply_and_marks_drift_unknown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mise = Path(directory) / "mise"
+            mise.write_text("#!/bin/sh\necho null\n")
+            mise.chmod(0o755)
+            with self.assertRaises(ValueError):
+                preview.pending(mise, {})
+            self.assertEqual(preview.read_plan(mise, {}, detailed=True), (None, 1))
+
     def test_quiet_plan_preserves_unknowns_and_removals(self):
         rows = [{"action": "noop", "name": "git"}, {"action": "remove", "name": "old"},
                 {"action": "unknown", "reason": "needs sudo"}]
