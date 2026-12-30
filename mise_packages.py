@@ -270,7 +270,25 @@ def plan_scopes(mise, env, names, profile):
     return scopes
 
 
-def drift(mise, env, names, profile):
+def changes_only(plans):
+    for scope, plan in plans.items():
+        if plan is None:
+            yield f"{scope}: unavailable"
+        elif "missing" in plan:
+            for item in plan["missing"]:
+                yield f"{scope}: missing {item}"
+        else:
+            for row in plan["resources"]:
+                if row["action"] != "noop":
+                    yield f"{scope}: {json.dumps(row, ensure_ascii=False)}"
+
+
+def show_changes(plans):
+    lines = list(changes_only(plans))
+    print("\n".join(lines) if lines else "No pending resource changes.")
+
+
+def drift(mise, env, names, profile, *, summary=False):
     scopes = plan_scopes(mise, env, names, profile)
     plans = {}
     code = 0
@@ -307,7 +325,10 @@ def drift(mise, env, names, profile):
             print(f"{name}: {error}", file=sys.stderr)
             plans[name] = None
             code = 1
-    print(json.dumps(plans))
+    if summary:
+        show_changes(plans)
+    else:
+        print(json.dumps(plans))
     return code
 
 
@@ -362,7 +383,7 @@ def execute(args, profile):
         raise ValueError("Install mise 2026.12.15 or newer")
 
     if args.action == "drift" or profile == "production":
-        code = drift(mise, env, names, profile)
+        code = drift(mise, env, names, profile, summary=args.action == "plan" and os.getenv("VERBOSE") != "1")
         return 0 if args.action == "plan" and code == 2 else code
 
     def run(group, command):
@@ -388,8 +409,14 @@ def execute(args, profile):
         if changes is None or changes:
             install(sys.platform, profile, run, args.action == "dry-run", receipts, changes)
     elif args.action == "plan":
-        for scope in plan_scopes(mise, env, names, profile).values():
-            subprocess.run([mise, "bootstrap", "plan", "--unprivileged"], cwd="/", env=scope, check=True)
+        command = [mise, "bootstrap", "plan", "--unprivileged"]
+        scopes = plan_scopes(mise, env, names, profile)
+        if os.getenv("VERBOSE") == "1":
+            for scope in scopes.values():
+                subprocess.run(command, cwd="/", env=scope, check=True)
+        else:
+            show_changes({name: json.loads(subprocess.check_output(
+                [*command, "--json"], cwd="/", env=scope)) for name, scope in scopes.items()})
         return
     else:
         env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")

@@ -34,7 +34,8 @@ def main():
     missing = {}
     for name, entry in inventory().items():
         if os.path.lexists(dev / name):
-            print(f"Exists: {name}")
+            if not preview or os.getenv("VERBOSE") == "1":
+                print(f"Exists: {name}")
         else:
             missing[name] = entry
 

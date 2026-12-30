@@ -29,6 +29,7 @@ or use the `worker` default. Run `make apply` after pulling or editing
 the manifests. It uses the current checkout and requires mise and an
 active dotfiles deployment. For a new machine use `make install`.
 
+Use `VERBOSE=1 make plan` to include unchanged resources and existing repositories.
 The plan includes full setup resources. Apply is limited to missing software
 and managed dotfiles. It checks package plans before installing, skips clean
 package groups, uses Bundle without upgrades, repairs tool shims and

@@ -28,6 +28,15 @@ def packages(names):
 
 
 class PreviewTests(unittest.TestCase):
+    def test_quiet_plan_preserves_unknowns_and_removals(self):
+        rows = [{"action": "noop", "name": "git"}, {"action": "remove", "name": "old"},
+                {"action": "unknown", "reason": "needs sudo"}]
+        lines = list(preview.changes_only({"packages": {"resources": rows}, "tools": {"missing": ["bun"]}}))
+        self.assertEqual(len(lines), 3)
+        self.assertIn("remove", lines[0])
+        self.assertIn("needs sudo", lines[1])
+        self.assertEqual(lines[2], "tools: missing bun")
+
     def test_literal_package_inventory_matches_native_installers(self):
         # Keep the recovery check runnable even on hosts without mise.
         for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal")):
@@ -184,7 +193,7 @@ else echo "${MISE_CONFIG_DIR##*/} $@"; fi
                        OMARCHY_PROFILE="worker")
             for target, command in (("mise-plan", "bootstrap plan --unprivileged"),
                                     ("mise-status", "packages")):
-                output = subprocess.check_output(["make", "-s", target], cwd=ROOT, env=env, text=True)
+                output = subprocess.check_output(["make", "-s", target, "VERBOSE=1"], cwd=ROOT, env=env, text=True)
                 if target == "mise-status":
                     self.assertEqual([v for v in output.splitlines() if not v.startswith("Bootstrap ")],
                                      ["packages", "tools", "resources"])
