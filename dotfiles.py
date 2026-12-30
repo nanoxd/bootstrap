@@ -34,7 +34,7 @@ LITERAL = re.compile(
 )
 
 
-def entries(repo, home, platform, profile):
+def entries(repo, home, platform, profile, *, require_applied=False):
     names = environments(platform, profile, home)
     deploy = repo / "deploy"
     allowed = {"config.toml"} | {f"config.{n}.toml" for n in
@@ -46,7 +46,8 @@ def entries(repo, home, platform, profile):
         for line in map(str.strip, path.read_text().splitlines()):
             if line and not line.startswith("#") and line != "[dotfiles]" and not LITERAL.fullmatch(line):
                 raise ValueError("Unsupported declaration in " + path.name)
-    rows = json.loads(mise("status", "--json", home=home, names=names, capture=True))["files"]
+    flags = ["--missing"] if require_applied else []
+    rows = json.loads(mise("status", "--json", *flags, home=home, names=names, capture=True))["files"]
     tracked = set(subprocess.check_output(
         ["git", "-C", repo, "ls-files", "-z"], text=True).split("\0"))
     result = {}
@@ -150,13 +151,19 @@ def migrate(files, roots):
         raise
 
 
+def validate_state():
+    if STATE.is_symlink() or REPO.is_symlink():
+        raise ValueError("Unexpected checkout or state symlink")
+    if (STATE / "pending").exists() and not (STATE / "active").exists():
+        raise ValueError("Interrupted migration. Run make dotfiles-restore.")
+
+
 def main(action):
     if action == "dotfiles-restore":
         restore()
         return
     profile = selected_profile()
-    if STATE.is_symlink() or REPO.is_symlink():
-        raise ValueError("Unexpected checkout or state symlink")
+    validate_state()
     if action == "dotfiles" and not os.path.lexists(REPO):
         url = "https://github.com/nanoxd/dotfiles.git"
         if os.getenv("BOOTSTRAP_BACKEND", "mise") == "mise":
@@ -166,7 +173,7 @@ def main(action):
             subprocess.run(["git", "clone", url, REPO], check=True)
     if not (REPO / "deploy/config.toml").is_file():
         raise ValueError("Expected ~/.dotfiles/deploy/config.toml. Update the dotfiles checkout first.")
-    files = entries(REPO, HOME, sys.platform, profile)
+    files = entries(REPO, HOME, sys.platform, profile, require_applied=action == "dotfiles-audit")
     roots = [r for r in ROOTS if r.is_symlink() and any(r in t.parents for t in files)]
     if roots:
         if sys.platform != "darwin" or any(r.resolve() != ROOTS[r] for r in roots):
@@ -205,13 +212,10 @@ def main(action):
             raise ValueError("Migration needs an intact legacy installation and unused " + str(STATE))
         migrate(files, roots)
         return
-    if (STATE / "pending").exists() and not (STATE / "active").exists():
-        raise ValueError("Interrupted migration. Run make dotfiles-restore.")
     missing = check(files)
     if action == "dotfiles-plan":
         mise("apply", "--dry-run")
     elif action == "dotfiles-audit":
-        mise("status", "--missing")
         if missing:
             raise ValueError("Missing targets: " + str(missing))
     elif action == "dotfiles":

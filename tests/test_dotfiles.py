@@ -144,6 +144,16 @@ fi
         for name in ("aws", "pi", "config"):
             self.assertEqual((self.home / ("." + name)).resolve(), self.repo / name)
 
+    def test_interrupted_migration_blocks_audit_and_plan(self):
+        state = self.home / ".bootstrap-dotfiles"
+        state.mkdir()
+        (state / "pending").touch()
+        for action in ("-audit", "-plan"):
+            result = subprocess.run([sys.executable, "-B", "dotfiles.py", "dotfiles" + action],
+                                    env=dict(HOME=str(self.home), PATH=os.environ["PATH"]), capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Interrupted migration", result.stderr)
+
     @unittest.skipUnless(shutil.which("mise"), "mise integration")
     def test_repeat_and_audit(self):
         local = self.config / "mise/config.toml"

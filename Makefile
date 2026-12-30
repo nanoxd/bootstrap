@@ -39,9 +39,10 @@ ifeq ($(PACKAGE_BACKEND),mise)
 	@$(MAKE) post-install-drift
 endif
 
-audit:
+.PHONY: audit-software
+audit audit-software:
 	@status=0; $(AUDIT_COMMAND) || status=1; \
-	for check in bun-audit python-audit dotfiles-audit; do $(MAKE) $$check || status=1; done; \
+	for check in bun-audit python-audit $(if $(filter audit,$@),dotfiles-audit); do $(MAKE) $$check || status=1; done; \
 	exit $$status
 
 update:
@@ -193,7 +194,7 @@ record-drift:
 
 # Only reuse successful checks within this invocation.
 check:
-	@failed=0; reuse=; $(MAKE) audit && reuse=--after-audit || failed=1; \
+	@failed=0; reuse=; $(MAKE) audit-software && reuse=--after-audit || failed=1; \
 	BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py $$reuse || failed=1; \
 	if test "$(PACKAGE_BACKEND)" = mise; then $(MAKE) record-drift || failed=1; fi; exit $$failed
 

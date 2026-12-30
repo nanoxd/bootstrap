@@ -132,7 +132,8 @@ def repo_status():
 def main(after_audit=False):
     mac = sys.platform == "darwin"
     profile = dotfiles.selected_profile()
-    files = dotfiles.entries(dotfiles.REPO, HOME, sys.platform, profile)
+    dotfiles.validate_state()
+    files = dotfiles.entries(dotfiles.REPO, HOME, sys.platform, profile, require_applied=True)
     print("Verifying %s (%d entries)" % (profile, len(files)))
     failures = []
 
@@ -152,8 +153,9 @@ def main(after_audit=False):
     initial = repo_status()
     before = snapshot([p for p in files if os.path.lexists(p)])
     check("managed paths and private file permissions", lambda: filesystem(HOME, files))
+    check("mise apply preview", lambda: dotfiles.mise("apply", "--dry-run", capture=True))
     if not after_audit:
-        for target in ("dotfiles-audit", "python-audit", "bun-audit"):
+        for target in ("python-audit", "bun-audit"):
             check(target, lambda: run("make", target, cwd=HERE))
     default = os.getenv("BOOTSTRAP_BACKEND", "mise")
     if os.getenv("PACKAGE_BACKEND", default) == "mise" and not (
@@ -201,7 +203,6 @@ def main(after_audit=False):
                                          env={"AWS_EC2_METADATA_DISABLED": "true"}))
     else:
         print("SKIP AWS identity (no credentials or profile selected)")
-    check("mise apply preview", lambda: run("make", "dotfiles-plan", cwd=HERE))
     check("unchanged managed paths", lambda: require(snapshot(files) == before, "metadata changed"))
     check("unchanged dotfiles Git status", lambda: require(repo_status() == initial, "status changed"))
     return int(bool(failures))

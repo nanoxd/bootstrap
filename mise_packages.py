@@ -225,8 +225,7 @@ def missing_dotfiles(profile):
     import dotfiles
     if not dotfiles.REPO.exists() and not dotfiles.REPO.is_symlink():
         return ["~/.dotfiles"]
-    if dotfiles.REPO.is_symlink():
-        raise ValueError("Unexpected dotfiles checkout symlink")
+    dotfiles.validate_state()
     files = dotfiles.entries(dotfiles.REPO, dotfiles.HOME, sys.platform, profile)
     return ["~/" + str(p.relative_to(dotfiles.HOME)) for p in dotfiles.check(files)]
 
