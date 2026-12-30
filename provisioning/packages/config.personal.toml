@@ -30,7 +30,6 @@
 "brew-cask:quicklook-video" = { env = "receipts" }
 "brew-cask:rex-app@snapshot" = { env = "install-rex-app" }
 "brew-cask:spotify" = { env = "receipts" }
-"brew-cask:t3-code@nightly" = { env = "bundle" }
 "brew-cask:tuist" = { env = "native" }
 "brew-cask:veracrypt" = { env = "bundle" }
 "brew-cask:darrylmorley/whatcable/whatcable" = { env = "bundle" }

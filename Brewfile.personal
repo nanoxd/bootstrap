@@ -35,7 +35,6 @@ cask 'prusaslicer'
 cask 'quicklook-video'
 cask 'rex-app@snapshot' unless File.directory?('/Applications/Rex.app')
 cask 'spotify'
-cask 't3-code@nightly'
 cask 'tuist'
 cask 'veracrypt'
 cask 'darrylmorley/whatcable/whatcable', trusted: true

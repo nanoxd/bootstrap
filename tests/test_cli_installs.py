@@ -117,3 +117,29 @@ esac""")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("outside the selected profile", result.stderr)
         self.assertFalse(self.log.exists())
+
+    def test_nightly_installs_once_from_isolated_mise_config(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        import os
+        from cli_installs import T3, selected, t3_install
+
+        self.assertNotIn(T3, selected("server"))
+        self.assertIn(T3, selected("personal"))
+        self.tool("mise", """
+set -e
+test -f "$MISE_CONFIG_DIR/config.$MISE_ENV.toml"
+test -z "$MISE_GLOBAL_CONFIG_FILE"
+echo "$*" >> "$HOME/commands"
+if [ "$5" = --yes ]; then mkdir "$HOME/Nightly.app"; fi
+""")
+        app = replace(T3, target=str(self.home / "Nightly.app"))
+        with patch.dict(os.environ, HOME=str(self.home), PATH=str(self.bin),
+                        MISE_GLOBAL_CONFIG_FILE="/unrelated"):
+            t3_install(preview=True)
+            self.assertFalse(app.installed())
+            app.install()
+            app.install()
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "bootstrap packages apply macos-app:t3-code-nightly --dry-run",
+            "bootstrap packages apply macos-app:t3-code-nightly --yes"])

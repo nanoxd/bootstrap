@@ -347,8 +347,11 @@ New Macs use mise for Codex CLI and Claude Code. Existing installations in
 for mise selections. Native recovery retains the standalone installers.
 Mise installs uv. Native recovery uses Homebrew with a standalone fallback.
 
-T3 Code Nightly remains in the personal Brewfile for initial installation and
-uses its own updater afterward.
+On personal Macs both backends install missing T3 Code Nightly directly from
+the official GitHub release via mise macos-app. Existing bundles keep their
+own updater and are never adopted. Refresh both architecture downloads in
+`provisioning/t3/` together with their SHA-256 digests. Retry with
+`BOOTSTRAP_PROFILE=personal make cli CLI_ITEM=t3-code`.
 
 Both profiles include croc, Android command-line tools and Ardia. The personal
 profile adds Amp Beta, macUSB, Meta Muse, Grok Bot, Rex snapshots and 2Do.

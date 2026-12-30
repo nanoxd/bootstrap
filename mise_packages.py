@@ -268,6 +268,10 @@ def main():
     if sys.platform == "darwin" and args.action == "install":
         mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":
+        if args.action in ("plan", "dry-run"):
+            from cli_installs import T3, t3_install
+            if not T3.installed():
+                t3_install(preview=True)
         app_store(mise, args.action, env)
 
 

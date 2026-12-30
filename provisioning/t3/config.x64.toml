@@ -1,0 +1,5 @@
+[bootstrap.packages."macos-app:t3-code-nightly"]
+version = "0.1.19-nightly.20261230.7005"
+url = "https://github.com/pingdotgg/t3code/releases/download/v{{version}}/T3-Code-{{version}}-x64.dmg"
+sha256 = "6dae953fd449a20ca0d3871089f185aef7a35401ad8f1ada42d23ad76616b0a7"
+artifact = "T3 Code (Nightly).app"

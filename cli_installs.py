@@ -32,6 +32,8 @@ class Installer:
             if self.name in ("codex", "claude") and os.getenv("BOOTSTRAP_BACKEND") == "mise":
                 import mise_tools
                 mise_tools.install(self.name, preview=False)
+            elif self.name == "t3-code":
+                t3_install()
             elif self.url:
                 # Never execute a partial download. Keep the script out of shell startup files.
                 with tempfile.TemporaryDirectory() as folder:
@@ -48,11 +50,26 @@ class Installer:
             subprocess.run([os.path.expanduser(self.target), "--version"], check=True)
 
 
+T3 = Installer("t3-code", "apps", "/Applications/T3 Code (Nightly).app",
+               ("mise", "bootstrap", "packages", "apply", "macos-app:t3-code-nightly"),
+               personal=True)
+
+
+def t3_install(preview=False):
+    arch = {"arm64": "arm64", "x86_64": "x64"}[os.uname().machine]
+    config = Path(__file__).resolve().parent / "provisioning/t3"
+    env = dict(PATH=os.environ["PATH"], HOME=str(Path.home()), MISE_CONFIG_DIR=str(config),
+               MISE_ENV=arch, MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false")
+    subprocess.run([*T3.command, "--dry-run" if preview else "--yes"],
+                   cwd="/", env=env, check=True)
+
+
 # Early dependencies must work before dotfiles, Brewfile packages, and cargo-gc.
 INSTALLERS = (
     Installer("rustup", "early", "~/.cargo/bin/rustup",
               ("sh", "{script}", "-y", "--no-modify-path", "--default-toolchain", "stable"),
               "https://sh.rustup.rs"),
+    T3,
     Installer("muse", "apps", "/Applications/Muse.app",
               (sys.executable, "-B", str(Path(__file__).with_name("install-muse"))), personal=True),
     Installer("codex", "tools", "~/.local/bin/codex",
