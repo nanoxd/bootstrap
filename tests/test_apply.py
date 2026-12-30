@@ -27,6 +27,8 @@ class ApplyTests(unittest.TestCase):
 case "$1 $2" in
   "--version ") echo 2026.12.21 ;;
   "bootstrap plan") cat "$HOME/plan" ;;
+  "bootstrap --only") test "$*" = "bootstrap --only tools --dry-run" || exit 1
+    cat "$MISE_CONFIG_DIR/config.toml" ;;
   "bootstrap packages") echo "$*" >> "$HOME/calls" ;;
   "ls --global") cat "$HOME/inventory" ;;
   *) exit 9 ;;
@@ -63,6 +65,22 @@ mise_packages.missing_dotfiles = lambda profile: []
 sys.exit(mise_packages.main())
 """, platform, "apply"], env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin"),
                               capture_output=True, text=True)
+
+    def test_routine_preview_includes_missing_tools_without_installing(self):
+        (self.home / "plan").write_text('{"resources":[]}')
+        inventory = json.loads((self.home / "inventory").read_text())
+        del inventory["bun"]
+        (self.home / "inventory").write_text(json.dumps(inventory))
+        # No dotfiles checkout yet. The package-only plan should stay usable too.
+        (self.home / ".dotfiles").rmdir()
+        (self.home / ".bootstrap-dotfiles/active").unlink()
+        for target in ("plan", "mise-plan"):
+            result = subprocess.run(["make", "-s", target], check=True, capture_output=True, text=True,
+                                    env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
+                                             BOOTSTRAP_BACKEND="mise"))
+            self.assertEqual("bun = " in result.stdout, target == "plan")
+            self.assertNotIn("node = ", result.stdout)
+        self.assertFalse((self.home / ".config/mise").exists())
 
     def test_apply_installs_missing_packages_once_without_upgrading(self):
         for platform, manager in (("darwin", "brew"), ("linux", "pacman")):

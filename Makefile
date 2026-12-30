@@ -200,15 +200,9 @@ endif
 
 .PHONY: plan-full
 plan plan-full:
-	@/usr/bin/python3 -B mise_packages.py plan $(if $(filter plan,$@),--routine)
-ifneq ($(BOOTSTRAP_PROFILE),production)
-ifeq ($(BOOTSTRAP_BACKEND),mise)
-	@/usr/bin/python3 -B mise_packages.py preview-tools
-endif
-	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test -d "$(HOME)/.dotfiles"; then $(MAKE) dotfiles-plan; fi
+	@/usr/bin/python3 -B mise_packages.py plan --scope $(if $(filter plan,$@),routine,full)
 ifeq ($(HOST_OS),Darwin)
 	@if test "$@" = plan-full; then $(MAKE) plan-macos-setup; fi
-endif
 endif
 
 .PHONY: plan-macos-setup

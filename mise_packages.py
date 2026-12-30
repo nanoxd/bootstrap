@@ -362,8 +362,8 @@ def record_drift(profile, code):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("drift", "setup", "preview-tools", "plan", "status", "apply", "install", "dry-run"))
-    parser.add_argument("--routine", action="store_true")
+    parser.add_argument("action", choices=("drift", "setup", "plan", "status", "apply", "install", "dry-run"))
+    parser.add_argument("--scope", choices=("routine", "full"))
     parser.add_argument("--record", action="store_true", help="Save the latest drift result for Fleet")
     args = parser.parse_args()
     if args.record and args.action != "drift":
@@ -383,8 +383,6 @@ def execute(args, profile):
         raise ValueError("Production is read-only. Use make plan or make record-drift.")
     if args.action == "setup" and sys.platform == "linux":
         return mise_tools.reconcile(profile, preview=False, setup=True)
-    if args.action == "preview-tools":
-        return mise_tools.reconcile(profile, preview=True)
     path = os.environ["PATH"]
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
@@ -426,7 +424,7 @@ def execute(args, profile):
             install(sys.platform, profile, run, args.action == "dry-run", receipts, changes)
     elif args.action == "plan":
         command = [mise, "bootstrap", "plan", "--unprivileged"]
-        scopes = plan_scopes(mise, env, names, profile, routine=args.routine)
+        scopes = plan_scopes(mise, env, names, profile, routine=args.scope == "routine")
         if sys.platform == "darwin":
             from cli_installs import selected
             for app in selected(profile):
@@ -437,6 +435,12 @@ def execute(args, profile):
                 subprocess.run(command, cwd="/", env=scope, check=True)
         else:
             show_changes({name: read_plan(mise, scope)[0] for name, scope in scopes.items()})
+        if args.scope:
+            import dotfiles
+            if os.getenv("BOOTSTRAP_BACKEND", "mise") == "mise":
+                mise_tools.reconcile(profile, preview=True)
+            if (dotfiles.STATE / "active").is_file() or dotfiles.REPO.is_dir():
+                dotfiles.main("dotfiles-plan")
         return
     else:
         env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")
