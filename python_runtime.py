@@ -99,8 +99,7 @@ def link_mise():
     env = dict(os.environ, MISE_OFFLINE="1")
     root = Path(env.get("MISE_DATA_DIR") or HOME / ".local/share/mise")
     link = root / "installs/python/bootstrap-uv"
-    configured = json.loads(subprocess.check_output(
-        ["mise", "ls", "--global", "--json", "python"], cwd=HOME, env=env, text=True))
+    configured = mise_tools.global_tools().get("python", [])
     if configured and [item.get("requested_version") for item in configured] != ["bootstrap-uv"]:
         raise ValueError("Existing mise Python selection. Review mise ls --global python first.")
     if link.is_symlink() or link.exists():
@@ -132,21 +131,23 @@ def use_mise():
     return os.getenv("BOOTSTRAP_BACKEND") != "native" or (not MAC and MISE_BIN.is_dir())
 
 
-def install():
+def install(selected=None):
     if not use_mise():
         install_native()
         return
-    rows = json.loads(subprocess.check_output(
-        ["mise", "ls", "--global", "--json", "python"], cwd=HOME,
-        env=dict(os.environ, MISE_OFFLINE="1")))
+    if selected is None:
+        selected = mise_tools.global_tools()
+    key = mise_tools.selections(selected, ["python"]).get("python")
+    rows = selected.get(key, [])
     if len(rows) == 1 and rows[0].get("requested_version") == "bootstrap-uv":
         link = Path(rows[0]["install_path"])
         if MAC or not link.is_symlink() or link.resolve() != BIN.parent.resolve():
             raise ValueError("Unexpected bootstrap-uv link. Review mise ls --global python.")
         subprocess.run(["mise", "use", "-g", "python@" + VERSION], cwd=HOME, check=True)
+        selected = mise_tools.global_tools()
     elif rows and any(not (r["version"] == VERSION or r["version"].startswith(VERSION + ".")) for r in rows):
         raise ValueError("Existing mise Python selection. Review mise ls --global python first.")
-    mise_tools.install("python", preview=False, directory=MISE_BIN)
+    mise_tools.install_groups(("python",), False, selected, directory=MISE_BIN)
     if MAC:
         zprofile(MISE_ZSH)
     else:
@@ -175,8 +176,13 @@ def audit():
         if str(brew) not in dirs or ("/usr/bin" in dirs and dirs.index("/usr/bin") < dirs.index(str(brew))):
             raise ValueError("/bin/zsh -lc puts /usr/bin ahead of /opt/homebrew/bin")
         print("/bin/zsh -lc PATH", str(brew), "precedes /usr/bin")
-    for label, command, environment in checks:
-        for name in ("python3", "python"):
+    for name in ("python3", "python"):
+        expected = BIN / name
+        if MISE_BIN.is_dir() and use_mise():
+            expected = mise_tools.tool_binary("mise", name)
+            if not expected:
+                raise ValueError(f"Missing mise interpreter for {name}")
+        for label, command, environment in checks:
             output = subprocess.check_output([*command, f"{name} -I -S -c '{probe}'"],
                                              cwd=HOME, env=environment, text=True, timeout=30)
             if not output.strip():
@@ -184,11 +190,6 @@ def audit():
             line = output.strip().splitlines()[-1]
             print(label, line)
             path, version = line.rsplit(" ", 1)
-            expected = BIN / name
-            if MISE_BIN.is_dir() and use_mise():
-                expected = Path(subprocess.check_output(["mise", "which", name], cwd=HOME,
-                                env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0"),
-                                text=True, timeout=15).strip())
             if not version.startswith(VERSION + ".") or not expected.samefile(path):
                 raise ValueError(f"Expected {expected} ({VERSION})")
 

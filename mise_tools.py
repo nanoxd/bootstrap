@@ -164,7 +164,7 @@ def reconcile(profile, preview, *, setup=False):
         key = selections(selected, ["python"]).get("python")
         if not key or not all(row.get("installed") for row in selected[key]):
             import python_runtime
-            python_runtime.install()
+            python_runtime.install(selected)
             selected = global_tools()
     install_groups(groups, preview, selected)
 
