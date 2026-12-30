@@ -1,6 +1,5 @@
 [bootstrap.packages]
 "brew:git" = {}
-"brew:tig" = {}
 "brew:openssl" = { env = "openssl" }
 "brew:openssl@3" = { env = "openssl-3" }
 "brew:openssl@4" = { env = "openssl-4" }
