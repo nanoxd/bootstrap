@@ -28,7 +28,6 @@
 "brew:handbrake" = {}
 "brew:pngcrush" = {}
 "brew:potrace" = {}
-"brew:aria2" = {}
 "brew:create-dmg" = {}
 "brew:dfu-util" = {}
 "brew-cask:1password-cli" = { env = "bundle" }

@@ -65,6 +65,8 @@ def executable(tool):
         return "xclogparser"
     if tool.startswith("pipx:"):
         return tool.removeprefix("pipx:")
+    if tool == "conda:aria2":
+        return "aria2c"
     if tool.startswith("conda:"):
         return tool.removeprefix("conda:")
     if tool == "cargo:forgejo-cli":

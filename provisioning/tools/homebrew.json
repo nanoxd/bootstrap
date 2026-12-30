@@ -4,6 +4,7 @@
   "cargo:cargo-outdated": "cargo-outdated",
   "cargo:cargo-update": "cargo-update",
   "cargo:forgejo-cli": "forgejo-cli",
+  "conda:aria2": "aria2",
   "conda:gifsicle": "gifsicle",
   "delta": "git-delta",
   "github:MobileNativeFoundation/XCLogParser": "xclogparser",
