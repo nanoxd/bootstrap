@@ -198,6 +198,7 @@ brew 'new-unmirrored-formula'
                 "mise": """if [ "$1" = --version ]; then echo 2026.12.21; exit; fi
 echo "$@" >> "$HOME/calls"
 case "$1" in
+  registry) echo "[]"; exit ;;
   ls) test "$#" = 3 || exit 8
       if test -f "$HOME/.config/mise/conf.d/mas.toml"; then
         cat "$HOME/with-mas"

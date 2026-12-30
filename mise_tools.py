@@ -80,8 +80,29 @@ def global_tools():
         env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")))
 
 
-def selection(selected, tool):
-    return selected.get(tool) or selected.get(FORMULAE.get(tool, tool)) or selected.get(executable(tool))
+def selections(selected, tools):
+    # ls --global preserves explicit backend names. Resolve short names only
+    # against actual registry entries, never an arbitrary matching basename.
+    keys = {}
+    for tool in tools:
+        for name in (tool, FORMULAE.get(tool, tool), executable(tool)):
+            if selected.get(name):
+                keys[tool] = name
+                break
+    unresolved = {tool for tool in tools if ":" not in tool and tool not in keys}
+    if unresolved and any(":" in key for key in selected.keys() - set(keys.values())):
+        registry = json.loads(subprocess.check_output(
+            ["mise", "registry", "--json"], cwd=Path.home(), timeout=30,
+            env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")))
+        for entry in registry:
+            tool = entry["short"]
+            if tool in unresolved:
+                matches = [key for key in entry["backends"] if selected.get(key)]
+                if len(matches) > 1:
+                    raise ValueError(f"Multiple global backends for {tool}. Review mise ls --global.")
+                if matches:
+                    keys[tool] = matches[0]
+    return keys
 
 
 def missing_tools(profile):
@@ -91,13 +112,10 @@ def missing_tools(profile):
         profiles.append("rust")
         if profile == "personal":
             profiles.append("mas")
-    missing = []
-    for group in profiles:
-        for tool in TOOLS[group]:
-            rows = selection(selected, tool)
-            if not rows or not all(row.get("installed") for row in rows):
-                missing.append(executable(tool))
-    return missing
+    tools = [tool for group in profiles for tool in TOOLS[group]]
+    keys = selections(selected, tools)
+    return [executable(tool) for tool in tools if tool not in keys or
+            not all(row.get("installed") for row in selected[keys[tool]])]
 
 
 def install(profile, preview, directory=None):
@@ -107,11 +125,12 @@ def install(profile, preview, directory=None):
     defaults = {}
     missing = []
     selected = global_tools()
+    keys = selections(selected, TOOLS[profile])
     for tool in TOOLS[profile]:
-        rows = selection(selected, tool)
+        rows = selected.get(keys.get(tool))
         if rows:
             if not all(row["installed"] for row in rows):
-                missing.append(tool)
+                missing.append(keys[tool])
             continue
         name = executable(tool)
         target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")

@@ -33,6 +33,7 @@ if os.getenv("PIN"):
 for f in pathlib.Path(".config/mise/conf.d").glob("bootstrap-*.toml"):
     tools[f.stem[10:]] = [{"installed": True}]
 print(json.dumps(tools))' ;;
+  registry) echo '[{"short":"cargo-nextest","backends":["aqua:nextest-rs/nextest/cargo-nextest"]}]' ;;
   install) echo "$*" >> "$HOME/calls" ;;
   bootstrap)
     if test -z "$MISE_ENV"; then
@@ -241,3 +242,22 @@ esac
         for name in ("python", "python3", "pip", "pip3"):
             self.assertEqual((dedicated / name).readlink(), shims / name)
         self.assertEqual(fleet.readlink(), Path("/usr/bin/python3"))
+
+    def test_explicit_backend_pin_is_repaired_by_its_original_name(self):
+        pin = "aqua:nextest-rs/nextest/cargo-nextest"
+        result = self.run_tools("portable", "--dry-run", PIN=pin)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        repair, defaults = self.log.read_text().splitlines()
+        self.assertEqual(repair, "install --dry-run " + pin)
+        self.assertNotIn("cargo-nextest", defaults)
+        self.assertIn("shellcheck", defaults)
+
+    def test_installed_aqua_pin_satisfies_worker_drift(self):
+        from unittest.mock import patch
+        pin = "aqua:nextest-rs/nextest/cargo-nextest"
+        with patch.dict(os.environ, HOME=str(self.home), PATH=str(self.home) + ":/usr/bin:/bin"), \
+                patch.object(mise_tools.sys, "platform", "linux"), \
+                patch.object(mise_tools, "global_tools", return_value={pin: [{"installed": True}]}):
+            missing = mise_tools.missing_tools("worker")
+        self.assertNotIn("cargo-nextest", missing)
+        self.assertIn("shellcheck", missing)
