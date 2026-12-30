@@ -243,7 +243,7 @@ post-install-drift: record-drift
 .PHONY: schedule-drift
 schedule-drift:
 	@test "$$(pwd -P)" = "$$(cd "$$HOME/dev/bootstrap" && pwd -P)" || { echo "Run in ~/dev/bootstrap" >&2; exit 1; }
-	@set -e; profile=$$(/usr/bin/python3 -B -c 'import os, sys, profiles; name=os.getenv("OMARCHY_PROFILE" if sys.platform == "linux" else "BOOTSTRAP_PROFILE"); profiles.layers(sys.platform, name); print(name)'); \
+	@set -e; profile=$$(/usr/bin/python3 -B -c 'from profiles import selected_profile; print(selected_profile(explicit=True))'); \
 	case "$$(uname -s)" in Darwin) set -- macos launchd-agents ;; Linux) set -- linux systemd-units ;; *) exit 1 ;; esac; \
 	cd /; env -i HOME="$$HOME" PATH="$$PATH" XDG_RUNTIME_DIR="$$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$$DBUS_SESSION_BUS_ADDRESS" \
 	  MISE_CONFIG_DIR="$$HOME/dev/bootstrap/provisioning/drift" MISE_SYSTEM_CONFIG_DIR=/dev/null MISE_AUTO_ENV=false \

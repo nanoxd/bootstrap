@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import dotfiles
+from profiles import configuration
 
 HERE = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -152,7 +153,7 @@ def main():
         check(target, lambda: run("make", target, cwd=HERE))
     if os.getenv("PACKAGE_BACKEND", os.getenv("BOOTSTRAP_BACKEND", "mise")) == "mise":
         check("mise tool executables", lambda: run("/usr/bin/python3", "-B", "mise_tools.py",
-                                                   profile if mac else "omarchy-" + profile, "--audit", cwd=HERE))
+                                                   configuration(sys.platform, profile).tools[0], "--audit", cwd=HERE))
     check("mise Node resolution", lambda: require(
         Path(run("mise", "which", "node")).samefile(run("node", "-p", "process.execPath")),
         "Node differs from mise"))

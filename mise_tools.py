@@ -123,11 +123,8 @@ def selections(selected, tools):
 
 def missing_tools(profile):
     selected = global_tools()
-    profiles = ["omarchy-" + profile if sys.platform == "linux" else profile, "python"]
-    if sys.platform == "darwin":
-        profiles.append("rust")
-        if profile == "personal":
-            profiles.append("mas")
+    from profiles import configuration
+    profiles = configuration(sys.platform, profile).tools
     tools = [tool for group in profiles for tool in TOOLS[group]]
     keys = selections(selected, tools)
     return [executable(tool) for tool in tools if tool not in keys or

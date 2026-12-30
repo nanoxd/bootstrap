@@ -13,7 +13,7 @@ import tempfile
 import time
 
 import mise_tools
-from profiles import layers, selected_profile
+from profiles import configuration, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
 MINIMUM = (2026, 12, 15)
@@ -39,12 +39,13 @@ def supported_version(version, minimum=MINIMUM):
 
 
 def package_env(platform, profile, path, preview=False):
-    names = list(layers(platform, profile))
+    settings = configuration(platform, profile)
+    names = list(settings.packages)
     # Missing mise environments otherwise silently select an incomplete profile.
     for name in names:
         if not (ROOT / "packages" / f"config.{name}.toml").is_file():
             raise ValueError(f"Missing package environment: {name}")
-    if profile == "production":
+    if settings.read_only:
         return ",".join(names)
     if platform == "linux":
         if not shutil.which("cargo", path=path):
@@ -278,7 +279,8 @@ def production_helper(name, prefix=Path("/opt/homebrew")):
 
 
 def drift(mise, env, names, profile):
-    section = "services" if sys.platform == "linux" else "firewall"
+    settings = configuration(sys.platform, profile)
+    section = settings.service
     scopes = {"packages": dict(env, MISE_ENV=names),
               section: dict(env, MISE_CONFIG_DIR=str(ROOT / "resources"), MISE_ENV=section)}
     if sys.platform == "darwin" and profile == "personal":
@@ -344,7 +346,6 @@ def main():
     if args.record and args.action != "drift":
         parser.error("--record requires drift")
     profile = selected_profile()
-    layers(sys.platform, profile)
     code = 1
     try:
         code = execute(args, profile)
@@ -404,7 +405,7 @@ def execute(args, profile):
     else:
         env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")
         run(",".join(n for n in names.split(",") if n != "bundle"), ["status"])
-        machine = profile if sys.platform == "darwin" else "omarchy-" + profile
+        machine = configuration(sys.platform, profile).tools[0]
         resources = ("services",)
         if sys.platform == "darwin":
             resources = ("firewall", "user")
