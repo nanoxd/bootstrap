@@ -8,6 +8,7 @@
   "github:leostera/cargo-gc": "leostera/cargo-gc/cargo-gc",
   "github:nanoxd/skl": "nanoxd/skl/skl",
   "github:pemistahl/grex": "grex",
+  "github:steipete/sag": "steipete/tap/sag",
   "npm:@playwright/cli": "playwright-cli",
   "pi": "pi-coding-agent",
   "pipx:httpie": "httpie",
