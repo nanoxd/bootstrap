@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import re
@@ -66,6 +67,15 @@ esac
                               cwd=ROOT, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
+
+    def test_ambiguous_and_missing_commands_require_resolution(self):
+        from unittest.mock import patch
+        rows = [{"name": name, "path": "/bin/sh"} for name in ("unique", "duplicate", "duplicate")]
+        with patch("subprocess.check_output", return_value=json.dumps(rows)), \
+                patch.object(mise_tools, "tool_binary", return_value=None) as resolve:
+            result = dict(mise_tools.binaries(["unique", "duplicate", "absent"]))
+        self.assertEqual(result, {"unique": Path("/bin/sh"), "duplicate": None, "absent": None})
+        self.assertEqual([call.args[1] for call in resolve.call_args_list], ["duplicate", "absent"])
 
     def test_personal_preview_is_one_batch_and_preserves_pins(self):
         subprocess.run(["/usr/bin/python3", "-B", "-c",

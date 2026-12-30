@@ -76,8 +76,7 @@ def report(label, expected, installed, requested=None, names=None, status="insta
 
 def developer_tools(expected):
     installed = set()
-    for name in expected:
-        binary = mise_tools.tool_binary("mise", name)
+    for name, binary in mise_tools.binaries(expected):
         if binary and os.access(binary, os.X_OK):
             installed.add(name)
     report("Mise developer tools", expected, installed)

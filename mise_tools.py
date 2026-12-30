@@ -262,9 +262,28 @@ def tool_binary(mise, name):
     return None
 
 
+def binaries(names):
+    """Use active bin directories only. Ask mise for ambiguous or absent names."""
+    paths = {}
+    try:
+        rows = json.loads(subprocess.check_output(
+            ["mise", "bin-paths", "--json"], cwd=Path.home(), timeout=30,
+            stderr=subprocess.DEVNULL, env=dict(os.environ, MISE_OFFLINE="1",
+                                              MISE_INSTALL_MISSING_TOOLS="0")))
+        for row in rows:
+            name = row["name"]
+            paths[name] = None if name in paths else Path(row["path"])
+    except (ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        paths.clear()  # Older mise releases lack JSON output.
+    for name in names:
+        path = paths.get(name)
+        if not path or not path.is_absolute() or not path.is_file() or not os.access(path, os.X_OK):
+            path = tool_binary("mise", name)
+        yield name, path
+
+
 def audit(profile):
-    for command in commands(TOOLS[profile]):
-        path = tool_binary("mise", command)
+    for command, path in binaries(commands(TOOLS[profile])):
         if not path or not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Missing executable for {command}")
         if command in tool_commands("bun"):

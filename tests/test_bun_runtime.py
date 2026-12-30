@@ -69,4 +69,4 @@ esac
         binary.symlink_to("/bin/sh")
         with self.assertRaisesRegex(ValueError, "Expected mise-managed"):
             runtime.audit("bun")
-        self.assertEqual(self.calls.read_text().splitlines(), ["which bun"])
+        self.assertEqual(self.calls.read_text().splitlines(), ["bin-paths --json", "which bun"])
