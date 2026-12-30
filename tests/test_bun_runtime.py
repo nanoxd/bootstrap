@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import bun_runtime as runtime
+import mise_tools as runtime
 
 
 class BunTests(unittest.TestCase):
@@ -35,16 +35,15 @@ case "$1" in
 esac
 ''')
         mise.chmod(0o755)
-        for change in (patch.multiple(runtime, HOME=self.home, DATA=self.data),
-                       patch.object(runtime.sys, "platform", "darwin"),
+        for change in (patch.object(runtime.sys, "platform", "darwin"),
                        patch.dict(os.environ, clear=True, HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin")):
             change.start()
             self.addCleanup(change.stop)
 
     def test_fresh_and_repeat(self):
         (self.home / "selection").write_text("[]")
-        runtime.install()
-        runtime.install()
+        runtime.install("bun", preview=False)
+        runtime.install("bun", preview=False)
         self.assertEqual(self.calls.read_text().splitlines(), [
             "ls --global --json", "bootstrap --only tools --yes", "reshim", "ls --global --json"])
         for name in ("bun", "bunx"):
@@ -52,7 +51,7 @@ esac
 
     def test_missing_pin_is_installed_without_reselecting(self):
         (self.home / "selection").write_text('[{"installed":false,"version":"1.4.5"}]')
-        runtime.install()
+        runtime.install("bun", preview=False)
         self.assertIn("install bun", self.calls.read_text().splitlines())
         self.assertNotIn("use ", self.calls.read_text())
 
@@ -60,7 +59,7 @@ esac
         (self.home / "selection").write_text('[{"installed":true}]')
         (self.local / "bunx").write_text("mine")
         with self.assertRaisesRegex(ValueError, "Refusing"):
-            runtime.install()
+            runtime.install("bun", preview=False)
         self.assertFalse((self.local / "bun").is_symlink())
         self.assertEqual((self.local / "bunx").read_text(), "mine")
 
@@ -69,5 +68,5 @@ esac
         binary.parent.mkdir(parents=True)
         binary.symlink_to("/bin/sh")
         with self.assertRaisesRegex(ValueError, "Expected mise-managed"):
-            runtime.audit()
+            runtime.audit("bun")
         self.assertEqual(self.calls.read_text().splitlines(), ["which bun"])

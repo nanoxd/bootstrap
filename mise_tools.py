@@ -149,12 +149,30 @@ def install(profile, preview, directory=None):
         ensure_shims(home, data, commands(TOOLS[profile]), directory)
 
 
+def audit_bun(name, binary):
+    home = Path.home()
+    share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
+    data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
+    if not binary.resolve().is_relative_to((data / "installs/bun").resolve()):
+        raise ValueError(f"Expected mise-managed {name}, found {binary}")
+    shim = data / "shims" / name
+    if not os.access(shim, os.X_OK):
+        raise ValueError(f"Missing {shim}")
+    if sys.platform == "darwin":
+        link = home / ".local/bin" / name
+        if not link.is_symlink() or link.readlink() != shim:
+            raise ValueError(f"Run make bun to link {link} to {shim}")
+
+
 def audit(profile):
     for command in commands(TOOLS[profile]):
-        path = subprocess.check_output(["mise", "which", command], cwd=Path.home(), text=True,
+        path = subprocess.check_output(["mise", "which", command], cwd=Path.home(), text=True, timeout=30,
                                        env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")).strip()
         if not Path(path).is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Missing executable for {command}")
+        if command in tool_commands("bun"):
+            audit_bun(command, Path(path))
+            print(f"{command}: {path}")
 
 
 if __name__ == "__main__":
@@ -169,5 +187,5 @@ if __name__ == "__main__":
             audit(args.profile)
         else:
             install(args.profile, args.dry_run)
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(str(error))

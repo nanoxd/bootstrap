@@ -40,10 +40,11 @@ opencode:
 	/usr/bin/python3 -B mise_tools.py opencode --audit
 
 bun:
-	/usr/bin/python3 -B bun_runtime.py install
+	/usr/bin/python3 -B mise_tools.py bun
+	$(MAKE) bun-audit
 
 bun-audit:
-	/usr/bin/python3 -B bun_runtime.py audit
+	/usr/bin/python3 -B mise_tools.py bun --audit
 
 python:
 	/usr/bin/python3 -B python_runtime.py install
