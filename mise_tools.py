@@ -97,11 +97,15 @@ def commands(tools):
     return [cmd for tool in tools for cmd in tool_commands(tool)]
 
 
+def inspect_mise(*args, mise="mise", timeout=30, stderr=None):
+    """Query the user's active configuration without activating missing tools."""
+    return subprocess.check_output(
+        [mise, *args], cwd=Path.home(), text=True, timeout=timeout, stderr=stderr,
+        env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0"))
+
+
 def global_tools():
-    # Querying a plugin individually can fail on a fresh host.
-    return json.loads(subprocess.check_output(
-        ["mise", "ls", "--global", "--json"], cwd=Path.home(), timeout=30,
-        env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")))
+    return json.loads(inspect_mise("ls", "--global", "--json"))
 
 
 def selections(selected, tools):
@@ -115,9 +119,7 @@ def selections(selected, tools):
                 break
     unresolved = {tool for tool in tools if ":" not in tool and tool not in keys}
     if unresolved and any(":" in key for key in selected.keys() - set(keys.values())):
-        registry = json.loads(subprocess.check_output(
-            ["mise", "registry", "--json"], cwd=Path.home(), timeout=30,
-            env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")))
+        registry = json.loads(inspect_mise("registry", "--json"))
         for entry in registry:
             tool = entry["short"]
             if tool in unresolved:
@@ -234,8 +236,7 @@ def install_groups(groups, preview, selected, directory=None):
             for runtime in sorted(runtimes):
                 if runtime in defaults or (preview and keys.get(runtime) in missing):
                     continue
-                binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
-                                                 env=dict(os.environ, MISE_OFFLINE="1")).strip()
+                binary = inspect_mise("which", runtime).strip()
                 env["PATH"] = str(Path(binary).parent) + os.pathsep + env["PATH"]
             subprocess.run(command, cwd="/", env=env, check=True)
         if not preview:
@@ -266,22 +267,18 @@ def audit_bun(name, binary):
 
 
 def tool_binary(mise, name):
-    result = subprocess.run([mise, "which", name], cwd=Path.home(), capture_output=True,
-                            text=True, timeout=15, env=dict(os.environ, MISE_OFFLINE="1",
-                                                         MISE_INSTALL_MISSING_TOOLS="0"))
-    if result.returncode == 0 and result.stdout.strip():
-        return Path(result.stdout.strip())
-    return None
+    try:
+        path = inspect_mise("which", name, mise=mise, timeout=15, stderr=subprocess.DEVNULL).strip()
+    except subprocess.CalledProcessError:
+        return None
+    return Path(path) if path else None
 
 
 def binaries(names):
     """Use active bin directories only. Ask mise for ambiguous or absent names."""
     paths = {}
     try:
-        rows = json.loads(subprocess.check_output(
-            ["mise", "bin-paths", "--json"], cwd=Path.home(), timeout=30,
-            stderr=subprocess.DEVNULL, env=dict(os.environ, MISE_OFFLINE="1",
-                                              MISE_INSTALL_MISSING_TOOLS="0")))
+        rows = json.loads(inspect_mise("bin-paths", "--json", stderr=subprocess.DEVNULL))
         for row in rows:
             name = row["name"]
             paths[name] = None if name in paths else Path(row["path"])

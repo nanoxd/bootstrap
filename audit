@@ -160,15 +160,13 @@ def cargo():
     expected = set(mise_tools.rust_crates())
     receipt = Path(os.getenv("CARGO_HOME", HOME / ".cargo")) / ".crates2.json"
     crates = json.loads(receipt.read_text())["installs"] if receipt.exists() else {}
-    # The pinned dot installer also accepts an existing non-Cargo executable.
     installed = {key.split()[0] for key in crates} - {"dot"}
-    if USE_MISE:
+    if USE_MISE and expected - installed:
+        inventory = mise_tools.global_tools()
         for name in expected - installed:
-            rows = json.loads(subprocess.check_output(
-                ["mise", "ls", "--global", "--json", "cargo:" + name], cwd=HOME,
-                env=dict(os.environ, MISE_OFFLINE="1"), timeout=15))
-            if any(row["installed"] and os.access(Path(row["install_path"]) / "bin" / name, os.X_OK)
-                   for row in rows):
+            binaries = (Path(row["install_path"]) / "bin" / name
+                        for row in inventory.get("cargo:" + name, []) if row["installed"])
+            if any(path.is_file() and os.access(path, os.X_OK) for path in binaries):
                 installed.add(name)
     report("Cargo", expected, installed)
 

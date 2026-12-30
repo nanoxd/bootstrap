@@ -189,8 +189,8 @@ defaults import com.apple.finder - < "$finder_snapshot"
     def test_mise_crate_needs_an_installed_executable_without_a_cargo_receipt(self):
         self.write(".cargo/.crates2.json", '{"installs":{"proximity-sort 1.0 (registry)":{}}}')
         self.tool("mise", """
-test "$*" = "ls --global --json cargo:cargo-whatfeatures" && test "$MISE_OFFLINE" = 1 || exit 9
-echo '[{"installed":true,"install_path":"'"$HOME"'/crate"}]'
+test "$*" = "ls --global --json" && test "$MISE_OFFLINE" = 1 && test "$MISE_INSTALL_MISSING_TOOLS" = 0 || exit 9
+echo '{"cargo:cargo-whatfeatures":[{"installed":false},{"installed":true,"install_path":"'"$HOME"'/crate"}]}'
 """)
         self.assertIn("Missing: cargo-whatfeatures", self.audit(AUDIT_BACKEND="mise").stdout)
         self.tool("crate/bin/cargo-whatfeatures", "exit 1")
