@@ -32,3 +32,6 @@ awscli = "latest"
 sheldon = "latest"
 "http:fzf-tmux" = { version = "0.77.0", url = "https://raw.githubusercontent.com/junegunn/fzf/v0.77.0/bin/fzf-tmux", checksum = "sha256:7c962173db36017e9a41cbb88530df8b5e40b98978f1acded1e38b4998e6f64d" }
 "http:fzf-preview.sh" = { version = "0.77.0", url = "https://raw.githubusercontent.com/junegunn/fzf/v0.77.0/bin/fzf-preview.sh", checksum = "sha256:d90c017e9dc82aab73423cb82e459cb69d9846fde085ebf1b2b66c4911c04f27" }
+"github:nanoxd/skl" = "0.5.0"
+arbitre = "3.2.0"
+yt-dlp = "latest"

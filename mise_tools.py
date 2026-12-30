@@ -34,24 +34,17 @@ def profile_defaults(group):
     return defaults
 
 
-SHARED = ("portable", "gh", "ripgrep", "shell")
-MAC = (*SHARED, "macos", "tmux", "xcodes", "go", "skl", "cargo")
-BASE = ("node", "bun", "opencode")
-SERVER = (*MAC, *BASE, "arbitre", "yt-dlp")
-WORKSTATION = ("java", "go", "tmux")
-OMARCHY = (*SHARED, *BASE, "omarchy")
+SHARED = ("portable", "common", "shell")
+SERVER = (*SHARED, "macos", "desktop", "xcodes", "cargo")
+OMARCHY = (*SHARED, "omarchy")
 MODULES = {
-    "developer": (*MAC, "node", "yt-dlp"), "cargo": ("cargo",),
     "server": SERVER,
-    "personal": (*SERVER, "tuist", "amp", "personal"),
+    "personal": (*SERVER, "personal"),
     "omarchy-worker": OMARCHY,
-    "omarchy-workstation": (*OMARCHY, *WORKSTATION, "workstation"),
-    "worker": ("node",), "workstation": ("node", *WORKSTATION),
-    "rust": ("cargo-whatfeatures", "proximity-sort"),
-    **{name: (name,) for name in ("shell", "portable", "opencode", "xcodes", "python", "codex", "claude",
-                                   "arbitre", "yt-dlp", "bun", "mas", "skl")},
+    "omarchy-workstation": (*OMARCHY, "workstation", "desktop"),
+    **{name: (name,) for name in ("shell", "portable", "xcodes", "python", "mas", "cargo", "rust")},
 }
-DECLARATIONS = {name: profile_defaults(name) for name in set().union(*MODULES.values())}
+DECLARATIONS = {name: profile_defaults(name) for name in {"agents"}.union(*MODULES.values())}
 
 
 def compose(modules):
@@ -65,6 +58,14 @@ def compose(modules):
 
 
 TOOLS = {profile: compose(modules) for profile, modules in MODULES.items()}
+# Focused installers share declarations with full machine profiles.
+for name in ("bun", "opencode", "arbitre", "yt-dlp", "codex", "claude", "github:nanoxd/skl"):
+    group, = (data for data in DECLARATIONS.values() if name in data)
+    TOOLS[name.split("/")[-1]] = {name: group[name]}
+TOOLS["worker"] = {"node": DECLARATIONS["common"]["node"]}
+TOOLS["workstation"] = {**TOOLS["worker"], "java": DECLARATIONS["workstation"]["java"],
+                        **DECLARATIONS["desktop"]}
+TOOLS["developer"] = {k: v for k, v in TOOLS["server"].items() if k not in ("bun", "opencode", "arbitre")}
 RUST = tuple(TOOLS["rust"])
 FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
 PROVIDERS = json.loads((CONFIG / "providers.json").read_text())
@@ -81,12 +82,12 @@ def rust_crates():
     return crates
 
 
-def formulae(modules):
-    return {FORMULAE.get(tool, tool): tool for name in modules for tool in DECLARATIONS[name]}
+def formulae(profile, exclude):
+    return {FORMULAE.get(tool, tool): tool for tool in profile if tool not in exclude}
 
 
-MAC_DEVELOPER = formulae(MAC)
-PERSONAL_FORMULAE = formulae(("amp", "personal"))
+MAC_DEVELOPER = formulae(TOOLS["developer"], ("node", "yt-dlp"))
+PERSONAL_FORMULAE = formulae(DECLARATIONS["personal"], ("tuist",))
 BREW_TOOLS = {**MAC_DEVELOPER, **PERSONAL_FORMULAE}
 
 
@@ -176,8 +177,8 @@ def reconcile(profile, preview, *, setup=False):
 
 
 def install_groups(groups, preview, selected, directory=None):
-    modules = [module for group in groups for module in MODULES[group]]
-    tools = compose(modules)
+    modules = [module for group in groups for module in MODULES.get(group, ())]
+    tools = {key: value for group in groups for key, value in TOOLS[group].items()}
     home = Path.home()
     base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
@@ -216,7 +217,7 @@ def install_groups(groups, preview, selected, directory=None):
         with tempfile.TemporaryDirectory() as scratch:
             # On fresh hosts let mise compose the checked-in environments.
             # For partial installs isolate just the missing declarations.
-            if len(defaults) != len(tools):
+            if len(defaults) != len(tools) or any(group not in MODULES for group in groups):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]

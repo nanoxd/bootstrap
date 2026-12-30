@@ -1,0 +1,6 @@
+[tools]
+gh = "latest"
+ripgrep = "latest"
+node = "26"
+bun = "1.5.0"
+opencode = "latest"

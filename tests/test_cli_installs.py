@@ -79,7 +79,8 @@ exit "${DOWNLOAD_STATUS:-0}"
 case "$1" in
   ls) echo '{}' ;;
   bootstrap)
-    test "$MISE_ENV" = codex || exit 2
+    /usr/bin/grep -q "^codex =" "$MISE_CONFIG_DIR/config.toml" || exit 2
+    ! /usr/bin/grep -q "^claude =" "$MISE_CONFIG_DIR/config.toml" || exit 2
     echo "$*" >> "$HOME/commands"
     mkdir -p "$HOME/.local/share/mise/shims"
     cp /usr/bin/true "$HOME/.local/share/mise/shims/codex" ;;

@@ -702,14 +702,14 @@ This project is heavily inspired by the following projects:
 Mise provides tmux wherever the editor profile is active, plus gh and
 ripgrep on both Omarchy profiles. Personal Macs use the Amp CLI through
 mise while the desktop beta stays in Homebrew. Amp publishes prerelease
-builds, so update the exact version in provisioning/tools/config.amp.toml
+builds, so update the exact version in provisioning/tools/config.personal.toml
 from `npm view @ampcode/cli version` and verify `amp --version`.
 
 Tool profiles use mise environments in `provisioning/tools`. Fresh installs
 load the modules selected by `mise_tools.MODULES` together. Partial installs
 filter out existing selections before applying any defaults. For example,
 preview the common CLI modules from the checkout with
-`MISE_CONFIG_DIR="$PWD/provisioning/tools" mise -E portable,gh,ripgrep bootstrap --only tools --dry-run`.
+`MISE_CONFIG_DIR="$PWD/provisioning/tools" mise -E portable,common,shell bootstrap --only tools --dry-run`.
 
 `make mise-status` checks the default modules offline. Use `make audit`
 for Homebrew Bundle receipts (third-party taps can require online metadata

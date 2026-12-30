@@ -1,2 +1,3 @@
 [tools]
+"cargo:cargo-whatfeatures" = "latest"
 "cargo:proximity-sort" = "latest"

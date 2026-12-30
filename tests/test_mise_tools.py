@@ -40,7 +40,7 @@ print(json.dumps(tools))' ;;
   install) echo "$*" >> "$HOME/calls" ;;
   bootstrap)
     if test -z "$MISE_ENV"; then
-      MISE_ENV=$(sed -n 's/ = .*//p' "$MISE_CONFIG_DIR/config.toml" | paste -sd, -)
+      MISE_ENV=$(sed -n 's/ = .*//p' "$MISE_CONFIG_DIR/config.toml" | sed 's|^"github:nanoxd/skl"$|skl|' | paste -sd, -)
     else
       MISE_ENV=$(for module in $(echo "$MISE_ENV" | tr , ' '); do
         sed -n 's/ = .*//p' "$MISE_CONFIG_DIR/config.$module.toml" || exit 1
@@ -127,7 +127,7 @@ esac
 
     def test_duplicate_layer_cannot_silently_override_a_pin(self):
         with self.assertRaisesRegex(ValueError, "Duplicate tools"):
-            mise_tools.compose(("node", "node"))
+            mise_tools.compose(("common", "common"))
 
     def test_machine_profiles_batch_tools_and_keep_personal_apps_scoped(self):
         for profile, include, exclude in (
