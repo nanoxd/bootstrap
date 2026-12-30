@@ -121,8 +121,13 @@ case "${1:-}" in
     fi
     make skills
     if ! command -v omabox >/dev/null; then
-      if [[ ! -e "$HOME/dev/omabox" ]]; then
-        git clone https://github.com/diogochaves/omabox "$HOME/dev/omabox"
+      if [[ ! -e "$HOME/dev/omabox" && ! -L "$HOME/dev/omabox" ]]; then
+        url=https://github.com/diogochaves/omabox
+        if [[ $BOOTSTRAP_BACKEND == mise ]]; then
+          REPO_TARGET="$HOME/dev/omabox" REPO_URL="$url" ./mise-bootstrap repos apply --yes
+        else
+          git clone "$url" "$HOME/dev/omabox"
+        fi
       fi
       (cd "$HOME/dev/omabox" && ./install.sh)
       mirror_omabox

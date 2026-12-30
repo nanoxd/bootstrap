@@ -138,3 +138,22 @@ fi''')
         self.tool("make", "exit 0")
         install()
         self.assertEqual(shared.readlink(), source)
+
+    def test_missing_omabox_uses_scoped_mise_clone_once(self):
+        self.omarchy_tools()
+        (self.home / "omabox").unlink()
+        self.tool("mise-bootstrap", """
+echo "$* $REPO_URL $REPO_TARGET" >> calls
+/bin/mkdir -p "$REPO_TARGET"
+echo '#!/bin/bash' > "$REPO_TARGET/install.sh"; echo 'echo installed >> calls' >> "$REPO_TARGET/install.sh"
+/bin/chmod +x "$REPO_TARGET/install.sh"
+""")
+        for _ in range(2):
+            subprocess.run(["/bin/bash", "omarchy", "install"], cwd=self.home,
+                           check=True, env=self.env)
+        clones = [line for line in (self.home / "calls").read_text().splitlines()
+                  if line.startswith("repos ")]
+        self.assertEqual(clones, [
+            f"repos apply --yes https://github.com/diogochaves/omabox {self.home}/dev/omabox"])
+        self.assertEqual((self.home / "dev/omabox/calls").read_text().splitlines(),
+                         ["installed", "installed"])
