@@ -394,3 +394,12 @@ esac
                 self.assertGreater(result.pop("checkedAt"), 0)
                 self.assertEqual(result, {"profile": "personal", "status": status})
                 self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+
+    def test_failed_discovery_replaces_stale_clean_receipt(self):
+        with tempfile.TemporaryDirectory() as home:
+            result = subprocess.run(["/usr/bin/python3", "-B", "mise_packages.py", "drift", "--record"],
+                                    cwd=ROOT, env={"PATH": home, "HOME": home}, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"Install mise", result.stderr)
+            receipt = Path(home) / ".local/state/bootstrap/drift.json"
+            self.assertEqual(json.loads(receipt.read_text())["status"], "unknown")

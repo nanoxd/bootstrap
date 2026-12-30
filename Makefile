@@ -19,12 +19,18 @@ SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),--locked)
 ifeq ($(shell uname -s),Linux)
 install:
 	./omarchy install
+ifeq ($(PACKAGE_BACKEND),mise)
+	@$(MAKE) record-drift
+endif
 
 audit:
 	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; $(MAKE) dotfiles-audit || status=1; exit $$status
 else
 install:
 	./setup
+ifeq ($(PACKAGE_BACKEND),mise)
+	@$(MAKE) record-drift
+endif
 
 audit:
 	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; $(MAKE) dotfiles-audit || status=1; exit $$status
@@ -184,7 +190,18 @@ else
 	@systemctl is-active --quiet docker.service docker.socket || ./mise-bootstrap services apply --dry-run
 endif
 
+# Keep offline audits and native recovery independent of the online plan.
+.PHONY: record-drift
+record-drift:
+	@code=0; /usr/bin/python3 -B mise_packages.py drift --record >/dev/null || code=$$?; \
+	case $$code in 0) echo "Bootstrap drift check clean" ;; \
+	2) echo "Bootstrap changes pending. Run make mise-plan for details." ;; \
+	*) echo "Bootstrap drift unknown. Check mise_packages.py drift." >&2; exit 1 ;; esac
+
 verify: dotfiles-verify
+ifeq ($(PACKAGE_BACKEND),mise)
+	@$(MAKE) record-drift
+endif
 
 .PHONY: dotfiles-history
 dotfiles-history:

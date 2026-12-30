@@ -278,30 +278,35 @@ def main():
     args = parser.parse_args()
     if args.record and args.action != "drift":
         parser.error("--record requires drift")
+    profile = selected_profile()
+    layers(sys.platform, profile)
+    code = 1
+    try:
+        code = execute(args, profile)
+        return code
+    finally:
+        if args.record:
+            record_drift(profile, code)
+
+
+def execute(args, profile):
     path = os.environ["PATH"]
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
                                (".local/share/mise/shims", ".local/bin", ".cargo/bin"))
-    profile = selected_profile()
     names = package_env(sys.platform, profile, path, args.action in ("drift", "plan", "status"))
     mise = shutil.which("mise", path=path)
     if not mise:
-        parser.error("Install mise 2026.12.15 or newer")
+        raise ValueError("Install mise 2026.12.15 or newer")
     env = dict(PATH=path, HOME=str(Path.home()), MISE_CONFIG_DIR=str(ROOT / "packages"),
                MISE_SYSTEM_CONFIG_DIR="/dev/null", MISE_AUTO_ENV="false",
                MISE_SELF_UPDATE_AVAILABLE="0", HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
     version = subprocess.check_output([mise, "--version"], cwd="/", env=env, text=True)
     if not supported_version(version):
-        parser.error("Install mise 2026.12.15 or newer")
+        raise ValueError("Install mise 2026.12.15 or newer")
 
     if args.action == "drift":
-        code = 1
-        try:
-            code = drift(mise, env, names, profile)
-            return code
-        finally:
-            if args.record:
-                record_drift(profile, code)
+        return drift(mise, env, names, profile)
 
     def run(group, command):
         subprocess.run([mise, "bootstrap", *command], cwd="/",

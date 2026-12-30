@@ -265,7 +265,10 @@ Add `--record` to save the latest result for Fleet. For example, run
 `BOOTSTRAP_PROFILE=personal /usr/bin/python3 -B mise_packages.py drift --record`
 on a personal Mac. Only the profile, timestamp and status go into
 `~/.local/state/bootstrap/drift.json`. Fleet displays the last recorded check.
-It does not run bootstrap. Without the flag the check leaves no receipt.
+Fleet does not run bootstrap. The mise package backend refreshes the receipt
+after successful `make install` and `make verify` runs. Use `make record-drift`
+to refresh it on demand. The raw drift command without the flag and the
+offline audit leave the receipt alone.
 
 ### Preview package installation with mise
 
