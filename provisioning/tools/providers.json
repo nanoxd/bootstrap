@@ -1,0 +1,9 @@
+{
+  "casks": {
+    "arbitre": "jdx/arbitre/arbitre",
+    "tuist": "tuist"
+  },
+  "crates": {
+    "github:leostera/cargo-gc": "cargo-gc"
+  }
+}

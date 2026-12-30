@@ -83,9 +83,10 @@ def split_bundle(source, group):
     # Leave unmirrored Brewfile additions with Bundle until their mise entry lands.
     manifest = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
     managed, native = [], []
+    taps = {name.rsplit("/", 1)[0] for name in (*mise_tools.BREW_TOOLS, *mise_tools.CASKS) if "/" in name}
+    skip = tuple([f"tap '{tap}'," for tap in taps] + [f"cask '{name}'" for name in mise_tools.CASKS])
     for line in source.splitlines():
-        if line.startswith(("tap 'leostera/cargo-gc',", "tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'",
-                            "tap 'nanoxd/skl',", "cask 'tuist'")):
+        if line.startswith(skip):
             continue
         if line == "brew 'mas'" or line.startswith("mas '"):
             continue

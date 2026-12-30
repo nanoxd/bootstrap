@@ -122,9 +122,9 @@ def formulae(expected):
 
 def casks(expected, present):
     if USE_MISE:
-        for cask in expected & {"jdx/arbitre/arbitre", "tuist"}:
+        for cask in expected & mise_tools.CASKS.keys():
             expected.remove(cask)
-            tool = cask.split("/")[-1]
+            tool = mise_tools.CASKS[cask]
             binary = mise_tools.tool_binary("mise", tool)
             if not binary or not os.access(binary, os.X_OK):
                 raise ValueError(f"Missing mise tool {tool}. Run make brew.")

@@ -65,6 +65,8 @@ def compose(modules):
 TOOLS = {profile: compose(modules) for profile, modules in MODULES.items()}
 RUST = tuple(TOOLS["rust"])
 FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
+PROVIDERS = json.loads((CONFIG / "providers.json").read_text())
+CASKS = {name: tool for tool, name in PROVIDERS["casks"].items()}
 COMMANDS = json.loads((CONFIG / "commands.json").read_text())
 
 
@@ -224,8 +226,10 @@ def install_groups(groups, preview, selected, directory=None):
                         break
             # Isolated bootstrap cannot see the user's selected runtimes. New
             # runtimes in this batch are ordered by mise itself.
-            dependencies = [(cmd, "uv") for cmd in pipx] + [("playwright-cli", "node"), ("amp", "node"), ("sentry", "node")]
-            for runtime in sorted({dep for cmd, dep in dependencies if cmd in defaults}):
+            runtimes = {"uv"} if pipx else set()
+            if any((t.startswith("npm:") or t == "amp") and executable(t) in defaults for t in tools):
+                runtimes.add("node")
+            for runtime in sorted(runtimes):
                 if runtime in defaults or (preview and keys.get(runtime) in missing):
                     continue
                 binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
