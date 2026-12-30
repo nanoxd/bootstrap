@@ -89,7 +89,7 @@ def split_bundle(source, group):
         match = re.fullmatch(r"brew '([^']+)'(?:, trusted: true)?", line)
         if match:
             key = f"brew:{match[1]}"
-            if match[1] in mise_tools.MAC_DEVELOPER or match[1] in mise_tools.PERSONAL_FORMULAE:
+            if match[1] in mise_tools.BREW_TOOLS:
                 continue
             if core_formula(match[1]) and f'"{key}" = {{}}' in manifest:
                 managed.append(key)
@@ -178,15 +178,6 @@ def install(platform, profile, run, dry_run, receipts=False):
                   file=sys.stderr)
 
 
-def tool_binary(mise, name):
-    result = subprocess.run([mise, "which", name], cwd=Path.home(), capture_output=True,
-                            text=True, timeout=15, env=dict(os.environ, MISE_OFFLINE="1",
-                                                         MISE_INSTALL_MISSING_TOOLS="0"))
-    if result.returncode == 0 and result.stdout.strip():
-        return Path(result.stdout.strip())
-    return None
-
-
 def store_env(mise, env):
     # Packages normally run before tools. Resolve mas first on a fresh Mac.
     config = ROOT / "appstore"
@@ -195,7 +186,7 @@ def store_env(mise, env):
         env["MISE_ENV"] = "store-2do"
 
     # Resolve the global shim outside the isolated package environment.
-    binary = tool_binary(mise, "mas")
+    binary = mise_tools.tool_binary(mise, "mas")
     if binary:
         env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
     return env

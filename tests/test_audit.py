@@ -233,3 +233,13 @@ esac""")
         output = self.audit().stdout
         self.assertIn("Skills: 2 problem(s)", output)
         self.assertIn("lock records Xcode 27.1, selected Xcode 27.3", output)
+
+    def test_missing_mosh_companion_is_reported_even_with_working_launcher(self):
+        self.write("Brewfile", "brew 'mosh'\n")
+        self.tool("mise", """case "$*" in
+  "which mosh"|"which mosh-server"|"which yt-dlp") echo /usr/bin/true ;;
+  *) exit 1 ;;
+esac""")
+        result = self.audit(AUDIT_BACKEND="mise")
+        self.assertIn("Missing: mosh-client", result.stdout)
+        self.assertNotIn("Missing: mosh-server", result.stdout)

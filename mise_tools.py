@@ -57,6 +57,7 @@ def formulae(modules):
 
 MAC_DEVELOPER = formulae(MAC)
 PERSONAL_FORMULAE = formulae(("amp", "personal"))
+BREW_TOOLS = {**MAC_DEVELOPER, **PERSONAL_FORMULAE}
 
 
 def tool_commands(tool):
@@ -194,14 +195,22 @@ def audit_bun(name, binary):
             raise ValueError(f"Run make bun to link {link} to {shim}")
 
 
+def tool_binary(mise, name):
+    result = subprocess.run([mise, "which", name], cwd=Path.home(), capture_output=True,
+                            text=True, timeout=15, env=dict(os.environ, MISE_OFFLINE="1",
+                                                         MISE_INSTALL_MISSING_TOOLS="0"))
+    if result.returncode == 0 and result.stdout.strip():
+        return Path(result.stdout.strip())
+    return None
+
+
 def audit(profile):
     for command in commands(TOOLS[profile]):
-        path = subprocess.check_output(["mise", "which", command], cwd=Path.home(), text=True, timeout=30,
-                                       env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")).strip()
-        if not Path(path).is_file() or not os.access(path, os.X_OK):
+        path = tool_binary("mise", command)
+        if not path or not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Missing executable for {command}")
         if command in tool_commands("bun"):
-            audit_bun(command, Path(path))
+            audit_bun(command, path)
             print(f"{command}: {path}")
 
 
