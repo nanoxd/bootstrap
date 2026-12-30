@@ -107,6 +107,14 @@ class PreviewTests(unittest.TestCase):
                 self.assertNotIn("cask 'other'", personal)
                 self.assertNotIn("editor-2", recovery.brewfile("Brewfile", ROOT))
 
+    def test_partial_handoff_only_retries_unreceipted_casks(self):
+        with patch.object(recovery, "store_apps", side_effect=AssertionError("unexpected Store expansion")):
+            source = recovery.brewfile("Brewfile.personal", ROOT, fallback_casks=["firefox"])
+        self.assertEqual(source.count("cask 'firefox'"), 1)
+        self.assertNotIn("cask 'iina'", source)
+        self.assertNotIn("Recovery.apply", source)
+        self.assertIn("cask 'zoom'", source)
+
     def test_cask_commands_reject_unrelated_executable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -226,8 +234,8 @@ cask 'app' unless File.directory?('/Applications/App.app')
 mas 'Editor', id: 123
 brew 'new-unmirrored-formula'
 """
-        managed, remaining = preview.split_bundle("brew 'git'\ncask 'browser'\n" + native, "macos")
-        self.assertEqual(managed, ["brew:git"])
+        remaining = preview.bundle_exceptions("brew 'git'\ncask 'browser'\n" + native, ["git"])
+        self.assertNotIn("brew 'git'", remaining)
         self.assertNotIn("mas 'Editor'", remaining)
         self.assertNotIn("brew 'mas'", remaining)
         self.assertIn("cask 'browser'", remaining)

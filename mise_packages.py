@@ -81,30 +81,19 @@ def core_formula(name):
     return "/" not in name and name not in ("openssl", "mise", "mas", *mise_tools.MAC_DEVELOPER)
 
 
-def split_bundle(source, group):
-    """Keep Homebrew receipts and native recovery declarations intact."""
-    # Leave unmirrored Brewfile additions with Bundle until their mise entry lands.
-    manifest = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
-    managed, native = [], []
+def bundle_exceptions(source, formulae):
+    """Leave unmirrored Brewfile additions with Bundle until their mise entry lands."""
+    skip_brew = {*mise_tools.BREW_TOOLS, *formulae, "mas"}
     taps = {name.rsplit("/", 1)[0] for name in (*mise_tools.BREW_TOOLS, *mise_tools.CASKS) if "/" in name}
-    skip = tuple([f"tap '{tap}'," for tap in taps] + [f"cask '{name}'" for name in mise_tools.CASKS])
-    for line in source.splitlines():
+    skip = ("mas '", *(f"tap '{tap}'," for tap in taps), *(f"cask '{name}'" for name in mise_tools.CASKS))
+    native = []
+    for line in source.splitlines(keepends=True):
         if line.startswith(skip):
             continue
-        if line == "brew 'mas'" or line.startswith("mas '"):
-            continue
-        # The receipt pilot is filtered only after a successful apply.
-        # Keep casks, aliases and mise itself in Bundle.
-        match = re.fullmatch(r"brew '([^']+)'(?:, trusted: true)?", line)
-        if match:
-            key = f"brew:{match[1]}"
-            if match[1] in mise_tools.BREW_TOOLS:
-                continue
-            if core_formula(match[1]) and f'"{key}" = {{}}' in manifest:
-                managed.append(key)
-                continue
-        native.append(line)
-    return managed, "\n".join(native) + "\n"
+        match = re.fullmatch(r"brew '([^']+)'(?:, trusted: true)?", line.rstrip())
+        if not match or match[1] not in skip_brew:
+            native.append(line)
+    return "".join(native)
 
 
 CASK_COMMANDS = {
@@ -138,41 +127,40 @@ def install(platform, profile, run, dry_run, receipts=False, changes=None):
 
     if os.uname().machine != "arm64":
         raise ValueError("Use the native backend on Intel Macs")
-    for filename in ["Brewfile"] + (["Brewfile.personal"] if profile == "personal" else []):
-        group = "macos" if filename == "Brewfile" else "personal"
-        managed, native = split_bundle(recovery.brewfile(filename, ROOT.parent), group)
+    for group in configuration(platform, profile).packages:
+        filename = "Brewfile" if group == "macos" else "Brewfile.personal"
+        formulae, apps = recovery.packages(group)
         try:
-            if managed:
+            if formulae:
                 apply("brew", group)
         except subprocess.CalledProcessError:
             if changes is not None or filename == "Brewfile" or dry_run:
                 raise
             print("Some personal mise packages failed. Retry make brew.", file=sys.stderr)
         # mise can install librsvg without registering its GdkPixbuf SVG loader.
-        if "brew:librsvg" in managed and (changes is None or "brew:librsvg" in changes):
+        if "librsvg" in formulae and (changes is None or "brew:librsvg" in changes):
             if dry_run:
                 print("brew postinstall librsvg")
             else:
                 subprocess.run(["brew", "postinstall", "librsvg"], check=True,
                                stdin=subprocess.DEVNULL)
-        if receipts:
-            apps = recovery.receipt_casks(group)
-            if apps:
-                try:
-                    apply("brew-cask", group + ",receipts")
-                except subprocess.CalledProcessError:
-                    if group == "macos" or dry_run:
-                        raise
-                    print("Some personal casks failed. Retrying with Bundle.", file=sys.stderr)
-                    apps = []
-                if apps and not dry_run:
-                    installed = subprocess.check_output(["brew", "list", "--cask"], text=True).split()
-                    if not set(apps).issubset(installed):
-                        print("Missing cask receipts. Retrying with Bundle.", file=sys.stderr)
-                        apps = [app for app in apps if app in installed]
-                    check_cask_commands(apps)
-                native = "".join(line for line in native.splitlines(True)
-                                 if line.strip() not in {f"cask '{app}'" for app in apps})
+        if receipts and apps:
+            try:
+                apply("brew-cask", group + ",receipts")
+            except subprocess.CalledProcessError:
+                if group == "macos" or dry_run:
+                    raise
+                print("Some personal casks failed. Retrying with Bundle.", file=sys.stderr)
+            else:
+                installed = set(apps) if dry_run else set(subprocess.check_output(
+                    ["brew", "list", "--cask"], text=True).split())
+                if not dry_run:
+                    check_cask_commands([app for app in apps if app in installed])
+                apps = [app for app in apps if app not in installed]
+                if apps:
+                    print("Missing cask receipts. Retrying with Bundle.", file=sys.stderr)
+        source = recovery.brewfile(filename, ROOT.parent, fallback_casks=apps)
+        native = bundle_exceptions(source, formulae)
         if dry_run:
             print(f"Remaining {filename} entries for Homebrew Bundle:")
             print(native)

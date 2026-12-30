@@ -43,24 +43,28 @@ def store_apps():
     return apps
 
 
-def receipt_casks(group):
+def packages(group):
     rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
-    return re.findall(r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$', rows, re.M)
+    formulae = re.findall(r'^"brew:([a-z0-9@+_.-]+)" = \{\}$', rows, re.M)
+    casks = re.findall(r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$', rows, re.M)
+    return formulae, casks
 
 
 def manifest(group):
-    rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
-    formulae = re.findall(r'^"brew:([a-z0-9@+_.-]+)" = \{\}$', rows, re.M)
-    return formulae, receipt_casks(group), store_apps() if group == "personal" else {}
+    return (*packages(group), store_apps() if group == "personal" else {})
 
 
-def brewfile(filename, root=Path(".")):
-    """Expand the recovery include for offline audits and filtered Bundle runs."""
+def brewfile(filename, root=Path("."), *, fallback_casks=None):
+    """Expand all recovery entries for audit, or only casks still needing Bundle."""
     group = "macos" if filename == "Brewfile" else "personal"
     source = (root / filename).read_text()
     directive = f'require_relative "recovery"; Recovery.apply(self, "{group}")'
     if directive not in source.splitlines():
         return source
+    if fallback_casks is not None:
+        if not fallback_casks:
+            return source.replace(directive + "\n", "").replace(directive, "")
+        return source.replace(directive, "\n".join(f"cask '{name}'" for name in fallback_casks))
     formulae, casks, apps = manifest(group)
     rows = [f"brew '{name}'" for name in formulae] + [f"cask '{name}'" for name in casks]
     for key, (name, guard) in apps.items():
