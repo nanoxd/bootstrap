@@ -33,7 +33,6 @@
 "brew:pngcrush" = {}
 "brew:potrace" = {}
 "brew:aria2" = {}
-"brew:xclogparser" = {}
 "brew:create-dmg" = {}
 "brew:getsentry/xcodebuildmcp/xcodebuildmcp" = { env = "bundle" }
 "brew:dfu-util" = {}

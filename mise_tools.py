@@ -59,6 +59,8 @@ def executable(tool):
         return "playwright-cli"
     if tool == "pipx:httpie":
         return "http"
+    if tool == "github:MobileNativeFoundation/XCLogParser":
+        return "xclogparser"
     if tool == "awscli":
         return "aws"
     if tool == "cargo:cargo-update":

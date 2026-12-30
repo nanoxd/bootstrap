@@ -4,6 +4,7 @@
   "cargo:cargo-outdated": "cargo-outdated",
   "cargo:cargo-update": "cargo-update",
   "delta": "git-delta",
+  "github:MobileNativeFoundation/XCLogParser": "xclogparser",
   "github:hatoo/oha": "oha",
   "github:leostera/cargo-gc": "leostera/cargo-gc/cargo-gc",
   "github:nanoxd/skl": "nanoxd/skl/skl",

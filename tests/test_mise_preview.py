@@ -204,7 +204,7 @@ case "$1" in
       else cat "$HOME/without-mas"; fi; exit ;;
   which) echo "$HOME/selected/bin/mas"; exit ;;
   reshim) mkdir -p "$HOME/.local/share/mise/shims"
-          for cmd in sag cargo-install-update-config cargo-install-update cargo-outdated cargo-gc tmux amp opencode bun bunx tuist gh http https httpie node npm npx xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
+          for cmd in xclogparser sag cargo-install-update-config cargo-install-update cargo-outdated cargo-gc tmux amp opencode bun bunx tuist gh http https httpie node npm npx xcodes playwright-cli just jq cmake cpack ctest ccmake aws aws_completer nvim mas arbitre uv uvx shellcheck cargo-nextest swiftlint swiftformat stylua hyperfine oxipng sd dust lazygit task golangci-lint grex oha croc bat delta tree-sitter yt-dlp restic pi fd rg fzf zoxide starship sheldon eza go gofmt xcbeautify xcsift skl; do ln -s "$HOME/mise" "$HOME/.local/share/mise/shims/$cmd"; done; exit ;;
 esac
 case "$MISE_CONFIG_DIR" in
   */packages) echo "env=$MISE_ENV" >> "$HOME/calls"
@@ -228,11 +228,11 @@ esac
                 binary.write_text("#!/bin/sh\n" + script + "\n")
                 binary.chmod(0o755)
 
-            expected_tools = ("steipete/tap/sag leostera/cargo-gc/cargo-gc cargo-outdated cargo-update tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
+            expected_tools = ("xclogparser steipete/tap/sag leostera/cargo-gc/cargo-gc cargo-outdated cargo-update tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
                               "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
                               "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
-            aliases = {"steipete/tap/sag": "github:steipete/sag",
+            aliases = {"xclogparser": "github:MobileNativeFoundation/XCLogParser", "steipete/tap/sag": "github:steipete/sag",
                        "leostera/cargo-gc/cargo-gc": "github:leostera/cargo-gc",
                        "cargo-update": "cargo:cargo-update", "cargo-outdated": "cargo:cargo-outdated",
                        "ampcode/tap/ampcode": "amp", "playwright-cli": "npm:@playwright/cli", "httpie": "pipx:httpie", "neovim": "aqua:neovim/neovim", "git-delta": "delta", "tree-sitter-cli": "tree-sitter", "pi-coding-agent": "pi",
@@ -296,7 +296,7 @@ mise_packages.main()
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
             self.assertEqual(link.readlink(), root / ".local/share/mise/shims/mas")
-            for cmd in ("node", "npm", "npx", "sag"):
+            for cmd in ("node", "xclogparser", "npm", "npx", "sag"):
                 self.assertEqual((link.parent / cmd).readlink(), root / ".local/share/mise/shims" / cmd)
             self.assertIn(f"path={root}/selected/bin:", calls)
             status, calls = invoke("darwin", "install")
