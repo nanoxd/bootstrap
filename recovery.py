@@ -51,7 +51,10 @@ def packages(group):
 
 
 def manifest(group):
-    return (*packages(group), store_apps() if group == "personal" else {})
+    from mise_tools import MAC_DEVELOPER, PERSONAL_FORMULAE
+    formulae, casks = packages(group)
+    tools = MAC_DEVELOPER if group == "macos" else PERSONAL_FORMULAE
+    return [*tools, *formulae], casks, store_apps() if group == "personal" else {}
 
 
 def brewfile(filename, root=Path("."), *, fallback_casks=None):
@@ -66,11 +69,12 @@ def brewfile(filename, root=Path("."), *, fallback_casks=None):
             return source.replace(directive + "\n", "").replace(directive, "")
         return source.replace(directive, "\n".join(f"cask '{name}'" for name in fallback_casks))
     formulae, casks, apps = manifest(group)
-    rows = [f"brew '{name}'" for name in formulae] + [f"cask '{name}'" for name in casks]
+    rows = [f"brew '{name}'" + (", trusted: true" if "/" in name else "") for name in formulae] + [f"cask '{name}'" for name in casks]
     for key, (name, guard) in apps.items():
         rows.append(f"mas '{name}', id: {key}" + (f" unless File.directory?('{guard}')" if guard else ""))
     return source.replace(directive, "\n".join(rows))
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT.parent))  # Bundle invokes Python in isolated mode.
     print(json.dumps(manifest(sys.argv[1])))

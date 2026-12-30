@@ -61,8 +61,8 @@ file in `provisioning/tools/`. Choose the narrowest scope that fits.
 Use one literal assignment per line. Quote backend-qualified names.
 A matching command name needs no additional metadata. For a different
 executable name or companion binaries, list them in `commands.json`.
-Keep existing native recovery entries. Add a Brewfile or pacman entry
-only when the native backend should also install the tool. Map differing
+Native Mac recovery derives formulae from the tool profiles. Keep
+standalone exceptions in the Brewfiles and Linux packages in pacman. Map differing
 Homebrew names in `homebrew.json`. The offline audit reads the active
 mise tool profile directly. Use `zupg` for upgrades.
 

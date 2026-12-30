@@ -53,6 +53,14 @@ class PreviewTests(unittest.TestCase):
         self.assertIn("needs sudo", lines[1])
         self.assertEqual(lines[2], "tools: missing bun")
 
+    def test_recovery_maps_tools_without_installing_mise_helpers(self):
+        common, _, _ = recovery.manifest("macos")
+        personal, _, _ = recovery.manifest("personal")
+        self.assertTrue({"git-delta", "leostera/cargo-gc/cargo-gc", "gh"}.issubset(common))
+        self.assertFalse({"bun", "node", "arbitre", "tealdeer"}.intersection(common))
+        self.assertFalse(any(":" in name for name in common))
+        self.assertCountEqual(personal, ["ampcode/tap/ampcode", "tealdeer"])
+
     def test_literal_package_inventory_matches_native_installers(self):
         # Keep the recovery check runnable even on hosts without mise.
         for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal")):

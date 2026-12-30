@@ -76,7 +76,7 @@ def rust_crates():
 
 
 def formulae(profile, exclude):
-    return {FORMULAE.get(tool, tool): tool for tool in profile if tool not in exclude}
+    return {FORMULAE.get(tool, tool): tool for tool in profile if tool not in exclude and not tool.startswith("http:")}
 
 
 MAC_DEVELOPER = formulae(TOOLS["developer"], ("node", "yt-dlp"))
