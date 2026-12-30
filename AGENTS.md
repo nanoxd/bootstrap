@@ -102,6 +102,15 @@ brew bundle list --all --file=Brewfile.personal   # Parse a Brewfile without che
 
 ## Development Guidelines
 
+### Migrating Homebrew tools to mise
+On each authorized pilot Mac, remove the redundant Homebrew copy by default
+once the mise replacement and its companion commands work in fresh Zsh and
+Fish sessions. Check installed dependents, active sessions, services and
+fixed paths first. Keep copies with a remaining consumer or missing capability
+and report why. Target only the migrated packages, without force or autoremove.
+Preserve native recovery declarations. Rerun the command checks, tool audit
+and profile verification after removal. Routine bootstrap runs do not prune.
+
 ### Adding New Packages
 Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
