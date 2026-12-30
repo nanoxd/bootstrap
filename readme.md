@@ -322,7 +322,9 @@ after successful `make install` and `make verify` runs. Use `make record-drift`
 to refresh it on demand. The raw drift command without the flag and the
 offline audit leave the receipt alone.
 
-For a daily check, run `BOOTSTRAP_PROFILE=personal make schedule-drift`
+Mise installs from `~/dev/bootstrap` schedule daily checks automatically.
+Native recovery and alternate checkouts leave existing schedules alone.
+To enable checks on an existing machine, run `BOOTSTRAP_PROFILE=personal make schedule-drift`
 or `OMARCHY_PROFILE=workstation make schedule-drift` from `~/dev/bootstrap`.
 Select `server` or `worker` for the corresponding headless profile. Rerun
 after a profile change. The user LaunchAgent or systemd timer runs

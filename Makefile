@@ -20,7 +20,7 @@ ifeq ($(shell uname -s),Linux)
 install:
 	./omarchy install
 ifeq ($(PACKAGE_BACKEND),mise)
-	@$(MAKE) record-drift
+	@$(MAKE) post-install-drift
 endif
 
 audit:
@@ -29,7 +29,7 @@ else
 install:
 	./setup
 ifeq ($(PACKAGE_BACKEND),mise)
-	@$(MAKE) record-drift
+	@$(MAKE) post-install-drift
 endif
 
 audit:
@@ -223,6 +223,12 @@ dotfiles-history:
 	@test "$$(uname -s)" = Darwin && test -L "$(HOME)/.local/share/bootstrap/dot-history/config/config.toml" || { echo "Deploy personal Mac dotfiles first"; exit 1; }
 	@"$(HOME)/.dotfiles/bin/dot-history" apply --yes
 	@"$(HOME)/.dotfiles/bin/dot-history" services apply --yes mise-history
+
+.PHONY: post-install-drift
+post-install-drift: record-drift
+	@if test -d "$$HOME/dev/bootstrap" && test "$$(pwd -P)" = "$$(cd "$$HOME/dev/bootstrap" && pwd -P)"; then \
+	  BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" OMARCHY_PROFILE="$${OMARCHY_PROFILE:-worker}" $(MAKE) schedule-drift; \
+	else echo "Skipping daily checks outside ~/dev/bootstrap"; fi
 
 .PHONY: schedule-drift
 schedule-drift:
