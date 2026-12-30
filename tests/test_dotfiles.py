@@ -145,7 +145,14 @@ class DotfilesTests(unittest.TestCase):
         command.write_text("#!/bin/sh\n")
         command.chmod(0o755)
         subprocess.run(["git", "-C", self.repo, "add", "bin/zupg"], check=True)
+        history = self.repo / "history/config.toml"
+        history.parent.mkdir()
+        history.write_text("[dotfiles]\n")
+        subprocess.run(["git", "-C", self.repo, "add", "history/config.toml"], check=True)
+        history_link = self.home / ".local/share/bootstrap/dot-history/config/config.toml"
         with (self.repo / "deploy/config.macos.toml").open("a") as config:
+            config.write('"~/.local/share/bootstrap/dot-history/config/config.toml" = '
+                         '{ source = "~/.dotfiles/history/config.toml", mode = "symlink" }\n')
             config.write('"~/.local/bin/zupg" = { source = "~/.dotfiles/bin/zupg", mode = "symlink" }\n')
         link = self.home / ".local/bin/zupg"
         link.parent.mkdir(parents=True)
@@ -159,7 +166,15 @@ class DotfilesTests(unittest.TestCase):
         self.assertEqual(link.read_text(), "user command")
         self.assertTrue(self.config.is_symlink())
         link.unlink()
+        history_link.parent.mkdir(parents=True)
+        history_link.write_text("local history settings")
+        self.command("-migrate", False)
+        self.assertEqual(history_link.read_text(), "local history settings")
+        self.assertTrue(self.config.is_symlink())
+        history_link.unlink()
         self.command("-migrate")
+        self.assertTrue(history_link.is_symlink())
+        self.assertEqual(history_link.resolve(), history)
         self.assertTrue(link.is_symlink())
         self.assertEqual(link.resolve(), command)
         self.assertFalse(self.config.is_symlink())
