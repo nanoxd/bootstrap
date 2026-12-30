@@ -12,6 +12,7 @@
   "github:steipete/sag": "steipete/tap/sag",
   "npm:@playwright/cli": "playwright-cli",
   "pi": "pi-coding-agent",
+  "pipx:fonttools": "fonttools",
   "pipx:httpie": "httpie",
   "task": "go-task",
   "tree-sitter": "tree-sitter-cli"

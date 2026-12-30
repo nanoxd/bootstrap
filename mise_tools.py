@@ -61,6 +61,8 @@ def executable(tool):
         return "http"
     if tool == "github:MobileNativeFoundation/XCLogParser":
         return "xclogparser"
+    if tool.startswith("pipx:"):
+        return tool.removeprefix("pipx:")
     if tool == "awscli":
         return "aws"
     if tool == "cargo:cargo-update":
@@ -114,16 +116,26 @@ def install(profile, preview, directory=None):
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]
                 (Path(scratch) / "config.toml").write_bytes(b"[tools]\n" + b"".join(rows))
-            if "http" in defaults:
+            pipx = [executable(t) for t in TOOLS[profile] if t.startswith("pipx:") and executable(t) in defaults]
+            if pipx:
                 # Avoid CLT Python 3.9 and its LibreSSL build on a clean Mac.
                 env.setdefault("UV_PYTHON_PREFERENCE", "only-managed")
+                # mise checks uv's release-age support via its own tool selection.
+                # A PATH entry alone cannot resolve that check in isolated configs.
+                for row in selected.get("uv", []):
+                    if row.get("installed") and row.get("active") and re.fullmatch(
+                            r"\d+\.\d+\.\d+", row.get("version", "")):
+                        env["MISE_UV_VERSION"] = row["version"]
+                        break
             # Isolated bootstrap cannot see the user's selected runtimes. New
             # runtimes in this batch are ordered by mise itself.
-            for name, runtime in (("http", "uv"), ("playwright-cli", "node"), ("amp", "node")):
-                if name in defaults and runtime not in defaults:
-                    binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
-                                                     env=dict(os.environ, MISE_OFFLINE="1")).strip()
-                    env["PATH"] = str(Path(binary).parent) + os.pathsep + env["PATH"]
+            dependencies = [(cmd, "uv") for cmd in pipx] + [("playwright-cli", "node"), ("amp", "node")]
+            for runtime in sorted({dep for cmd, dep in dependencies if cmd in defaults}):
+                if runtime in defaults:
+                    continue
+                binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
+                                                 env=dict(os.environ, MISE_OFFLINE="1")).strip()
+                env["PATH"] = str(Path(binary).parent) + os.pathsep + env["PATH"]
             subprocess.run(command, cwd="/", env=env, check=True)
         if not preview:
             config.mkdir(parents=True, exist_ok=True)
@@ -141,6 +153,7 @@ COMPANIONS = {"node": ("npm", "npx"),
               "cargo:cargo-update": ("cargo-install-update-config",),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
               "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
+              "pipx:fonttools": ("ttx", "pyftmerge", "pyftsubset"),
               "python": ("python3",)}
 
 

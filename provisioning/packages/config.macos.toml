@@ -23,7 +23,6 @@
 "brew:nmap" = {}
 "brew:getsentry/tools/sentry" = { env = "bundle" }
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
-"brew:fonttools" = {}
 "brew:ttfautohint" = {}
 "brew:gifsicle" = {}
 "brew:imagemagick" = {}

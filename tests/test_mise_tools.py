@@ -143,6 +143,23 @@ if test "$2" = ctest; then echo "$HOME/absent"; else echo /bin/sh; fi
         self.assertIn('"github:nanoxd/skl" = "0.5.0"', config)
         self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes skl"])
 
+    def test_partial_python_tools_use_selected_uv_inside_isolated_config(self):
+        self.mise.write_text("""#!/bin/sh
+case "$1" in
+  ls) echo '{"uv":[{"installed":true,"active":true,"version":"0.13.2"}]}' ;;
+  which) test "$2" = uv && echo /tools/bin/uv ;;
+  bootstrap)
+    test "$4" = --dry-run && test "$MISE_UV_VERSION" = 0.13.2 &&
+    test "$UV_PYTHON_PREFERENCE" = only-managed &&
+    grep -q 'pipx:fonttools' "$MISE_CONFIG_DIR/config.toml" &&
+    ! grep -q '^uv =' "$MISE_CONFIG_DIR/config.toml" ;;
+  *) exit 5 ;;
+esac
+""")
+        result = self.run_tools("server", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.config.exists())
+
     def test_worker_then_workstation_preserves_node(self):
         result = self.run_tools("worker")
         self.assertEqual(result.returncode, 0, result.stderr)
