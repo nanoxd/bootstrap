@@ -384,3 +384,13 @@ esac
         self.assertIn("node", missing)
         self.assertIn("lazygit", missing)
         self.assertNotIn("xcodes", missing)
+
+    def test_fleet_receipt_replaces_prior_result_without_plan_details(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(Path, "home", return_value=Path(directory)):
+            receipt = Path(directory) / ".local/state/bootstrap/drift.json"
+            for code, status in ((2, "drift"), (0, "clean"), (1, "unknown")):
+                preview.record_drift("personal", code)
+                result = json.loads(receipt.read_text())
+                self.assertGreater(result.pop("checkedAt"), 0)
+                self.assertEqual(result, {"profile": "personal", "status": status})
+                self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)

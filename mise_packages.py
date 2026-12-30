@@ -8,6 +8,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
 import mise_tools
 from profiles import layers, selected_profile
@@ -267,10 +269,24 @@ def drift(mise, env, names, profile):
     return code
 
 
+def record_drift(profile, code):
+    # Never persist the plan, checkout paths or command output for Fleet.
+    directory = Path.home() / ".local/state/bootstrap"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    receipt = {"profile": profile, "status": {0: "clean", 2: "drift"}.get(code, "unknown"),
+               "checkedAt": time.time_ns() // 1_000_000}
+    with tempfile.NamedTemporaryFile(dir=directory, mode="w", delete=False) as temp:
+        json.dump(receipt, temp)
+    os.replace(temp.name, directory / "drift.json")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("drift", "plan", "status", "install", "dry-run"))
+    parser.add_argument("--record", action="store_true", help="Save the latest drift result for Fleet")
     args = parser.parse_args()
+    if args.record and args.action != "drift":
+        parser.error("--record requires drift")
     path = os.environ["PATH"]
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
@@ -288,7 +304,13 @@ def main():
         parser.error("Install mise 2026.12.15 or newer")
 
     if args.action == "drift":
-        return drift(mise, env, names, profile)
+        code = 1
+        try:
+            code = drift(mise, env, names, profile)
+            return code
+        finally:
+            if args.record:
+                record_drift(profile, code)
 
     def run(group, command):
         subprocess.run([mise, "bootstrap", *command], cwd="/",

@@ -259,6 +259,12 @@ and `make verify` for executable and shell checks. Drift also lists missing
 global tools and managed dotfile targets. Installed user pins count as satisfied.
 Conflicting dotfiles report unknown state and are never overwritten.
 
+Add `--record` to save the latest result for Fleet. For example, run
+`BOOTSTRAP_PROFILE=personal /usr/bin/python3 -B mise_packages.py drift --record`
+on a personal Mac. Only the profile, timestamp and status go into
+`~/.local/state/bootstrap/drift.json`. Fleet displays the last recorded check.
+It does not run bootstrap. Without the flag the check leaves no receipt.
+
 ### Preview package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration
