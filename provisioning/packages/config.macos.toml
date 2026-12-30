@@ -22,7 +22,6 @@
 "brew:mosh" = {}
 "brew:nmap" = {}
 "brew:steipete/tap/sag" = { env = "bundle" }
-"brew:beads" = {}
 "brew:getsentry/tools/sentry" = { env = "bundle" }
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:fonttools" = {}

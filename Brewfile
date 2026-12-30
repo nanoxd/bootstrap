@@ -75,7 +75,6 @@ brew 'nmap'
 brew 'oha'
 brew 'playwright-cli'
 brew 'steipete/tap/sag', trusted: true
-brew 'beads'
 brew 'pi-coding-agent'
 brew 'getsentry/tools/sentry', trusted: true
 # Syncs agent skills from the manifest in the dotfiles. The tap needs its URL
