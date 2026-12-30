@@ -6,6 +6,7 @@
   "cargo:forgejo-cli": "forgejo-cli",
   "conda:aria2": "aria2",
   "conda:gifsicle": "gifsicle",
+  "conda:wget": "wget",
   "delta": "git-delta",
   "github:MobileNativeFoundation/XCLogParser": "xclogparser",
   "github:hatoo/oha": "oha",

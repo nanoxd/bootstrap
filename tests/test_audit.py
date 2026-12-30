@@ -209,21 +209,21 @@ esac""")
         self.assertIn("missing 1 preference results", result.stdout)
 
     def test_alternate_tap_explains_mise_presence_without_satisfying_core(self):
-        self.write("Brewfile", "brew 'wget'\n")
+        self.write("Brewfile", "brew 'grc'\n")
         self.write("macOS", "")
         self.tool("brew", """case "$*" in
-  "list --formula"*) echo vendor/tools/wget ;;
+  "list --formula"*) echo vendor/tools/grc ;;
   --prefix|--caskroom) echo "$HOME" ;;
 esac""")
         self.tool("mise", """case "$*" in
   --version) echo 2026.12.16 ;;
   "bootstrap status --json")
-    echo '{"packages":{"brew":{"available":true,"packages":[{"package":"wget","state":"installed"}]}}}' ;;
+    echo '{"packages":{"brew":{"available":true,"packages":[{"package":"grc","state":"installed"}]}}}' ;;
   "bootstrap macos defaults status --json")
     echo '{"macos_defaults":{"available":true,"entries":[]}}' ;;
 esac""")
         result = self.audit(AUDIT_BACKEND="mise")
-        self.assertIn("Missing: wget (other source: vendor/tools/wget)", result.stdout)
+        self.assertIn("Missing: grc (other source: vendor/tools/grc)", result.stdout)
         self.assertNotIn("Formulae: unavailable", result.stdout)
 
     def test_xcode_skill_lock_mismatch_keeps_doctor_findings(self):

@@ -7,7 +7,6 @@
 "brew:mise" = { env = "bundle" }
 "brew:bash" = {}
 "brew:fish" = {}
-"brew:wget" = {}
 "brew:trash" = {}
 "brew:binutils" = {}
 "brew:gnu-sed" = {}
