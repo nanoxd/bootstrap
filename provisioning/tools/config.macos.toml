@@ -1,5 +1,4 @@
 [tools]
-"conda:aria2" = "latest"
 "conda:gifsicle" = "latest"
 "cargo:forgejo-cli" = "latest"
 "npm:xcodebuildmcp" = "2.7.0"

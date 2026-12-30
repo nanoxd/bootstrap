@@ -77,7 +77,7 @@ if [ "${PACKAGE_BACKEND:-mise}" = mise ]; then
   command -v mise >/dev/null || brew install mise
   /usr/bin/python3 -B mise_tools.py xcodes
   export PATH="$HOME/.local/bin:$PATH"
-  formulas=aria2
+  formulas=
 else
   formulas="xcodes aria2"
 fi

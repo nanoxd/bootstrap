@@ -1,2 +1,3 @@
 [tools]
 xcodes = "latest"
+"conda:aria2" = "latest"

@@ -106,7 +106,7 @@ esac
     def test_xcodes_bootstraps_before_full_developer_profile(self):
         result = self.run_tools("xcodes")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes xcodes"])
+        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes xcodes,conda:aria2"])
         self.assertTrue((self.config / "bootstrap-xcodes.toml").is_file())
 
     def test_audit_rejects_missing_companion_without_installing(self):
