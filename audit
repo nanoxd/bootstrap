@@ -36,7 +36,7 @@ def manifests(personal):
     apps = {}
     present = {}
     for filename in ["Brewfile"] + (["Brewfile.personal"] if personal else []):
-        for number, raw in enumerate(Path(filename).read_text().splitlines(), 1):
+        for number, raw in enumerate(mise_packages.brewfile(filename).splitlines(), 1):
             line = raw.strip()
             if not line or line.startswith(("#", "tap ")):
                 continue

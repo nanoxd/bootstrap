@@ -73,6 +73,25 @@ def core_formula(name):
     return "/" not in name and name not in ("openssl", "mise", "mas", *mise_tools.MAC_DEVELOPER)
 
 
+RECEIPT_CASK = r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$'
+
+
+def receipt_casks(group):
+    rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
+    return re.findall(RECEIPT_CASK, rows, re.M)
+
+
+def brewfile(filename, root=Path(".")):
+    """Expand only the known recovery directive, without running Ruby during audits."""
+    group = "macos" if filename == "Brewfile" else "personal"
+    directive = (f'File.read(File.join(__dir__, "provisioning/packages/config.{group}.toml"))'
+                 f'.scan(/{RECEIPT_CASK}/) {{ |name| cask name.first }}')
+    source = (root / filename).read_text()
+    if directive not in source:
+        return source
+    return source.replace(directive, "\n".join(f"cask '{name}'" for name in receipt_casks(group)))
+
+
 def split_bundle(source, group):
     """Keep Homebrew receipts and native recovery declarations intact."""
     # Leave unmirrored Brewfile additions with Bundle until their mise entry lands.
@@ -131,7 +150,7 @@ def install(platform, profile, run, dry_run, receipts=False, changes=None):
         raise ValueError("Use the native backend on Intel Macs")
     for filename in ["Brewfile"] + (["Brewfile.personal"] if profile == "personal" else []):
         group = "macos" if filename == "Brewfile" else "personal"
-        managed, native = split_bundle((ROOT.parent / filename).read_text(), group)
+        managed, native = split_bundle(brewfile(filename, ROOT.parent), group)
         try:
             if managed:
                 apply("brew", group)
@@ -147,8 +166,7 @@ def install(platform, profile, run, dry_run, receipts=False, changes=None):
                 subprocess.run(["brew", "postinstall", "librsvg"], check=True,
                                stdin=subprocess.DEVNULL)
         if receipts:
-            rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
-            apps = re.findall(r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$', rows, re.M)
+            apps = receipt_casks(group)
             if apps:
                 try:
                     apply("brew-cask", group + ",receipts")

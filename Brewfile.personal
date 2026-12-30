@@ -6,35 +6,14 @@ brew 'ampcode/tap/ampcode', trusted: true
 
 brew 'tealdeer'
 ### Casks ###
-cask 'alfred'
+File.read(File.join(__dir__, "provisioning/packages/config.personal.toml")).scan(/^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$/) { |name| cask name.first }
 cask 'ampcode/tap/amp@beta', trusted: true
-cask 'android-studio'
-cask 'bambu-studio'
 cask 'chatgpt' unless File.directory?('/Applications/ChatGPT.app')
-cask 'claude'
-cask 'cleanshot'
-cask 'discord'
-cask 'firefox'
-cask 'fork'
-cask 'forklift'
 cask 'grok-bot' unless File.directory?('/Applications/Grok Bot.app')
-cask 'hammerspoon'
 cask 'anomalyco/tap/hex', trusted: true
-cask 'iina'
-cask 'imageoptim'
-cask 'itsycal'
 cask 'karabiner-elements'
-cask 'keepingyouawake'
-cask 'localsend'
-cask 'macusb'
-cask 'maestral'
-cask 'mole-app'
-cask 'notion'
 cask 'proxyman'
-cask 'prusaslicer'
-cask 'quicklook-video'
 cask 'rex-app@snapshot' unless File.directory?('/Applications/Rex.app')
-cask 'spotify'
 cask 'tuist'
 cask 'veracrypt'
 cask 'darrylmorley/whatcable/whatcable', trusted: true

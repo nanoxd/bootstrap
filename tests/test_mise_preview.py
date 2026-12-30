@@ -31,7 +31,7 @@ class PreviewTests(unittest.TestCase):
         # Keep the recovery check runnable even on hosts without mise.
         for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal"),
                              ("omarchy", "omarchy"), ("workstation", "omarchy")):
-            source = (ROOT / native).read_text()
+            source = preview.brewfile(native, ROOT) if native != "omarchy" else (ROOT / native).read_text()
             if native == "omarchy":
                 base = re.search(r"^packages=\(([^)]+)\)", source, re.M)[1].split()
                 shared, profiles = source.split('case "${OMARCHY_PROFILE', 1)
@@ -69,7 +69,23 @@ class PreviewTests(unittest.TestCase):
         self.assertTrue(preview.supports_receipts("Homebrew 6.0.22"))
         for group, apps in (("macos", ["font-iosevka-nerd-font", "google-chrome", "zed"]), ("personal", ["mole-app", "firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "alfred", "bambu-studio", "claude", "cleanshot", "forklift", "itsycal", "prusaslicer", "quicklook-video", "macusb", "maestral", "android-studio", "fork", "hammerspoon"])):
             casks = [p for p in packages(group + ",receipts") if p.startswith("brew-cask:")]
-            self.assertCountEqual(casks, ["brew-cask:" + app for app in apps])
+            self.assertTrue({"brew-cask:" + app for app in apps}.issubset(casks))
+            self.assertNotIn("brew-cask:orbstack", casks)
+            self.assertNotIn("brew-cask:zoom", casks)
+
+    def test_new_receipt_cask_reaches_only_its_native_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp) / "packages"
+            directory.mkdir()
+            (directory / "config.personal.toml").write_text(
+                '"brew-cask:editor-2" = { env = "receipts" }\n'
+                '"brew-cask:other" = { env = "bundle" }\n')
+            (directory / "config.macos.toml").write_text("")
+            with patch.object(preview, "ROOT", directory.parent):
+                personal = preview.brewfile("Brewfile.personal", ROOT)
+                self.assertEqual(personal.splitlines().count("cask 'editor-2'"), 1)
+                self.assertNotIn("cask 'other'", personal)
+                self.assertNotIn("editor-2", preview.brewfile("Brewfile", ROOT))
 
     def test_cask_commands_reject_unrelated_executable(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -96,7 +112,7 @@ class PreviewTests(unittest.TestCase):
         expected = []
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
-            for line in (ROOT / filename).read_text().splitlines():
+            for line in preview.brewfile(filename, ROOT).splitlines():
                 if line.startswith("brew ") and line.split("'")[1] in (preview.mise_tools.MAC_DEVELOPER.keys() | preview.mise_tools.PERSONAL_FORMULAE.keys()):
                     continue
                 if line.startswith(("brew 'ampcode/tap/ampcode'", "cask 'tuist'", "cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):

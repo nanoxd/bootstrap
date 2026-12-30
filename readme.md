@@ -366,6 +366,12 @@ It writes Homebrew metadata and bootstrap verifies the receipts with
 `brew list --cask`. Homebrew handles upgrades. Older versions and native
 recovery use Bundle for these applications.
 
+Add an unconditional first-party cask that supports receipt handoff once in
+`provisioning/packages/config.macos.toml` or `config.personal.toml`. Use the
+literal form `"brew-cask:example" = { env = "receipts" }`. Bundle recovery and
+the offline audit read the same entries. Keep guarded apps, third-party taps
+and packages with installer scripts in both native and mise manifests.
+
 On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
 the app IDs. Both Mac profiles and Omarchy use the prebuilt GitHub release of

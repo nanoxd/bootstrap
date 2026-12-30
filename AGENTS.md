@@ -119,6 +119,12 @@ and profile verification after removal. Routine bootstrap runs do not prune.
   recovery entries and mirror any new native packages. Check `make plan`,
   repeat `make apply` and run `make verify` on authorized pilots.
 Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
+Add an unconditional first-party cask that supports receipt handoff once in
+`provisioning/packages/config.macos.toml` or `config.personal.toml`. Use the
+literal form `"brew-cask:example" = { env = "receipts" }`. Bundle recovery and
+the offline audit read the same entries. Keep guarded apps, third-party taps
+and packages with installer scripts in both native and mise manifests.
+
 - **Homebrew packages**: Add to appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Mac App Store apps**: Mirror personal Brewfile IDs in `provisioning/appstore/config.toml`. Keep `mas` scoped to the personal install and audits offline.
 - **Standalone app bundles**: Prefer [macos-app](https://mise.jdx.dev/bootstrap/packages/macos-app.html) for stable versioned downloads with verified SHA-256 checksums. Preserve vendor identity checks when a signed feed supplies changing URLs, as with Muse.
