@@ -55,6 +55,8 @@ PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp"}
 def executable(tool):
     if tool == "aqua:neovim/neovim":
         return "nvim"
+    if tool == "npm:@sentry/cli":
+        return "sentry"
     if tool == "npm:@playwright/cli":
         return "playwright-cli"
     if tool == "pipx:httpie":
@@ -129,7 +131,7 @@ def install(profile, preview, directory=None):
                         break
             # Isolated bootstrap cannot see the user's selected runtimes. New
             # runtimes in this batch are ordered by mise itself.
-            dependencies = [(cmd, "uv") for cmd in pipx] + [("playwright-cli", "node"), ("amp", "node")]
+            dependencies = [(cmd, "uv") for cmd in pipx] + [("playwright-cli", "node"), ("amp", "node"), ("sentry", "node")]
             for runtime in sorted({dep for cmd, dep in dependencies if cmd in defaults}):
                 if runtime in defaults:
                     continue
@@ -149,7 +151,8 @@ def install(profile, preview, directory=None):
         ensure_shims(home, data, commands(TOOLS[profile]), directory)
 
 
-COMPANIONS = {"node": ("npm", "npx"),
+COMPANIONS = {"npm:@sentry/cli": ("sentry-cli",),
+              "node": ("npm", "npx"),
               "cargo:cargo-update": ("cargo-install-update-config",),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
               "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),

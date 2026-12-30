@@ -11,6 +11,7 @@
   "github:pemistahl/grex": "grex",
   "github:steipete/sag": "steipete/tap/sag",
   "npm:@playwright/cli": "playwright-cli",
+  "npm:@sentry/cli": "getsentry/tools/sentry",
   "pi": "pi-coding-agent",
   "pipx:esptool": "esptool",
   "pipx:fonttools": "fonttools",
