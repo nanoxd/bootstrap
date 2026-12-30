@@ -64,7 +64,8 @@ class PreviewTests(unittest.TestCase):
     def test_literal_package_inventory_matches_native_installers(self):
         # Keep the recovery check runnable even on hosts without mise.
         for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal")):
-            source = recovery.brewfile(native, ROOT)
+            source = (ROOT / native).read_text()
+            self.assertIn(recovery.directive(name), source.splitlines())
             expected = [("brew:" if kind == "brew" else "brew-cask:") + pkg
                         for kind, pkg in re.findall(r"^(brew|cask) '([^']+)'", source, re.M)
                         if pkg != "mas"]
@@ -74,12 +75,9 @@ class PreviewTests(unittest.TestCase):
             for row in rows:
                 self.assertRegex(row, r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
             keys = [r.split('"')[1] for r in rows]
-            if name in ("macos", "personal"):
-                # Native recovery can include a mise tool, but mise-only tools
-                # need no Homebrew equivalent.
-                tools = (preview.mise_tools.MAC_DEVELOPER if name == "macos"
-                         else preview.mise_tools.PERSONAL_FORMULAE)
-                keys.extend(k for k in expected if k.startswith("brew:") and k[5:] in tools)
+            formulae, casks = recovery.packages(name)
+            expected.extend("brew:" + f for f in formulae)
+            expected.extend("brew-cask:" + c for c in casks)
             self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
 
     def test_preview_uses_explicit_homebrew_tap_urls(self):
@@ -110,10 +108,8 @@ class PreviewTests(unittest.TestCase):
             (directory / "config.macos.toml").write_text("")
             shutil.copytree(ROOT / "provisioning/appstore", directory.parent / "appstore")
             with patch.object(recovery, "ROOT", directory.parent):
-                personal = recovery.brewfile("Brewfile.personal", ROOT)
-                self.assertEqual(personal.splitlines().count("cask 'editor-2'"), 1)
-                self.assertNotIn("cask 'other'", personal)
-                self.assertNotIn("editor-2", recovery.brewfile("Brewfile", ROOT))
+                self.assertEqual(recovery.manifest("personal")[1], ["editor-2"])
+                self.assertNotIn("editor-2", recovery.manifest("macos")[1])
 
     def test_partial_handoff_only_retries_unreceipted_casks(self):
         with patch.object(recovery, "store_apps", side_effect=AssertionError("unexpected Store expansion")):
@@ -148,9 +144,10 @@ class PreviewTests(unittest.TestCase):
         expected = []
         guards = {}
         for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
-            for line in recovery.brewfile(filename, ROOT).splitlines():
-                if line.startswith("brew ") and line.split("'")[1] in (preview.mise_tools.MAC_DEVELOPER.keys() | preview.mise_tools.PERSONAL_FORMULAE.keys()):
-                    continue
+            formulae, casks = recovery.packages("macos" if profile == "server" else "personal")
+            expected.extend("brew:" + f for f in formulae)
+            expected.extend("brew-cask:" + c for c in casks)
+            for line in (ROOT / filename).read_text().splitlines():
                 if line.startswith(("brew 'ampcode/tap/ampcode'", "cask 'tuist'", "cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
                     continue
                 if line == "brew 'mas'" or not line.startswith(("brew ", "cask ")):
@@ -170,13 +167,15 @@ class PreviewTests(unittest.TestCase):
             self.assertCountEqual(actual, set(expected) - set(guards))
 
     def test_personal_store_ids_and_standalone_guard(self):
-        source = recovery.brewfile("Brewfile.personal", ROOT)
-        self.assertIn("mas '2Do', id: 477670270 unless File.directory?('/Applications/2Do.app')", source)
-        self.assertIn("mas 'TestFlight', id: 899247664", source)
-        apps = (ROOT / "provisioning/appstore/config.toml").read_text()
-        self.assertCountEqual(re.findall(r"^mas '[^']+', id: (\d+)", source, re.M),
-                              re.findall(r'^"mas:(\d+)"', apps, re.M))
-        self.assertIn('"mas:477670270" = { env = "store-2do" }', apps)
+        import runpy
+        with patch.object(Path, "is_dir", return_value=True):
+            packages, apps, present = runpy.run_path(str(ROOT / "audit"))["manifests"](True)
+        self.assertIn("git-delta", packages["brew"])
+        self.assertIn("firefox", packages["cask"])
+        self.assertEqual(apps["477670270"], "2Do")
+        self.assertEqual(present["477670270"], "/Applications/2Do.app")
+        self.assertEqual(apps["899247664"], "TestFlight")
+        self.assertNotIn("899247664", present)
 
     def test_omarchy_profiles_and_existing_providers(self):
         base = "base-devel git mise-bin python docker docker-compose docker-buildx tailscale".split()

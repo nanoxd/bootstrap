@@ -57,22 +57,15 @@ def manifest(group):
     return [*tools, *formulae], casks, store_apps() if group == "personal" else {}
 
 
-def brewfile(filename, root=Path("."), *, fallback_casks=None):
-    """Expand all recovery entries for audit, or only casks still needing Bundle."""
+def directive(group):
+    return f'require_relative "recovery"; Recovery.apply(self, "{group}")'
+
+
+def brewfile(filename, root, *, fallback_casks):
+    """Include only casks that mise did not hand off to Homebrew."""
     group = "macos" if filename == "Brewfile" else "personal"
     source = (root / filename).read_text()
-    directive = f'require_relative "recovery"; Recovery.apply(self, "{group}")'
-    if directive not in source.splitlines():
-        return source
-    if fallback_casks is not None:
-        if not fallback_casks:
-            return source.replace(directive + "\n", "").replace(directive, "")
-        return source.replace(directive, "\n".join(f"cask '{name}'" for name in fallback_casks))
-    formulae, casks, apps = manifest(group)
-    rows = [f"brew '{name}'" + (", trusted: true" if "/" in name else "") for name in formulae] + [f"cask '{name}'" for name in casks]
-    for key, (name, guard) in apps.items():
-        rows.append(f"mas '{name}', id: {key}" + (f" unless File.directory?('{guard}')" if guard else ""))
-    return source.replace(directive, "\n".join(rows))
+    return source.replace(directive(group), "\n".join(f"cask '{name}'" for name in fallback_casks))
 
 
 if __name__ == "__main__":

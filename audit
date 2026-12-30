@@ -38,7 +38,17 @@ def manifests(personal):
     apps = {}
     present = {}
     for filename in ["Brewfile"] + (["Brewfile.personal"] if personal else []):
-        for number, raw in enumerate(recovery.brewfile(filename).splitlines(), 1):
+        group = "macos" if filename == "Brewfile" else "personal"
+        for number, raw in enumerate(Path(filename).read_text().splitlines(), 1):
+            if raw == recovery.directive(group):
+                formulae, casks, store = recovery.manifest(group)
+                packages["brew"].update(formulae)
+                packages["cask"].update(casks)
+                for key, (name, guard) in store.items():
+                    apps[key] = name
+                    if guard and Path(guard).is_dir():
+                        present[key] = guard
+                continue
             line = raw.strip()
             if not line or line.startswith(("#", "tap ")):
                 continue
