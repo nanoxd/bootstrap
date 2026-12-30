@@ -322,6 +322,16 @@ after successful `make install` and `make verify` runs. Use `make record-drift`
 to refresh it on demand. The raw drift command without the flag and the
 offline audit leave the receipt alone.
 
+For a daily check, run `BOOTSTRAP_PROFILE=personal make schedule-drift`
+or `OMARCHY_PROFILE=workstation make schedule-drift` from `~/dev/bootstrap`.
+Select `server` or `worker` for the corresponding headless profile. Rerun
+after a profile change. The user LaunchAgent or systemd timer runs
+`make record-drift` from that checkout. It can fetch metadata and never
+applies the plan. Fleet flags results at least 48 hours old as stale.
+To pause, use `launchctl disable gui/$(id -u)/dev.mise.bootstrap-drift`
+and unload the agent with `launchctl bootout gui/$(id -u)/dev.mise.bootstrap-drift`,
+or run `systemctl --user disable --now dev.mise.bootstrap-daily.timer`.
+
 ### Preview package installation with mise
 
 With mise 2026.12.15 or newer, compare the proposed package configuration

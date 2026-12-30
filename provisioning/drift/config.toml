@@ -1,0 +1,20 @@
+[bootstrap.macos.launchd.agents.bootstrap-drift]
+program = "/usr/bin/make"
+args = ["-C", "{{env.HOME}}/dev/bootstrap", "record-drift"]
+start_interval = 86400
+run_at_load = true
+environment = { BOOTSTRAP_PROFILE = "{{env.DRIFT_PROFILE}}", PATH = "{{env.HOME}}/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", HOMEBREW_NO_AUTO_UPDATE = "1" }
+
+[bootstrap.linux.systemd.units.bootstrap-drift]
+type = "oneshot"
+exec_start = "/usr/bin/make -C %h/dev/bootstrap record-drift"
+environment = { OMARCHY_PROFILE = "{{env.DRIFT_PROFILE}}", PATH = "%h/.local/bin:/usr/bin:/bin" }
+start = false
+wanted_by = []
+
+[bootstrap.linux.systemd.units.bootstrap-daily]
+unit = "dev.mise.bootstrap-drift.service"
+on_calendar = "daily"
+randomized_delay_sec = "30m"
+persistent = true
+wanted_by = ["timers.target"]
