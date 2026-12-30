@@ -32,7 +32,7 @@
 "brew-cask:orbstack" = { env = "bundle" }
 "brew-cask:ardia" = { env = "install-ardia" }
 "brew-cask:font-iosevka-nerd-font" = { env = "receipts" }
-"brew-cask:google-chrome" = { env = "bundle" }
+"brew-cask:google-chrome" = { env = "receipts" }
 "brew-cask:screens-connect" = { env = "bundle" }
 "brew-cask:anomalyco/tap/switchblade" = { env = "install-switchblade" }
 "brew-cask:tailscale-app" = { env = "bundle" }

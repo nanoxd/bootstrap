@@ -27,3 +27,11 @@ and the existing-app checks for Ardia, ChatGPT, Grok, Rex and Switchblade.
 Keep manual GitHub and Keychain enrollment, Xcode licensing, desktop power,
 Spotlight and Fleet enrollment in their owning tools. Preserve Omarchy base
 packages and system Python even where mise provides interactive commands.
+
+## Homebrew Bundle exceptions
+
+Keep package installers (Tailscale, Karabiner, VeraCrypt and Zoom), Android SDK
+artifacts, OrbStack hooks, Proxyman completions and the Screens Connect remote
+access service under Bundle. Hex and WhatCable include binaries from trusted
+taps. Amp Beta is a versioned tap cask. The current receipt handoff supports
+unqualified tokens only. Preserve these taps and check receipts after upgrades.

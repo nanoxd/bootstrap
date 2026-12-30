@@ -23,7 +23,7 @@
 "brew-cask:localsend" = { env = "receipts" }
 "brew-cask:macusb" = { env = "receipts" }
 "brew-cask:maestral" = { env = "receipts" }
-"brew-cask:mole-app" = { env = "bundle" }
+"brew-cask:mole-app" = { env = "receipts" }
 "brew-cask:notion" = { env = "receipts" }
 "brew-cask:proxyman" = { env = "bundle" }
 "brew-cask:prusaslicer" = { env = "receipts" }
