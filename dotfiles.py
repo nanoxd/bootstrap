@@ -158,7 +158,12 @@ def main(action):
     if STATE.is_symlink() or REPO.is_symlink():
         raise ValueError("Unexpected checkout or state symlink")
     if action == "dotfiles" and not os.path.lexists(REPO):
-        subprocess.run(["git", "clone", "https://github.com/nanoxd/dotfiles.git", REPO], check=True)
+        url = "https://github.com/nanoxd/dotfiles.git"
+        if os.getenv("BOOTSTRAP_BACKEND", "mise") == "mise":
+            subprocess.run([Path(__file__).resolve().with_name("mise-bootstrap"), "repos", "apply", "--yes"],
+                           env=dict(os.environ, REPO_TARGET=str(REPO), REPO_URL=url), check=True)
+        else:
+            subprocess.run(["git", "clone", url, REPO], check=True)
     if not (REPO / "deploy/config.toml").is_file():
         raise ValueError("Expected ~/.dotfiles/deploy/config.toml. Update the dotfiles checkout first.")
     files = entries(REPO, HOME, sys.platform, profile)

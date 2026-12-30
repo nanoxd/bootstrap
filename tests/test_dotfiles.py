@@ -45,6 +45,27 @@ class DotfilesTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stderr + result.stdout)
 
     @unittest.skipUnless(shutil.which("mise"), "mise integration")
+    def test_first_clone_uses_isolated_repo_and_skips_existing_checkout(self):
+        self.repo.rename(self.home / "fixture")
+        wrapper = self.home / "mise"
+        wrapper.write_text("""#!/bin/sh
+if test "$*" = "-E repos bootstrap repos apply --yes"; then
+    test "$REPO_URL" = https://github.com/nanoxd/dotfiles.git || exit 4
+    echo clone >> "$HOME/calls"
+    mv "$HOME/fixture" "$REPO_TARGET"
+else
+    exec "%s" "$@"
+fi
+""" % shutil.which("mise"))
+        wrapper.chmod(0o755)
+        from unittest.mock import patch
+        with patch.dict(os.environ, PATH=str(self.home) + ":" + os.environ["PATH"]):
+            self.command("")
+            self.command("")
+        self.assertEqual((self.home / "calls").read_text(), "clone\n")
+        self.assertEqual((self.repo / "config/fish/private").read_text(), "local")
+
+    @unittest.skipUnless(shutil.which("mise"), "mise integration")
     def test_profiles(self):
         def paths(platform, profile):
             return {str(p.relative_to(self.home)) for p in
