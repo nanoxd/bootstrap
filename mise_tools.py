@@ -173,7 +173,7 @@ def install_groups(groups, preview, selected, directory=None):
     home = Path.home()
     base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
-    defaults = {}
+    targets = {}
     missing = []
     keys = selections(selected, tools)
     for tool in tools:
@@ -192,13 +192,15 @@ def install_groups(groups, preview, selected, directory=None):
             continue
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
-        content = tools[tool]
-        defaults[name] = (target, content)
+        if target in targets:
+            raise ValueError(f"{tool} and {targets[target]} both require {target}")
+        targets[target] = tool
 
     if missing:
         subprocess.run(["mise", "install", *(["--dry-run"] if preview else []), *missing],
                        cwd=home, check=True)
-    if defaults:
+    if targets:
+        defaults = targets.values()
         # Limit bootstrap to the missing tools, without loading other user hooks.
         env = installer(CONFIG, MISE_ENV=",".join(modules))
         command = ["mise", "bootstrap", "--only", "tools", "--dry-run" if preview else "--yes"]
@@ -211,9 +213,9 @@ def install_groups(groups, preview, selected, directory=None):
             if len(defaults) != len(tools) or any(group not in ENVIRONMENTS for group in groups):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
-                rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]
+                rows = [tools[t].split(b"\n", 1)[1] for t in defaults]
                 (Path(scratch) / "config.toml").write_bytes(b"[tools]\n" + b"".join(rows))
-            pipx = [executable(t) for t in tools if t.startswith("pipx:") and executable(t) in defaults]
+            pipx = any(t.startswith("pipx:") for t in defaults)
             if pipx:
                 # Avoid CLT Python 3.9 and its LibreSSL build on a clean Mac.
                 env.setdefault("UV_PYTHON_PREFERENCE", "only-managed")
@@ -227,7 +229,7 @@ def install_groups(groups, preview, selected, directory=None):
             # Isolated bootstrap cannot see the user's selected runtimes. New
             # runtimes in this batch are ordered by mise itself.
             runtimes = {"uv"} if pipx else set()
-            if any((t.startswith("npm:") or t == "amp") and executable(t) in defaults for t in tools):
+            if any(t.startswith("npm:") or t == "amp" for t in defaults):
                 runtimes.add("node")
             for runtime in sorted(runtimes):
                 if runtime in defaults or (preview and keys.get(runtime) in missing):
@@ -238,9 +240,9 @@ def install_groups(groups, preview, selected, directory=None):
             subprocess.run(command, cwd="/", env=env, check=True)
         if not preview:
             config.mkdir(parents=True, exist_ok=True)
-            for target, content in defaults.values():
+            for target, tool in targets.items():
                 with target.open("xb") as stream:
-                    stream.write(content)
+                    stream.write(tools[tool])
 
     if not preview:
         share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")

@@ -129,6 +129,18 @@ esac
         with self.assertRaisesRegex(ValueError, "Duplicate tools"):
             mise_tools.compose(("common", "common"))
 
+    def test_destination_collision_stops_before_repairing_pins(self):
+        from unittest.mock import patch
+        env = dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin")
+        for pair in (("demo", "npm:demo"), ("http:fzf-preview.sh", "fzf-preview-sh")):
+            tools = dict.fromkeys(("uv", *pair), b"")
+            with self.subTest(pair=pair), patch.dict(os.environ, env, clear=True), \
+                    patch.dict(mise_tools.TOOLS, {"example": tools}):
+                with self.assertRaisesRegex(ValueError, "both require .*bootstrap-"):
+                    mise_tools.install_groups(["example"], False, {"uv": [{"installed": False}]})
+                self.assertFalse(self.log.exists())
+                self.assertFalse(self.config.exists())
+
     def test_machine_profiles_batch_tools_and_keep_personal_apps_scoped(self):
         for profile, include, exclude in (
                 ("server", {"gh", "bun", "arbitre", "xcodes", "node"}, {"tuist", "mas", "amp"}),
