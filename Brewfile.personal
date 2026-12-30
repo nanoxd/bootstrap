@@ -4,6 +4,7 @@ brew 'mas'
 # Coding agents
 brew 'ampcode/tap/ampcode', trusted: true
 
+brew 'tealdeer'
 ### Casks ###
 cask 'alfred'
 cask 'ampcode/tap/amp@beta', trusted: true

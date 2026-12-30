@@ -35,7 +35,7 @@ WORKSTATION = ("java", "go", "tmux")
 MODULES = {
     "developer": (*MAC, "node"), "cargo": ("cargo",),
     "server": SERVER,
-    "personal": (*SERVER, "tuist", "amp"),
+    "personal": (*SERVER, "tuist", "amp", "personal"),
     "omarchy-worker": (*SHARED, *BASE),
     "omarchy-workstation": (*SHARED, *BASE, *WORKSTATION),
     "worker": ("node",), "workstation": ("node", *WORKSTATION),
@@ -49,7 +49,7 @@ TOOLS = {profile: {tool: row for name in modules for tool, row in DECLARATIONS[n
 RUST = tuple(TOOLS["rust"])
 FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
 MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for name in MAC for tool in DECLARATIONS[name]}
-PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp"}
+PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp", **{t: t for t in DECLARATIONS["personal"]}}
 
 
 def executable(tool):
@@ -65,6 +65,8 @@ def executable(tool):
         return "xclogparser"
     if tool.startswith("pipx:"):
         return tool.removeprefix("pipx:")
+    if tool == "tealdeer":
+        return "tldr"
     if tool == "awscli":
         return "aws"
     if tool == "cargo:cargo-update":

@@ -65,7 +65,7 @@ These include GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, r
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
 selections and leaves Homebrew copies in place.
 Macs use npm’s `@sentry/cli` v4 for both `sentry` and `sentry-cli`.
-Personal Macs also get Tuist. Existing Fleet pins take precedence.
+Personal Macs also get Tuist and tealdeer (`tldr`). Existing Fleet pins take precedence.
 Xcodes runs before Xcode selection. Node supplies npm and npx for login shells and Playwright CLI,
 and uv installs HTTPie with managed Python. Use `make brew` on Mac or `make runtimes` on Omarchy to install them.
 Native recovery retains the Homebrew formulae and Omarchy's pacman uv and just.

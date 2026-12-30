@@ -1,4 +1,5 @@
 [bootstrap.packages]
+"brew:tealdeer" = { env = "native" }
 "brew:ampcode/tap/ampcode" = { env = "native" }
 "brew-cask:alfred" = { env = "receipts" }
 "brew-cask:ampcode/tap/amp@beta" = { env = "bundle" }
