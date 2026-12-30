@@ -430,7 +430,7 @@ esac
 """)
             mise.chmod(0o755)
             for packages_code, services_code, expected in ((0, 0, 0), (2, 0, 2), (0, 2, 2),
-                                                           (1, 2, 1), (2, 1, 1)):
+                                                           (1, 2, 1), (2, 1, 1), (2, 75, 1)):
                 out = io.StringIO()
                 env = dict(PACKAGES=str(packages_code), SERVICES=str(services_code))
                 with patch("sys.platform", "linux"), contextlib.redirect_stdout(out):

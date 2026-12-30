@@ -302,21 +302,16 @@ def show_changes(plans):
 def drift(mise, env, names, profile, *, summary=False):
     scopes = plan_scopes(mise, env, names, profile)
     plans = {}
-    code = 0
+    results = set()
     for name, settings in scopes.items():
         plans[name], result = read_plan(mise, settings, detailed=True)
-        if result not in (0, 2):
-            code = 1
-        elif result == 2 and not code:
-            code = 2
+        results.add(result)
     production = profile == "production"
     if production:
         apps = ["/Applications/OrbStack.app", "/Applications/Screens Connect.app"]
         missing = [app for app in apps if not Path(app).is_dir()
                    and not (Path.home() / "Applications" / Path(app).name).is_dir()]
         plans["external_apps"] = {"missing": missing}
-        if missing and not code:
-            code = 2
         profile = "server"
     for name, inspect in (("tools", mise_tools.missing_tools), ("dotfiles", missing_dotfiles)):
         try:
@@ -324,17 +319,20 @@ def drift(mise, env, names, profile, *, summary=False):
             if production and name == "tools":
                 missing = [tool for tool in missing if not production_helper(tool)]
             plans[name] = {"missing": missing}
-            if missing and not code:
-                code = 2
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             print(f"{name}: {error}", file=sys.stderr)
             plans[name] = None
-            code = 1
+            results.add(1)
     if summary:
         show_changes(plans)
     else:
         print(json.dumps(plans))
-    return code
+    # An incomplete check takes precedence over any known changes.
+    if results - {0, 2}:
+        return 1
+    if 2 in results or any(plan.get("missing") for plan in plans.values()):
+        return 2
+    return 0
 
 
 def record_drift(profile, code):
