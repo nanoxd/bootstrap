@@ -35,7 +35,6 @@
 "brew:create-dmg" = {}
 "brew:getsentry/xcodebuildmcp/xcodebuildmcp" = { env = "bundle" }
 "brew:dfu-util" = {}
-"brew:esptool" = {}
 "brew-cask:1password-cli" = { env = "bundle" }
 "brew-cask:android-commandlinetools" = { env = "bundle" }
 "brew-cask:orbstack" = { env = "bundle" }

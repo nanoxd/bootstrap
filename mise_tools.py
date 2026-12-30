@@ -154,6 +154,7 @@ COMPANIONS = {"node": ("npm", "npx"),
               "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
               "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
               "pipx:fonttools": ("ttx", "pyftmerge", "pyftsubset"),
+              "pipx:esptool": ("espefuse", "espsecure", "esp_rfc2217_server", "esptool.py", "espefuse.py", "espsecure.py", "esp_rfc2217_server.py"),
               "python": ("python3",)}
 
 
