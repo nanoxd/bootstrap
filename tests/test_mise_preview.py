@@ -155,16 +155,23 @@ class PreviewTests(unittest.TestCase):
 if [ "$1" = --version ]; then echo 2026.12.21; exit; fi
 test "$PWD" = / && test -f "$MISE_CONFIG_DIR/config.${MISE_ENV%%,*}.toml" || exit 2
 test -z "$MISE_GLOBAL_CONFIG_FILE" && test "$MISE_SYSTEM_CONFIG_DIR" = /dev/null || exit 3
-echo "$@"
+if [ "$2" = status ]; then
+  test "$MISE_OFFLINE" = 1 && test "$MISE_INSTALL_MISSING_TOOLS" = 0 || exit 4
+  echo "${MISE_CONFIG_DIR##*/}"
+else echo "$@"; fi
 """)
             tool.chmod(0o755)
-            env = dict(os.environ, PATH=path + ":/usr/bin:/bin", MISE_ENV="unexpected",
+            env = dict(os.environ, HOME=path, PATH=path + ":/usr/bin:/bin", MISE_ENV="unexpected",
                        MISE_GLOBAL_CONFIG_FILE="/unrelated", BOOTSTRAP_PROFILE="server",
                        OMARCHY_PROFILE="worker")
             for target, command in (("mise-plan", "bootstrap plan --unprivileged"),
-                                    ("mise-status", "bootstrap packages status")):
+                                    ("mise-status", "packages")):
                 output = subprocess.check_output(["make", "-s", target], cwd=ROOT, env=env, text=True)
-                self.assertEqual(output.strip(), command)
+                if target == "mise-status":
+                    self.assertEqual([v for v in output.splitlines() if not v.startswith("Bootstrap ")],
+                                     ["packages", "tools", "resources"])
+                else:
+                    self.assertEqual(output.strip(), command)
 
     def test_bundle_routes_only_unconditional_core_packages(self):
         native = """tap 'org/tools', 'https://example.org/tools'

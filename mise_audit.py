@@ -26,11 +26,11 @@ def package_status(config):
             minimum = ".".join(map(str, mise_packages.MINIMUM))
             raise ValueError(f"mise {minimum} or newer required for installation "
                              f"(found {version.stdout.strip() or 'unknown'})")
-        result = subprocess.run(["mise", "bootstrap", "packages", "status", "--json"],
+        result = subprocess.run(["mise", "bootstrap", "status", "--json"],
                                 env=env, cwd=tmp, text=True, capture_output=True, timeout=30)
         if result.returncode:
             raise ValueError(f"mise packages status exited {result.returncode}")
-        return json.loads(result.stdout)
+        return json.loads(result.stdout)["packages"]
 
 
 def entries(data, section, field):
@@ -137,5 +137,5 @@ if __name__ == "__main__":
         if missing:
             sys.exit("Missing packages: " + " ".join(sorted(missing)))
         print(f"Packages: {len(packages)} installed")
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         sys.exit(f"Packages: unavailable ({error})")

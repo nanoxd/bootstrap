@@ -185,8 +185,8 @@ echo '[{"installed":true,"install_path":"'"$HOME"'/crate"}]'
         self.tool("mise", """
 case "$*" in
   --version) echo 2026.12.15 ;;
-  "bootstrap packages status --json")
-    echo '{"brew":{"available":true,"packages":[{"package":"git","state":"installed"}]}}' ;;
+  "bootstrap status --json")
+    echo '{"packages":{"brew":{"available":true,"packages":[{"package":"git","state":"installed"}]}}}' ;;
   "bootstrap macos defaults status --json")
     echo '{"macos_defaults":{"available":true,"entries":[]}}' ;;
   *) exit 9 ;;
@@ -206,8 +206,8 @@ esac""")
 esac""")
         self.tool("mise", """case "$*" in
   --version) echo 2026.12.16 ;;
-  "bootstrap packages status --json")
-    echo '{"brew":{"available":true,"packages":[{"package":"xclogparser","state":"installed"}]}}' ;;
+  "bootstrap status --json")
+    echo '{"packages":{"brew":{"available":true,"packages":[{"package":"xclogparser","state":"installed"}]}}}' ;;
   "bootstrap macos defaults status --json")
     echo '{"macos_defaults":{"available":true,"entries":[]}}' ;;
 esac""")

@@ -212,7 +212,7 @@ def app_store(mise, action, env):
     elif action == "plan":
         invoke("bootstrap", "plan", "--unprivileged")
     else:
-        invoke("bootstrap", "packages", "status")
+        invoke("bootstrap", "status")
 
 
 def main():
@@ -244,8 +244,27 @@ def main():
                     supported_version(version, (2026, 12, 21)) and
                     supports_receipts(subprocess.check_output(["brew", "--version"], text=True)))
         install(sys.platform, profile, run, args.action == "dry-run", receipts)
+    elif args.action == "plan":
+        run(None, ["plan", "--unprivileged"])
     else:
-        run(None, ["plan", "--unprivileged"] if args.action == "plan" else ["packages", "status"])
+        env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")
+        run(",".join(n for n in names.split(",") if n != "bundle"), ["status"])
+        machine = profile if sys.platform == "darwin" else "omarchy-" + profile
+        resources = ("services",)
+        if sys.platform == "darwin":
+            resources = ("firewall", "user")
+            agents = Path.home() / "Library/LaunchAgents"
+            if (agents / "dev.nanoxd.sim-janitor.plist").exists():
+                print("Retaining the existing sim-janitor label. Check with ./sim-janitor status.")
+            else:
+                resources += ("macos",)
+        for section, modules in (
+            ("tools", mise_tools.MODULES[machine]),
+            ("resources", resources),
+        ):
+            print(f"Bootstrap {section} defaults", flush=True)
+            subprocess.run([mise, "bootstrap", "status"], cwd="/", check=True,
+                           env=dict(env, MISE_CONFIG_DIR=str(ROOT / section), MISE_ENV=",".join(modules)))
     if sys.platform == "darwin" and args.action == "install":
         mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":

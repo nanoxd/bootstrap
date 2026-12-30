@@ -23,7 +23,7 @@ class MiseAuditTests(unittest.TestCase):
     def response(self, command, data):
         self.tool.write_text(f"""#!/bin/sh
 if [ "$1" = --version ]; then echo 2026.12.15; exit; fi
-test "$*" = "bootstrap {command} status --json" || exit 10
+test "$*" = "bootstrap {command + " " if command else ""}status --json" || exit 10
 test "$MISE_OFFLINE" = 1 && test -z "$MISE_GLOBAL_CONFIG_FILE" || exit 11
 if test "$2" = macos; then
   test "$PWD" = / && test -f "$MISE_CONFIG_DIR/config.$MISE_ENV.toml" || exit 13
@@ -35,7 +35,7 @@ echo '{json.dumps(data)}'
         self.tool.chmod(0o755)
 
     def pacman(self, packages):
-        self.response("packages", {"pacman": {"available": True, "packages": packages}})
+        self.response("", {"packages": {"pacman": {"available": True, "packages": packages}}})
         return subprocess.run(["/usr/bin/python3", "-B", str(ROOT / "mise_audit.py"), "git", "uv"],
                               env=self.env, text=True, capture_output=True)
 

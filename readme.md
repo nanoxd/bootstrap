@@ -249,7 +249,7 @@ with the machine before installing.
 
 ```sh
 make mise-plan                         # proposed changes
-make mise-status                       # individual package states
+make mise-status                       # offline package, default tool and service status
 make mise-dry-run                      # preview which installer handles each package
 BOOTSTRAP_PROFILE=personal make mise-plan   # macOS
 OMARCHY_PROFILE=workstation make mise-plan  # Omarchy
@@ -573,3 +573,8 @@ load the modules selected by `mise_tools.MODULES` together. Partial installs
 filter out existing selections before applying any defaults. For example,
 preview the common CLI modules from the checkout with
 `MISE_CONFIG_DIR="$PWD/provisioning/tools" mise -E portable,gh,ripgrep bootstrap --only tools --dry-run`.
+
+`make mise-status` checks the default modules offline. Use `make audit`
+for Homebrew Bundle receipts (third-party taps can require online metadata
+in mise) and `make verify` for effective local tool pins and login shells.
+The legacy sim-janitor label is retained when already installed.
