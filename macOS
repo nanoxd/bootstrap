@@ -181,7 +181,7 @@ substep_info "Keep the Dock visible on personal Macs"
 
 substep_info "Adjust hide/show animation timings"
   preference com.apple.dock autohide-delay -int 0
-  defaults write com.apple.dock autohide-time-modifier -float 0.4
+  preference com.apple.dock autohide-time-modifier -float 0.4000000059604645
 
 substep_info "Only display open apps"
   preference com.apple.dock static-only -bool true

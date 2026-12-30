@@ -70,7 +70,8 @@ esac
                                      backend == "native" or code == "1")
                     self.assertEqual("-currentHost write com.apple.ImageCapture" in calls,
                                      backend == "native" or code == "1")
-                    self.assertIn("autohide-time-modifier -float 0.4", calls)
+                    self.assertEqual("autohide-time-modifier -float 0.4" in calls,
+                                     backend == "native" or code == "1")
                     self.assertIn("IDEBuildOperationMaxNumberOfConcurrentCompileTasks -int 12", calls)
                     self.assertIn("IconViewSettings:showItemInfo", calls)
                     self.assertIn("imported preserved", calls)

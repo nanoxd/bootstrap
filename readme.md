@@ -171,9 +171,9 @@ By default, `make macOS` reads `[bootstrap.settings.macos]` directly from
 Macs keep the Dock visible. Servers hide it automatically. Two entries use
 `host = "current"` for the trackpad and Image Capture. The script closes
 System Settings and restarts affected apps. It retries the batch with
-native writes if mise fails. Nested Finder keys, the CPU-dependent Xcode
-limit and the floating-point Dock timing stay native. Mise reads the
-existing 0.4 timing with extra precision and would rewrite it on reruns.
+native writes if mise fails. Nested Finder keys and the CPU-dependent Xcode
+limit stay native. For the 0.4 second Dock animation both providers use the
+exact single-precision value macOS reads back so repeat runs leave it alone.
 Use `MACOS_BACKEND=native` for native writes only. Package selection and
 service installation are independent of this option.
 
