@@ -40,7 +40,7 @@ MODULES = {
     "omarchy-workstation": (*SHARED, *BASE, *WORKSTATION),
     "worker": ("node",), "workstation": ("node", *WORKSTATION),
     "rust": ("cargo-whatfeatures", "proximity-sort"),
-    **{name: (name,) for name in ("portable", "opencode", "xcodes", "python",
+    **{name: (name,) for name in ("portable", "opencode", "xcodes", "python", "codex", "claude",
                                    "arbitre", "bun", "mas", "skl")},
 }
 DECLARATIONS = {name: profile_defaults(name) for name in set().union(*MODULES.values())}

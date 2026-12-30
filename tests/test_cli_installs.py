@@ -67,6 +67,31 @@ exit "${DOWNLOAD_STATUS:-0}"
             "https://astral.sh/uv/install.sh", "executed",
         ])
 
+    def test_mise_installs_only_missing_agent_and_preserves_vendor_binary(self):
+        repo = Path(__file__).resolve().parents[1]
+        for filename in ("mise_tools.py", "mise_shims.py"):
+            shutil.copyfile(repo / filename, self.home / filename)
+        shutil.copytree(repo / "provisioning/tools", self.home / "provisioning/tools")
+        vendor = self.home / ".local/bin/claude"
+        vendor.parent.mkdir(parents=True)
+        vendor.symlink_to("/usr/bin/true")
+        self.tool("mise", """
+case "$1" in
+  ls) echo '{}' ;;
+  bootstrap)
+    test "$MISE_ENV" = codex || exit 2
+    echo "$*" >> "$HOME/commands"
+    mkdir -p "$HOME/.local/share/mise/shims"
+    cp /usr/bin/true "$HOME/.local/share/mise/shims/codex" ;;
+  *) exit 3 ;;
+esac""")
+        for name in ("claude", "codex", "codex"):
+            result = self.cli("BOOTSTRAP_BACKEND=mise", "CLI_ITEM=" + name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes"])
+        self.assertEqual(vendor.readlink(), Path("/usr/bin/true"))
+        self.assertEqual((vendor.parent / "codex").resolve(), self.home.resolve() / ".local/share/mise/shims/codex")
+
     def test_existing_uv_on_path_skips_fallback(self):
         self.tool("uv", 'test "$1" = --version')
         result = self.cli("CLI_ITEM=uv")
@@ -74,7 +99,7 @@ exit "${DOWNLOAD_STATUS:-0}"
         self.assertFalse(self.log.exists())
 
     def test_partial_script_is_never_executed(self):
-        result = self.cli("CLI_ITEM=codex", DOWNLOAD_STATUS="18")
+        result = self.cli("BOOTSTRAP_BACKEND=native", "CLI_ITEM=codex", DOWNLOAD_STATUS="18")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.log.read_text().splitlines(), ["https://chatgpt.com/codex/install.sh"])
 

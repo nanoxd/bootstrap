@@ -29,7 +29,10 @@ class Installer:
     def install(self):
         if not self.installed():
             print(f"Installing {self.name} ...", flush=True)
-            if self.url:
+            if self.name in ("codex", "claude") and os.getenv("BOOTSTRAP_BACKEND") == "mise":
+                import mise_tools
+                mise_tools.install(self.name, preview=False)
+            elif self.url:
                 # Never execute a partial download. Keep the script out of shell startup files.
                 with tempfile.TemporaryDirectory() as folder:
                     script = Path(folder) / "install.sh"
@@ -82,7 +85,7 @@ def main():
     for item in items:
         try:
             item.install()
-        except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
             sys.exit(f"{item.name} installation failed: {error}")
 
 

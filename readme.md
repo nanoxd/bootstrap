@@ -338,9 +338,9 @@ listed in the dotfiles with `make fish-plugins`, then runs `mise install` to ins
 Node from the global mise config. Homebrew may install another Node as a formula
 dependency. The shell configuration gives mise's selected version precedence.
 
-Codex CLI and Claude Code use their standalone installers. Existing installations
-in `~/.local/bin` are kept. Claude Code updates automatically. Update Codex with
-its [standalone installer](https://learn.chatgpt.com/docs/codex/cli).
+New Macs use mise for Codex CLI and Claude Code. Existing installations in
+`~/.local/bin` keep their provider and updater. Use `mise upgrade --global`
+for mise selections. Native recovery retains the standalone installers.
 Mise installs uv. Native recovery uses Homebrew with a standalone fallback.
 
 T3 Code Nightly remains in the personal Brewfile for initial installation and
