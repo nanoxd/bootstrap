@@ -418,13 +418,34 @@ esac
             mise.write_text('#!/bin/sh\ntest "$2" = plan || exit 1\necho "{}"\n')
             mise.chmod(0o755)
             out = io.StringIO()
-            with patch.object(Path, "is_dir", side_effect=[True, False]), contextlib.redirect_stdout(out):
+            with patch.object(Path, "is_dir", side_effect=[True, False, False]), contextlib.redirect_stdout(out):
                 code = preview.drift(mise, {}, "production", "production")
             self.assertEqual(code, 2)
             self.assertEqual(json.loads(out.getvalue())["external_apps"]["missing"],
                              ["/Applications/Screens Connect.app"])
-            tools.assert_called_once_with("server")
-            dots.assert_called_once_with("server")
+            with patch.object(Path, "is_dir", side_effect=[True, False, True]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(preview.drift(mise, {}, "production", "production"), 0)
+            tools.assert_called_with("server")
+            dots.assert_called_with("server")
+
+    def test_production_helpers_require_executable_matching_homebrew_files(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as temp:
+            prefix = Path(temp)
+            script = prefix / "Cellar/fzf/1/bin/fzf-tmux"
+            script.parent.mkdir(parents=True)
+            script.write_bytes(b"#!/bin/sh\nexit 0\n")
+            (prefix / "bin").mkdir()
+            link = prefix / "bin/fzf-tmux"
+            link.symlink_to(script)
+            digest = hashlib.sha256(script.read_bytes()).hexdigest()
+            spec = f'checksum = "sha256:{digest}"'.encode()
+            with patch.dict(preview.mise_tools.DECLARATIONS["macos"], {"http:fzf-tmux": spec}):
+                self.assertFalse(preview.production_helper("fzf-tmux", prefix))
+                script.chmod(0o755)
+                self.assertTrue(preview.production_helper("fzf-tmux", prefix))
+                script.write_bytes(b"changed")
+                self.assertFalse(preview.production_helper("fzf-tmux", prefix))
 
     def test_global_pins_and_missing_companions_in_drift(self):
         selected = {"bun": [{"installed": True, "version": "1.4.2"}],

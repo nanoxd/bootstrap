@@ -1,6 +1,7 @@
 """Preview packages or install the selected profile with mise."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -262,6 +263,20 @@ def pending(mise, env):
     return changes
 
 
+def production_helper(name, prefix=Path("/opt/homebrew")):
+    """Accept existing Homebrew fzf scripts only when identical to the pinned files."""
+    if name not in ("fzf-tmux", "fzf-preview.sh"):
+        return False
+    binary = prefix / "bin" / name
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        return False
+    if not binary.resolve().is_relative_to((prefix / "Cellar/fzf").resolve()):
+        return False
+    spec = mise_tools.DECLARATIONS["macos"]["http:" + name]
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    return f'checksum = "sha256:{digest}"'.encode() in spec
+
+
 def drift(mise, env, names, profile):
     section = "services" if sys.platform == "linux" else "firewall"
     scopes = {"packages": dict(env, MISE_ENV=names),
@@ -285,9 +300,11 @@ def drift(mise, env, names, profile):
         except ValueError:
             plans[name] = None
             code = 1
-    if profile == "production":
+    production = profile == "production"
+    if production:
         apps = ["/Applications/OrbStack.app", "/Applications/Screens Connect.app"]
-        missing = [app for app in apps if not Path(app).is_dir()]
+        missing = [app for app in apps if not Path(app).is_dir()
+                   and not (Path.home() / "Applications" / Path(app).name).is_dir()]
         plans["external_apps"] = {"missing": missing}
         if missing and not code:
             code = 2
@@ -295,6 +312,8 @@ def drift(mise, env, names, profile):
     for name, inspect in (("tools", mise_tools.missing_tools), ("dotfiles", missing_dotfiles)):
         try:
             missing = inspect(profile)
+            if production and name == "tools":
+                missing = [tool for tool in missing if not production_helper(tool)]
             plans[name] = {"missing": missing}
             if missing and not code:
                 code = 2
