@@ -46,6 +46,18 @@ fi''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return log.read_text().splitlines(), result.stdout
 
+    def test_check_reuses_only_successful_audits_and_keeps_failures(self):
+        (self.home / "verify_dotfiles.py").write_text(
+            'import sys; print("verify", sys.argv[1:], file=open("calls", "a"))')
+        for code in (0, 1):
+            (self.home / "audit").write_text(f"raise SystemExit({code})")
+            log = self.home / "calls"
+            log.write_text("")
+            result = subprocess.run(["/usr/bin/make", "-s", "check"], cwd=self.home,
+                                    env=dict(self.env, BOOTSTRAP_BACKEND="native"), capture_output=True)
+            self.assertEqual(result.returncode == 0, code == 0)
+            self.assertIn("verify []" if code else "verify ['--after-audit']", log.read_text())
+
     def test_first_and_repeat_mac_install(self):
         calls, output = self.make("brew", "macOS", "audit")
         self.assertEqual(calls, ["brew install mise", "mise install", "preferences mise", "tools bun --audit"])

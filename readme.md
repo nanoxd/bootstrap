@@ -16,8 +16,7 @@ example, on a personal Mac run the following commands.
 export BOOTSTRAP_PROFILE=personal
 make plan
 make apply
-make verify
-make audit
+make check
 ```
 
 The Mac default is `server`. On Omarchy set `OMARCHY_PROFILE=workstation`
@@ -34,6 +33,7 @@ preferences, accounts, repositories, firewall and services to their dedicated
 targets or full setup. It never initiates a cleanup. A failed run may have
 installed some items. Resolve the reported conflict and run it again.
 
+Use `make check` to run both checks together and reuse successful audit results.
 Use `make verify` for shell and runtime checks and `make audit` for the
 offline inventory. Review any remaining drift with `make plan`. A successful
 apply can still report drift in resources outside its scope.

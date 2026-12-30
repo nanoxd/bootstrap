@@ -129,7 +129,7 @@ def repo_status():
     return run("git", "status", "--porcelain", "-z", cwd=dotfiles.REPO)
 
 
-def main():
+def main(after_audit=False):
     mac = sys.platform == "darwin"
     profile = dotfiles.selected_profile()
     files = dotfiles.entries(dotfiles.REPO, HOME, sys.platform, profile)
@@ -143,15 +143,21 @@ def main():
             failures.append(label)
             reason = str(exc) if type(exc) is ValueError else type(exc).__name__
             print("FAIL", label, reason)
+            if os.getenv("SSH_CONNECTION") and label in ("GitHub authentication", "GitHub SSH read access",
+                                                         "Git identity and SSH signing key"):
+                print("  SSH sessions may lack the desktop agent or keychain. Confirm with make verify locally.")
         else:
             print("PASS", label)
 
     initial = repo_status()
     before = snapshot([p for p in files if os.path.lexists(p)])
     check("managed paths and private file permissions", lambda: filesystem(HOME, files))
-    for target in ("dotfiles-audit", "python-audit", "bun-audit"):
-        check(target, lambda: run("make", target, cwd=HERE))
-    if os.getenv("PACKAGE_BACKEND", os.getenv("BOOTSTRAP_BACKEND", "mise")) == "mise":
+    if not after_audit:
+        for target in ("dotfiles-audit", "python-audit", "bun-audit"):
+            check(target, lambda: run("make", target, cwd=HERE))
+    default = os.getenv("BOOTSTRAP_BACKEND", "mise")
+    if os.getenv("PACKAGE_BACKEND", default) == "mise" and not (
+            after_audit and os.getenv("AUDIT_BACKEND", default) == "mise"):
         check("mise tool executables", lambda: run("/usr/bin/python3", "-B", "mise_tools.py",
                                                    configuration(sys.platform, profile).tools[0], "--audit", cwd=HERE))
     check("mise Node resolution", lambda: require(
@@ -203,6 +209,6 @@ def main():
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        sys.exit(main(sys.argv[1:] == ["--after-audit"]))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         sys.exit("Verification setup failed: " + type(exc).__name__ + ". Check ~/.dotfiles/deploy/config.toml and Git.")

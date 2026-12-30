@@ -151,7 +151,7 @@ dotfiles dotfiles-plan dotfiles-audit dotfiles-migrate dotfiles-restore:
 dotfiles-verify:
 	@BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py
 
-.PHONY: plan apply verify
+.PHONY: plan apply verify check
 apply:
 ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 	@echo "make apply requires mise. Use make install for native recovery." >&2; exit 1
@@ -184,6 +184,12 @@ record-drift:
 	case $$code in 0) echo "Bootstrap drift check clean" ;; \
 	2) echo "Bootstrap changes pending. Run make mise-plan for details." ;; \
 	*) echo "Bootstrap drift unknown. Check mise_packages.py drift." >&2; exit 1 ;; esac
+
+# Only reuse successful checks within this invocation.
+check:
+	@failed=0; reuse=; $(MAKE) audit && reuse=--after-audit || failed=1; \
+	BOOTSTRAP_PROFILE="$(BOOTSTRAP_PROFILE)" /usr/bin/python3 -B verify_dotfiles.py $$reuse || failed=1; \
+	if test "$(PACKAGE_BACKEND)" = mise; then $(MAKE) record-drift || failed=1; fi; exit $$failed
 
 verify: dotfiles-verify
 ifeq ($(PACKAGE_BACKEND),mise)
