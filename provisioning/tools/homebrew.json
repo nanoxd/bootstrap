@@ -7,6 +7,7 @@
   "conda:aria2": "aria2",
   "conda:gifsicle": "gifsicle",
   "conda:wget": "wget",
+  "conda:mosh": "mosh",
   "delta": "git-delta",
   "github:MobileNativeFoundation/XCLogParser": "xclogparser",
   "github:hatoo/oha": "oha",

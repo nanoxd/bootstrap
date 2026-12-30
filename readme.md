@@ -65,7 +65,7 @@ and just. The shared shell profile selects Lazygit, fzf, eza, Starship and zoxid
 Omarchy keeps its base pacman packages for shell startup and recovery.
 Macs also load the macOS
 profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
-These include wget, aria2 (aria2c), Gifsicle (including gifdiff), Forgejo CLI (`fj`), GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
+These include wget, mosh (including mosh-client and mosh-server), aria2 (aria2c), Gifsicle (including gifdiff), Forgejo CLI (`fj`), GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
 selections and leaves Homebrew copies in place.
 Macs use age and age-keygen for Fleet’s Tome enrollment.

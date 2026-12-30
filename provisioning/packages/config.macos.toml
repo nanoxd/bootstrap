@@ -16,7 +16,6 @@
 "brew:grc" = {}
 "brew:ack" = {}
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" }
-"brew:mosh" = {}
 "brew:nmap" = {}
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:ttfautohint" = {}

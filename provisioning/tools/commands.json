@@ -8,6 +8,7 @@
   "cmake": ["cmake", "ccmake", "cpack", "ctest"],
   "conda:aria2": ["aria2c"],
   "conda:gifsicle": ["gifsicle", "gifdiff"],
+  "conda:mosh": ["mosh", "mosh-client", "mosh-server"],
   "github:MobileNativeFoundation/XCLogParser": ["xclogparser"],
   "go": ["go", "gofmt"],
   "node": ["node", "npm", "npx"],
