@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -132,14 +133,39 @@ def missing_tools(profile):
 
 
 def install(profile, preview, directory=None):
+    install_groups((profile,), preview, global_tools(), directory)
+
+
+def reconcile(profile, preview):
+    from profiles import configuration
+    settings = configuration(sys.platform, profile)
+    if settings.read_only:
+        raise ValueError("Production cannot install tools")
+    groups = list(settings.tools)
+    if sys.platform == "linux" and not shutil.which("skl"):
+        groups.append("skl")
+    selected = global_tools()
+    if not preview:
+        # Python owns its dedicated shim directory and login-shell integration.
+        groups.remove("python")
+        key = selections(selected, ["python"]).get("python")
+        if not key or not all(row.get("installed") for row in selected[key]):
+            import python_runtime
+            python_runtime.install()
+            selected = global_tools()
+    install_groups(groups, preview, selected)
+
+
+def install_groups(groups, preview, selected, directory=None):
+    modules = [module for group in groups for module in MODULES[group]]
+    tools = compose(modules)
     home = Path.home()
     base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
     defaults = {}
     missing = []
-    selected = global_tools()
-    keys = selections(selected, TOOLS[profile])
-    for tool in TOOLS[profile]:
+    keys = selections(selected, tools)
+    for tool in tools:
         rows = selected.get(keys.get(tool))
         if rows:
             if not all(row["installed"] for row in rows):
@@ -150,12 +176,12 @@ def install(profile, preview, directory=None):
         # Dotfiles can seed mas.toml before offline discovery knows any releases.
         # Let mise resolve the declared version without replacing the file.
         if (tool == "mas" and not target.is_symlink() and target.is_file()
-                and target.read_bytes() == TOOLS[profile][tool]):
+                and target.read_bytes() == tools[tool]):
             missing.append(tool)
             continue
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
-        content = TOOLS[profile][tool]
+        content = tools[tool]
         defaults[name] = (target, content)
 
     if missing:
@@ -164,7 +190,7 @@ def install(profile, preview, directory=None):
     if defaults:
         # Limit bootstrap to the missing tools, without loading other user hooks.
         env = dict(os.environ, MISE_CONFIG_DIR=str(CONFIG), MISE_SYSTEM_CONFIG_DIR="/dev/null",
-                   MISE_AUTO_ENV="false", MISE_ENV=",".join(MODULES[profile]))
+                   MISE_AUTO_ENV="false", MISE_ENV=",".join(modules))
         for key in ("MISE_GLOBAL_CONFIG_FILE", "MISE_CONFIG_FILE"):
             env.pop(key, None)
         command = ["mise", "bootstrap", "--only", "tools", "--dry-run" if preview else "--yes"]
@@ -174,12 +200,12 @@ def install(profile, preview, directory=None):
         with tempfile.TemporaryDirectory() as scratch:
             # On fresh hosts let mise compose the checked-in environments.
             # For partial installs isolate just the missing declarations.
-            if len(defaults) != len(TOOLS[profile]):
+            if len(defaults) != len(tools):
                 env["MISE_CONFIG_DIR"] = scratch
                 env.pop("MISE_ENV")
                 rows = [data.split(b"\n", 1)[1] for _, data in defaults.values()]
                 (Path(scratch) / "config.toml").write_bytes(b"[tools]\n" + b"".join(rows))
-            pipx = [executable(t) for t in TOOLS[profile] if t.startswith("pipx:") and executable(t) in defaults]
+            pipx = [executable(t) for t in tools if t.startswith("pipx:") and executable(t) in defaults]
             if pipx:
                 # Avoid CLT Python 3.9 and its LibreSSL build on a clean Mac.
                 env.setdefault("UV_PYTHON_PREFERENCE", "only-managed")
@@ -194,7 +220,7 @@ def install(profile, preview, directory=None):
             # runtimes in this batch are ordered by mise itself.
             dependencies = [(cmd, "uv") for cmd in pipx] + [("playwright-cli", "node"), ("amp", "node"), ("sentry", "node")]
             for runtime in sorted({dep for cmd, dep in dependencies if cmd in defaults}):
-                if runtime in defaults:
+                if runtime in defaults or (preview and keys.get(runtime) in missing):
                     continue
                 binary = subprocess.check_output(["mise", "which", runtime], cwd=home, text=True,
                                                  env=dict(os.environ, MISE_OFFLINE="1")).strip()
@@ -209,7 +235,7 @@ def install(profile, preview, directory=None):
     if not preview:
         share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
         data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
-        ensure_shims(home, data, commands(TOOLS[profile]), directory)
+        ensure_shims(home, data, commands(tools), directory)
 
 
 def audit_bun(name, binary):

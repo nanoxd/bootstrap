@@ -203,7 +203,6 @@ def app_store(mise, action, env):
         subprocess.run([mise, *args], env=store_env(mise, env), cwd="/", check=True)
 
     if action == "apply":
-        mise_tools.install("mas", preview=False)
         if pending(mise, store_env(mise, env)):
             invoke("bootstrap", "packages", "apply", "--manager", "mas", "--yes")
     elif action == "install":
@@ -325,7 +324,7 @@ def record_drift(profile, code):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("drift", "plan", "status", "apply", "install", "dry-run"))
+    parser.add_argument("action", choices=("drift", "preview-tools", "plan", "status", "apply", "install", "dry-run"))
     parser.add_argument("--record", action="store_true", help="Save the latest drift result for Fleet")
     args = parser.parse_args()
     if args.record and args.action != "drift":
@@ -343,6 +342,8 @@ def main():
 def execute(args, profile):
     if profile == "production" and args.action not in ("plan", "drift"):
         raise ValueError("Production is read-only. Use make plan or make record-drift.")
+    if args.action == "preview-tools":
+        return mise_tools.reconcile(profile, preview=True)
     path = os.environ["PATH"]
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
@@ -407,10 +408,9 @@ def execute(args, profile):
             print(f"Bootstrap {section} defaults", flush=True)
             subprocess.run([mise, "bootstrap", "status"], cwd="/", check=True,
                            env=dict(env, MISE_CONFIG_DIR=str(ROOT / section), MISE_ENV=",".join(modules)))
-    if args.action == "apply" and "python" in mise_tools.missing_tools(profile):
-        import python_runtime
-        python_runtime.install()
-    if sys.platform == "darwin" and args.action in ("install", "apply"):
+    if args.action == "apply":
+        mise_tools.reconcile(profile, preview=False)
+    elif sys.platform == "darwin" and args.action == "install":
         mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":
         if args.action == "dry-run":

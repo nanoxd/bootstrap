@@ -24,6 +24,7 @@ class ToolTests(unittest.TestCase):
 set -e
 case "$1" in
   ls)
+    echo ls >> "$HOME/inventory"
     test "$MISE_OFFLINE" = 1
     test "$#" = 3
     /usr/bin/python3 -c '
@@ -65,6 +66,19 @@ esac
                               cwd=ROOT, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin",
                                                  MISE_GLOBAL_CONFIG_FILE="/unrelated", **env),
                               capture_output=True, text=True)
+
+    def test_personal_preview_is_one_batch_and_preserves_pins(self):
+        subprocess.run(["/usr/bin/python3", "-B", "-c",
+                        'import sys, mise_tools; sys.platform="darwin"; mise_tools.reconcile("personal", True)'],
+                       cwd=ROOT, check=True, env=dict(HOME=str(self.home), PIN="node",
+                                                     PATH=f"{self.home}:/usr/bin:/bin"))
+        self.assertEqual((self.home / "inventory").read_text().splitlines(), ["ls"])
+        pin, batch = self.log.read_text().splitlines()
+        self.assertEqual(pin, "install --dry-run node")
+        tools = batch.split()[-1].split(",")
+        self.assertNotIn("node", tools)
+        self.assertTrue({"mas", "python", "tuist", "bun"}.issubset(tools))
+        self.assertFalse(self.config.exists())
 
     def test_new_tool_needs_only_a_profile_declaration(self):
         repo = self.home / "bootstrap"

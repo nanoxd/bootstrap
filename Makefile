@@ -181,11 +181,7 @@ ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 else
 	@HOMEBREW_NO_AUTO_UPDATE=1 /usr/bin/python3 -B mise_packages.py apply
 ifeq ($(shell uname -s),Darwin)
-	@$(MAKE) rust
 	@$(MAKE) cli CLI_STAGE=apps
-else
-	@$(MAKE) runtimes
-	@command -v skl >/dev/null || /usr/bin/python3 -B mise_tools.py skl
 endif
 	@$(MAKE) record-drift
 endif
@@ -193,15 +189,7 @@ endif
 plan: mise-plan
 ifneq ($(BOOTSTRAP_PROFILE),production)
 ifeq ($(BOOTSTRAP_BACKEND),mise)
-	@/usr/bin/python3 -B mise_tools.py python --dry-run
-ifeq ($(shell uname -s),Darwin)
-	@/usr/bin/python3 -B mise_tools.py "$(BOOTSTRAP_PROFILE)" --dry-run
-	@/usr/bin/python3 -B mise_tools.py rust --dry-run
-	@if test "$(BOOTSTRAP_PROFILE)" = personal; then /usr/bin/python3 -B mise_tools.py mas --dry-run; fi
-else
-	@/usr/bin/python3 -B mise_tools.py "omarchy-$${OMARCHY_PROFILE:-worker}" --dry-run
-	@command -v skl >/dev/null || /usr/bin/python3 -B mise_tools.py skl --dry-run
-endif
+	@/usr/bin/python3 -B mise_packages.py preview-tools
 endif
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test -d "$(HOME)/.dotfiles"; then $(MAKE) dotfiles-plan; fi
 ifeq ($(shell uname -s),Darwin)

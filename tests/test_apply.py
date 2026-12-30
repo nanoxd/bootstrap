@@ -42,7 +42,7 @@ esac""")
         self.command("pacman", 'test "$*" = "-Q omarchy"')
         shims = self.home / ".local/share/mise/shims"
         shims.mkdir(parents=True)
-        for cmd in mise_tools.commands(mise_tools.TOOLS["server"]):
+        for cmd in mise_tools.commands([*mise_tools.TOOLS["server"], *mise_tools.RUST]):
             (shims / cmd).symlink_to(self.home / "mise")
 
     def command(self, name, script):
@@ -75,6 +75,7 @@ sys.exit(mise_packages.main())
                 self.assertIn("--no-upgrade", calls)
                 self.assertNotIn("postinstall", calls)
                 self.assertTrue((self.home / ".local/bin/bunx").is_symlink())
+                self.assertTrue((self.home / ".local/bin/cargo-whatfeatures").is_symlink())
             result = self.apply(platform, "noop")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(self.log.read_text(), calls)
