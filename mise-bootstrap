@@ -15,8 +15,10 @@ fi
 config="$root/resources"
 test -f "$config/config.$1.toml"
 cd /
+section=$1
+if [ "$section" = fisher ]; then shift; set -- repos "$@"; fi
 exec /usr/bin/env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM="$TERM" LANG="$LANG" \
   SSH_AUTH_SOCK="$SSH_AUTH_SOCK" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
   REPO_TARGET="$REPO_TARGET" REPO_URL="$REPO_URL" GIT_TERMINAL_PROMPT=0 \
   MISE_CONFIG_DIR="$config" MISE_SYSTEM_CONFIG_DIR=/dev/null MISE_AUTO_ENV=false \
-  MISE_SELF_UPDATE_AVAILABLE=0 mise -E "$1" bootstrap "$@"
+  MISE_SELF_UPDATE_AVAILABLE=0 mise -E "$section" bootstrap "$@"

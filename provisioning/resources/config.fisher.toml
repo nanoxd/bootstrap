@@ -1,0 +1,2 @@
+[bootstrap.repos]
+"{{env.REPO_TARGET}}" = { url = "https://github.com/jorgebucaran/fisher.git", ref = "a04308be92daa6cfecdbb0ca58b1e8508664cff2" }

@@ -7,9 +7,10 @@ if ! command -v fish >/dev/null 2>&1; then
   exit 1
 fi
 
-installer="$(mktemp "${TMPDIR:-/tmp}/bootstrap-fisher.XXXXXX")"
-trap 'rm -f "$installer"' EXIT
-curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish -o "$installer"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/bootstrap-fisher.XXXXXX")"
+trap 'rm -r "$scratch"' EXIT
+REPO_TARGET="$scratch/fisher" "$(dirname "$0")/mise-bootstrap" fisher apply --yes
+installer="$scratch/fisher/functions/fisher.fish"
 
 # The linked dotfiles supply fish_plugins. Fisher restores missing plugins and
 # updates installed ones. Verify the declared plugins because failed downloads
