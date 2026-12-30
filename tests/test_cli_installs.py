@@ -143,3 +143,19 @@ if [ "$5" = --yes ]; then mkdir "$HOME/Nightly.app"; fi
         self.assertEqual(self.log.read_text().splitlines(), [
             "bootstrap packages apply macos-app:t3-code-nightly --dry-run",
             "bootstrap packages apply macos-app:t3-code-nightly --yes"])
+
+    def test_rust_profile_repairs_components_on_repeat_without_other_tools(self):
+        repo = Path(__file__).resolve().parents[1]
+        shutil.copytree(repo / "provisioning/rust", self.home / "provisioning/rust")
+        self.tool("mise", """
+set -e
+test "$MISE_CONFIG_DIR" = "$HOME/provisioning/rust" || test "$MISE_CONFIG_DIR" = "/private$HOME/provisioning/rust"
+test -z "$MISE_ENV"
+echo "$*" >> "$HOME/commands"
+mkdir -p "$HOME/.cargo/bin"
+cp /usr/bin/true "$HOME/.cargo/bin/rustup"
+""")
+        for _ in range(2):
+            result = self.cli("BOOTSTRAP_BACKEND=mise", "CLI_STAGE=early", MISE_ENV="other")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes"] * 2)

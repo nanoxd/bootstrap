@@ -385,7 +385,10 @@ BOOTSTRAP_PROFILE=personal make cli CLI_ITEM=muse
 ```
 
 The installer list in `cli_installs.py` also supplies the presence checks for
-`make audit`. During full setup, the `early` stage installs rustup. The `apps` stage runs from
+`make audit`. During full setup, the `early` stage uses an isolated mise Rust profile for stable Rust,
+rust-analyzer, rustfmt and Clippy. Rustup keeps ownership of the default and
+project overrides, so `zupg` continues to run `rustup update`. Native recovery
+uses rustup directly. The `apps` stage runs from
 `make brew` and includes Muse on personal Macs. The `tools` stage runs after
 mise and installs Codex, Claude Code and the uv fallback. To retry a stage,
 use `make cli CLI_STAGE=tools` with the appropriate profile.

@@ -27,6 +27,17 @@ class Installer:
         return shutil.which(os.path.expanduser(self.target)) is not None
 
     def install(self):
+        if self.name == "rustup" and os.getenv("BOOTSTRAP_BACKEND") == "mise":
+            # Let rustup keep its default. A scoped config avoids overriding project pins.
+            config = Path(__file__).resolve().parent / "provisioning/rust"
+            env = {k: v for k, v in os.environ.items() if not k.startswith("MISE_")}
+            env.update(MISE_CONFIG_DIR=str(config), MISE_SYSTEM_CONFIG_DIR="/dev/null",
+                       MISE_AUTO_ENV="false")
+            subprocess.run(["mise", "bootstrap", "--only", "tools", "--yes"],
+                           cwd="/", env=env, check=True)
+            if not self.installed():
+                raise RuntimeError("mise did not provide rustup")
+            return
         if not self.installed():
             print(f"Installing {self.name} ...", flush=True)
             if self.name in ("codex", "claude") and os.getenv("BOOTSTRAP_BACKEND") == "mise":

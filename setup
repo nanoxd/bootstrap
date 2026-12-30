@@ -114,14 +114,16 @@ if ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
   sudo xcodebuild -runFirstLaunch
 fi
 
+command -v mise >/dev/null || brew install mise
 make cli CLI_STAGE=early
-rustup component add rust-analyzer rustfmt clippy
+if [ "${BOOTSTRAP_BACKEND:-native}" != mise ]; then
+  rustup component add rust-analyzer rustfmt clippy
+fi
 
 # Cloned over HTTPS because the SSH key isn't on GitHub yet. git-signing needs
 # user.email from these dotfiles, so it runs later and the remote switches to
 # SSH afterwards.
 fancy_echo "Linking dotfiles ..."
-command -v mise >/dev/null || brew install mise
 make dotfiles
 
 fancy_echo "Updating Homebrew formulas ..."
