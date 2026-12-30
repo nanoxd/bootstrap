@@ -281,7 +281,7 @@ Mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles most casks so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
 and mise itself. On Apple Silicon with mise 2026.12.21+ and Homebrew
-6.0.22+, mise installs Zed. Personal Macs also get Firefox, IINA, LocalSend,
+6.0.22+, mise installs Zed and Iosevka Nerd Font. Personal Macs also get Firefox, IINA, LocalSend,
 ImageOptim, KeepingYouAwake, Discord, Notion, Spotify, Fork, Hammerspoon,
 Alfred, Bambu Studio, Claude, CleanShot, ForkLift, Itsycal, PrusaSlicer,
 QuickLook Video, macUSB, Maestral and Android Studio this way. Bootstrap checks

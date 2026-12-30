@@ -63,7 +63,7 @@ class PreviewTests(unittest.TestCase):
     def test_receipt_handoff_scope(self):
         self.assertFalse(preview.supports_receipts("Homebrew 6.0.21"))
         self.assertTrue(preview.supports_receipts("Homebrew 6.0.22"))
-        for group, apps in (("macos", ["zed"]), ("personal", ["firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "alfred", "bambu-studio", "claude", "cleanshot", "forklift", "itsycal", "prusaslicer", "quicklook-video", "macusb", "maestral", "android-studio", "fork", "hammerspoon"])):
+        for group, apps in (("macos", ["font-iosevka-nerd-font", "zed"]), ("personal", ["firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "alfred", "bambu-studio", "claude", "cleanshot", "forklift", "itsycal", "prusaslicer", "quicklook-video", "macusb", "maestral", "android-studio", "fork", "hammerspoon"])):
             casks = [p for p in packages(group + ",receipts") if p.startswith("brew-cask:")]
             self.assertCountEqual(casks, ["brew-cask:" + app for app in apps])
 
@@ -219,7 +219,7 @@ case "$MISE_CONFIG_DIR" in
   *) exit 19 ;;
 esac
 """,
-                "brew": 'case "$*" in --version) echo "Homebrew 7.0.24"; exit ;; "list --cask") echo "zed firefox iina localsend imageoptim keepingyouawake discord notion spotify alfred bambu-studio claude cleanshot forklift itsycal prusaslicer quicklook-video macusb maestral android-studio fork hammerspoon"; exit ;; esac\n'
+                "brew": 'case "$*" in --version) echo "Homebrew 7.0.24"; exit ;; "list --cask") echo "font-iosevka-nerd-font zed firefox iina localsend imageoptim keepingyouawake discord notion spotify alfred bambu-studio claude cleanshot forklift itsycal prusaslicer quicklook-video macusb maestral android-studio fork hammerspoon"; exit ;; esac\n'
                         'echo "$@" >> "$HOME/calls"\ncat >> "$HOME/calls"\n'
                         'if grep -q "mas .*TestFlight" "$HOME/calls"; then exit 17; fi',
                 "pacman": 'test "$*" = "-Q omarchy"',
@@ -295,7 +295,7 @@ mise_packages.main()
             self.assertIn("cask 'karabiner-elements'", calls)
             self.assertIn("env=macos\n", calls)
             self.assertEqual(calls.count("apply --manager brew-cask --yes"), 2)
-            for app in ("zed", "firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "alfred", "bambu-studio", "claude", "cleanshot", "forklift", "itsycal", "prusaslicer", "quicklook-video", "macusb", "maestral", "android-studio", "fork", "hammerspoon"):
+            for app in ("font-iosevka-nerd-font", "zed", "firefox", "iina", "localsend", "imageoptim", "keepingyouawake", "discord", "notion", "spotify", "alfred", "bambu-studio", "claude", "cleanshot", "forklift", "itsycal", "prusaslicer", "quicklook-video", "macusb", "maestral", "android-studio", "fork", "hammerspoon"):
                 self.assertNotIn(f"cask '{app}'", calls)
             self.assertNotIn("env=macos,bundle", calls)
             self.assertIn("brew 'openssl'", calls)

@@ -33,7 +33,7 @@
 "brew-cask:android-commandlinetools" = { env = "bundle" }
 "brew-cask:orbstack" = { env = "bundle" }
 "brew-cask:ardia" = { env = "install-ardia" }
-"brew-cask:font-iosevka-nerd-font" = { env = "bundle" }
+"brew-cask:font-iosevka-nerd-font" = { env = "receipts" }
 "brew-cask:google-chrome" = { env = "bundle" }
 "brew-cask:screens-connect" = { env = "bundle" }
 "brew-cask:anomalyco/tap/switchblade" = { env = "install-switchblade" }
