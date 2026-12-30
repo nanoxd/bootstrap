@@ -1,7 +1,6 @@
 .PHONY: update bun bun-audit python python-audit install audit brew cli muse skills fish-plugins agent-config desktop-power macOS spotlight-exclusions rust git-signing repos t3-ops t3-fleet sim-janitor sim-janitor-uninstall test
 
 BOOTSTRAP_PROFILE ?= server
-# Intel Macs retain native Homebrew. Pass the same selection to nested makes.
 ifeq ($(BOOTSTRAP_PROFILE),production)
 ifeq ($(strip $(MAKECMDGOALS)),)
 $(error Production requires an explicit read-only target)
@@ -10,7 +9,9 @@ ifneq ($(filter-out plan mise-plan record-drift schedule-drift,$(MAKECMDGOALS)),
 $(error Production supports only plan, record-drift and schedule-drift)
 endif
 endif
-HOST_PLATFORM := $(shell uname -s)-$(shell uname -m)
+# Intel Macs retain native Homebrew. Pass the same selection to nested makes.
+HOST_OS := $(shell uname -s)
+HOST_PLATFORM := $(HOST_OS)-$(shell uname -m)
 BOOTSTRAP_BACKEND ?= $(if $(filter Darwin-x86_64,$(HOST_PLATFORM)),native,mise)
 PACKAGE_BACKEND ?= $(BOOTSTRAP_BACKEND)
 AUDIT_BACKEND ?= $(BOOTSTRAP_BACKEND)
@@ -22,40 +23,35 @@ $(error Each backend must be mise or native)
 endif
 CLI_STAGE ?= all
 AGENT_CONFIG_DIR ?= $(HOME)/dev/agent-config
-SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),--locked)
+SKL_SYNC_FLAGS ?= $(if $(filter Linux,$(HOST_OS)),--locked)
 
-ifeq ($(shell uname -s),Linux)
-install:
-	./omarchy install
-ifeq ($(PACKAGE_BACKEND),mise)
-	@$(MAKE) post-install-drift
-endif
-
-audit:
-	@status=0; ./omarchy audit || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; $(MAKE) dotfiles-audit || status=1; exit $$status
+ifeq ($(HOST_OS),Linux)
+INSTALL_COMMAND := ./omarchy install
+AUDIT_COMMAND := ./omarchy audit
 else
+INSTALL_COMMAND := ./setup
+AUDIT_COMMAND := /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)"
+endif
+
 install:
-	./setup
+	$(INSTALL_COMMAND)
 ifeq ($(PACKAGE_BACKEND),mise)
 	@$(MAKE) post-install-drift
 endif
 
 audit:
-	@status=0; /usr/bin/python3 -B audit "$(BOOTSTRAP_PROFILE)" || status=1; $(MAKE) bun-audit || status=1; $(MAKE) python-audit || status=1; $(MAKE) dotfiles-audit || status=1; exit $$status
-endif
+	@status=0; $(AUDIT_COMMAND) || status=1; \
+	for check in bun-audit python-audit dotfiles-audit; do $(MAKE) $$check || status=1; done; \
+	exit $$status
 
 update:
 	git pull --ff-only
 	$(MAKE) install
 
 .PHONY: opencode
-opencode:
-	/usr/bin/python3 -B mise_tools.py opencode
-	/usr/bin/python3 -B mise_tools.py opencode --audit
-
-bun:
-	/usr/bin/python3 -B mise_tools.py bun
-	$(MAKE) bun-audit
+opencode bun:
+	/usr/bin/python3 -B mise_tools.py $@
+	/usr/bin/python3 -B mise_tools.py $@ --audit
 
 bun-audit:
 	/usr/bin/python3 -B mise_tools.py bun --audit
@@ -104,20 +100,11 @@ skills:
 		exit "$$mirror_status"
 	skl doctor
 
-fish-plugins:
-	./fish-plugins
-
-agent-config:
-	./agent-config
+fish-plugins agent-config macOS spotlight-exclusions git-signing repos:
+	./$@
 
 desktop-power:
 	/usr/bin/python3 -B desktop_power.py install
-
-macOS:
-	./macOS
-
-spotlight-exclusions:
-	./spotlight-exclusions
 
 rust:
 ifeq ($(BOOTSTRAP_BACKEND),mise)
@@ -128,17 +115,7 @@ endif
 
 .PHONY: runtimes
 runtimes:
-ifeq ($(PACKAGE_BACKEND),mise)
-	/usr/bin/python3 -B mise_tools.py "omarchy-$${OMARCHY_PROFILE:-worker}"
-else
-	/usr/bin/python3 -B mise_tools.py "$${OMARCHY_PROFILE:-worker}"
-endif
-
-git-signing:
-	./git-signing
-
-repos:
-	./repos
+	/usr/bin/python3 -B mise_tools.py "$(if $(filter mise,$(PACKAGE_BACKEND)),omarchy-)$${OMARCHY_PROFILE:-worker}"
 
 t3-fleet:
 	/usr/bin/python3 -B t3-fleet
@@ -180,7 +157,7 @@ ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 	@echo "make apply requires mise. Use make install for native recovery." >&2; exit 1
 else
 	@HOMEBREW_NO_AUTO_UPDATE=1 /usr/bin/python3 -B mise_packages.py apply
-ifeq ($(shell uname -s),Darwin)
+ifeq ($(HOST_OS),Darwin)
 	@$(MAKE) cli CLI_STAGE=apps
 endif
 	@$(MAKE) record-drift
@@ -192,7 +169,7 @@ ifeq ($(BOOTSTRAP_BACKEND),mise)
 	@/usr/bin/python3 -B mise_packages.py preview-tools
 endif
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test -d "$(HOME)/.dotfiles"; then $(MAKE) dotfiles-plan; fi
-ifeq ($(shell uname -s),Darwin)
+ifeq ($(HOST_OS),Darwin)
 	@if ./mise-bootstrap macos command-line-tools apply --help >/dev/null 2>&1; then ./mise-bootstrap macos command-line-tools apply --dry-run; fi
 	@./mise-bootstrap user apply --dry-run
 	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else ./mise-bootstrap macos launchd-agents apply --dry-run; fi
