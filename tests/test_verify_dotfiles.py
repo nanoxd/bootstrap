@@ -23,7 +23,7 @@ class VerifyTests(unittest.TestCase):
 
     def test_session_links_are_not_configuration(self):
         for name in ("chromium/SingletonLock", "google-chrome/SingletonCookie",
-                     "chromium/SingletonSocket", "pulse/" + "a" * 32 + "-runtime"):
+                     "Claude/SingletonLock", "Codex/SingletonSocket", "chromium/SingletonSocket", "pulse/" + "a" * 32 + "-runtime"):
             link = self.config / name
             link.parent.mkdir(exist_ok=True)
             link.symlink_to("absent")
