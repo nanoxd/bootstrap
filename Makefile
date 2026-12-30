@@ -49,7 +49,7 @@ update:
 ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 	@echo "Routine updates require mise. Use make install for native recovery." >&2; exit 1
 else
-	git pull --ff-only
+	/usr/bin/python3 -B repositories.py
 	$(MAKE) apply
 	$(MAKE) check
 endif

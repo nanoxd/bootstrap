@@ -4,7 +4,7 @@ Reproducible macOS and Omarchy development environments.
 
 Use `make install` for a new machine. It can change packages, configuration
 and services. On a configured mise machine, select your profile and run
-`make update` to fast-forward the checkout, apply missing software and
+`make update` to fast-forward bootstrap and dotfiles, apply missing software and
 dotfiles, and run `make check`. For an offline inventory use `make audit`.
 To update only Python, run `make python` and verify with `make python-audit`.
 
@@ -612,7 +612,7 @@ brew bundle dump --force --file=./Brewfile
 ### Dotfiles
 
 All profiles use mise for dotfiles, including native package recovery. Use a [dotfiles](https://github.com/nanoxd/dotfiles) checkout
-with `deploy/config.toml` in `~/.dotfiles`. Bootstrap never pulls over local edits.
+with `deploy/config.toml` in `~/.dotfiles`. The update target checks both main branches against origin/main before merging either. Conflicting edits and local commits stop the update. Use make apply for local development.
 Use mise 2026.12.16 or newer. The pilot TSV alone is insufficient. Install
 the matching dotfiles release first and leave existing local edits intact.
 Bootstrap validates the selected TOML files, then runs mise with those
