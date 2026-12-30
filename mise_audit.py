@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -66,39 +65,8 @@ def installed(manager, names):
     return found
 
 
-def preference_targets(script, personal):
-    targets = {}
-    for line in script.splitlines():
-        if not line.strip().startswith("preference "):
-            continue
-        fields = shlex.split(line)[1:]
-        host = "current" if fields[0] == "-currentHost" else "any"
-        domain, key, kind, value = fields[1:] if host == "current" else fields
-        if value == "$dock_autohide":
-            value = "false" if personal else "true"
-        if any(c in field for field in (domain, key, value) for c in "$`{}"):
-            raise ValueError(f"Expected a literal preference: {line}")
-        if kind == "-bool":
-            if value not in ("true", "false", "NO"):
-                raise ValueError(f"Invalid boolean: {value}")
-            value = value == "true"
-        elif kind == "-int":
-            value = int(value)
-        elif kind == "-float":
-            value = float(value)
-        elif kind != "-string":
-            raise ValueError(f"Unsupported preference type: {kind}")
-        target = (domain, key, host)
-        if target in targets:
-            raise ValueError(f"Duplicate preference: {domain} {key}")
-        targets[target] = value
-    if not targets:
-        raise ValueError("No preferences found")
-    return targets
-
-
-def preferences(script, personal):
-    expected = preference_targets(script, personal)
+def preferences(settings, personal):
+    expected = settings.copy()
     result = subprocess.run(
         [Path(__file__).with_name("mise-bootstrap"), "macos", "defaults", "status", "--json"],
         env=dict(os.environ, BOOTSTRAP_PROFILE="personal" if personal else "server"),

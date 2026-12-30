@@ -14,6 +14,7 @@ import cli_installs
 import desktop_power
 import mise_audit
 import mise_packages
+import preferences as mac_defaults
 import recovery
 import mise_tools
 import repo_manifest
@@ -226,18 +227,13 @@ def spotlight():
 def preferences(personal):
     # Inspect literal writes only. Never source macOS or evaluate shell expansions.
     differences = []
-    total = 0
-    script = Path("macOS").read_text()
-    for line in script.splitlines():
-        if not line.strip().startswith(("defaults write ", "defaults -currentHost write ", "plist_set ", "preference ")):
-            continue
-        fields = shlex.split(line)
-        if fields[0] == "preference":
-            if USE_MISE:
-                total += 1
-                continue
-            fields = (["defaults", "-currentHost", "write", *fields[2:]]
-                      if fields[1] == "-currentHost" else ["defaults", "write", *fields[1:]])
+    settings = mac_defaults.targets(personal)
+    total = len(settings) if USE_MISE else 0
+    commands = [] if USE_MISE else list(mac_defaults.writes(settings))
+    for line in Path("macOS").read_text().splitlines():
+        if line.strip().startswith(("defaults write ", "defaults -currentHost write ", "plist_set ")):
+            commands.append(shlex.split(line))
+    for fields in commands:
         if fields[0] == "defaults":
             index = fields.index("write")
             domain, key, kind, expected = fields[index + 1:]
@@ -247,8 +243,6 @@ def preferences(personal):
             if domain == "$finder_snapshot":
                 domain = "~/Library/Preferences/com.apple.finder.plist"
             command = ["/usr/libexec/PlistBuddy", "-c", "Print " + key, os.path.expanduser(domain)]
-        if expected == "$dock_autohide":
-            expected = "false" if personal else "true"
         if expected == "$(sysctl -n hw.ncpu)":
             expected = lines("sysctl", "-n", "hw.ncpu")[0]
         result = subprocess.run(command, capture_output=True, text=True, timeout=5)
@@ -261,7 +255,7 @@ def preferences(personal):
         if actual != expected:
             differences.append(f"  {domain} {key}: {actual} (expected {expected})")
     if USE_MISE:
-        differences.extend(mise_audit.preferences(script, personal))
+        differences.extend(mise_audit.preferences(settings, personal))
     print(f"Optional macOS preferences: {total - len(differences)}/{total} match")
     for difference in differences:
         print(difference)

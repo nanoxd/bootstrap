@@ -12,7 +12,7 @@ recovery. Declare unconditional core formulae once in `provisioning/packages/` a
 `make test` for manifest parity. Keep casks under Homebrew so the audit
 can see receipts, including the Zed, Firefox and IINA mise metadata handoff. The audit must stay offline and never install mise.
 
-Mirror literal `preference` calls in `macOS` and `provisioning/preferences/`.
+Declare supported Mac preferences once in `provisioning/preferences/`. Keep dynamic writes and nested Finder settings in `macOS`.
 Keep the native fallback and check both profiles with `make mise-macos-dry-run`.
 Use `make macOS` only when applying preferences is requested.
 

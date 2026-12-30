@@ -56,21 +56,20 @@ echo '{json.dumps(data)}'
                 self.assertNotIn("Missing packages", result.stderr)
 
     def test_preference_drift_includes_profile_and_unset_value(self):
-        script = """preference com.apple.dock autohide -bool "$dock_autohide"
-preference NSGlobalDomain KeyRepeat -int 2"""
+        settings = {("com.apple.dock", "autohide", "any"): False, ("NSGlobalDomain", "KeyRepeat", "any"): 2}
         rows = [dict(scope="user", host="any", domain="NSGlobalDomain", key="KeyRepeat",
                      value=2, state="unset", current=""),
                 dict(scope="user", host="any", domain="com.apple.dock", key="autohide",
                      value=False, state="differs", current="true")]
         self.response("macos defaults", {"macos_defaults": {"available": True, "entries": rows}})
         with patch.dict(os.environ, self.env, clear=True):
-            self.assertCountEqual(mise_audit.preferences(script, True), [
+            self.assertCountEqual(mise_audit.preferences(settings, True), [
                 "  com.apple.dock autohide: true (expected false)",
                 "  NSGlobalDomain KeyRepeat: unset (expected 2)"])
             with self.assertRaisesRegex(ValueError, "unexpected target"):
-                mise_audit.preferences(script, False)
+                mise_audit.preferences({**settings, ("com.apple.dock", "autohide", "any"): True}, False)
             with self.assertRaisesRegex(ValueError, "missing"):
-                mise_audit.preferences(script + "\npreference test extra -int 1", True)
+                mise_audit.preferences({**settings, ("test", "extra", "any"): 1}, True)
 
     def test_old_mise_cannot_report_install_readiness(self):
         self.tool.write_text('#!/bin/sh\ntest "$*" = --version || exit 1\necho 2026.12.14\n')

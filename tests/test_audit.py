@@ -19,9 +19,11 @@ class AuditTests(unittest.TestCase):
         self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
         self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
         self.write(".cache/file", "")
-        self.write("macOS", """preference com.apple.dock autohide -bool "$dock_autohide"
-defaults -currentHost write NSGlobalDomain tap -int 1
-: > forbidden
+        self.write("provisioning/preferences/config.toml", '[bootstrap.settings.macos.defaults."NSGlobalDomain"]\n"tap" = 1')
+        for profile, value in (("personal", "false"), ("server", "true")):
+            self.write(f"provisioning/preferences/config.{profile}.toml",
+                       f'[bootstrap.settings.macos.defaults."com.apple.dock"]\n"autohide" = {value}')
+        self.write("macOS", """: > forbidden
 """)
         self.write("Cellar/openssl@4/4.1/bin/openssl", "")
         (self.home / "opt").mkdir()
@@ -50,6 +52,7 @@ echo "    0   Local Build  (1)"''')
         self.tool("mdexclude", 'test "$*" = list || exit 9; echo "$HOME/.cache"')
         self.tool("skl", 'test "$*" = doctor || exit 9')
         self.tool("defaults", '''case "$*" in
+  "read NSGlobalDomain tap") echo 1 ;;
   "read com.apple.dock autohide") echo 0 ;;
   "-currentHost read NSGlobalDomain tap") echo 1 ;;
   *) exit 9 ;;
@@ -179,7 +182,7 @@ defaults import com.apple.finder - < "$finder_snapshot"
         plist.parent.mkdir(parents=True, exist_ok=True)
         plist.write_bytes(plistlib.dumps({"DesktopViewSettings": {
             "IconViewSettings": {"arrangeBy": "name"}}}))
-        self.assertIn("Optional macOS preferences: 1/1 match", self.audit().stdout)
+        self.assertIn("Optional macOS preferences: 3/3 match", self.audit("personal").stdout)
 
     def test_mise_crate_needs_an_installed_executable_without_a_cargo_receipt(self):
         self.write(".cargo/.crates2.json", '{"installs":{}}')
@@ -207,7 +210,7 @@ esac""")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("mise and Homebrew disagree on git", result.stdout)
         self.assertIn("Casks: 1/1 installed", result.stdout)
-        self.assertIn("missing 1 preference results", result.stdout)
+        self.assertIn("missing 2 preference results", result.stdout)
 
     def test_alternate_tap_explains_mise_presence_without_satisfying_core(self):
         self.write("Brewfile", "brew 'grc'\n")

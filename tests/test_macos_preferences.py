@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
-from mise_audit import preference_targets, preferences
+from mise_audit import preferences
+from preferences import targets
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,17 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
 class MacDefaultsTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "macOS mise status")
     def test_checked_in_settings_match_native_fallback(self):
-        script = (ROOT / "macOS").read_text()
         for personal in (False, True):
-            # Read-only status validates every domain, host, type and value
-            # against the independent native recovery script. Local drift is OK.
             with self.subTest(personal=personal):
-                preferences(script, personal)
+                preferences(targets(personal), personal)
 
     def test_reject_expansions_and_duplicate_writes(self):
-        for value in ('"$(date)"', '"{{ exec() }}"', 'A\npreference example key -string B'):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                preference_targets("preference example key -string " + value, False)
+        with tempfile.TemporaryDirectory() as tmp:
+            for value in ('"$(date)"', '"{{ exec() }}"', '1\n"key" = 2'):
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    (Path(tmp) / "config.toml").write_text(
+                        '[bootstrap.settings.macos.defaults."example"]\n"key" = ' + value)
+                    targets(False, Path(tmp))
 
     def test_shell_dispatch_and_failure_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -33,6 +34,7 @@ class MacDefaultsTests(unittest.TestCase):
             script = (ROOT / "macOS").read_text().replace("/usr/libexec/PlistBuddy", "plistbuddy")
             (home / "macOS").write_text(script)
             shutil.copy(ROOT / "mise-bootstrap", home)
+            shutil.copy(ROOT / "preferences.py", home)
             shutil.copytree(ROOT / "provisioning/preferences", home / "provisioning/preferences")
             for name in ("osascript", "killall", "defaults", "plistbuddy", "tput", "sysctl",
                          "dirname", "mise", "mktemp", "rm"):
