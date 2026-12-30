@@ -70,6 +70,15 @@ CASKS = {name: tool for tool, name in PROVIDERS["casks"].items()}
 COMMANDS = json.loads((CONFIG / "commands.json").read_text())
 
 
+def rust_crates():
+    crates = {}
+    for tool, data in TOOLS["rust"].items():
+        if not re.fullmatch(r"cargo:[a-zA-Z0-9_-]+", tool):
+            raise ValueError(f"Expected a Cargo crate for native recovery: {tool}")
+        crates[tool.removeprefix("cargo:")] = json.loads(data.decode().split(" = ", 1)[1])
+    return crates
+
+
 def formulae(modules):
     return {FORMULAE.get(tool, tool): tool for name in modules for tool in DECLARATIONS[name]}
 

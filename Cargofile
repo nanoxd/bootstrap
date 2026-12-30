@@ -1,14 +1,9 @@
-#!/bin/bash
+#!/usr/bin/python3 -B
+"""Recover the Rust utilities from their mise declarations without running mise."""
+import subprocess
 
-# Only crates Homebrew has no formula for belong here. Anything bottled goes
-# in the Brewfile so a fresh bootstrap doesn't compile it from source.
+from mise_tools import rust_crates
 
-set -e
-
-cargo_install() {
-  cargo install --locked "$1"
-}
-
-cargo_install 'cargo-whatfeatures'
-
-cargo_install 'proximity-sort'
+for crate, version in rust_crates().items():
+    pin = [] if version == "latest" else ["--version", version]
+    subprocess.run(["cargo", "install", "--locked", *pin, crate], check=True)

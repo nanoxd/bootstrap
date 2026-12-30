@@ -92,7 +92,7 @@ brew bundle list --all --file=Brewfile.personal   # Parse a Brewfile without che
 
 ### Configuration Files
 - **Brewfile**: Homebrew package definitions including CLI tools, GUI applications, and Mac App Store apps. Uses tap/brew/cask/mas syntax.
-- **Cargofile**: Executable script listing Rust tools to install via cargo, one `cargo_install` call per crate. Only for crates Homebrew has no formula for, so a fresh bootstrap doesn't compile from source.
+- **Cargofile**: Native recovery installer reading the mise Rust group. Only for crates Homebrew has no formula for, so a fresh bootstrap doesn't compile from source.
 - **Makefile**: Build automation defining installation targets and dependencies.
 - **launchd/**: LaunchAgent templates. `@BIN@` and `@HOME@` are filled in at install time.
 - **tests/**: `unittest` suites run by `make test`. They stub external commands with small scripts on disk rather than mocking `subprocess`, so timeouts and argument handling are exercised for real.
@@ -130,7 +130,7 @@ and packages with installer scripts in both native and mise manifests.
 - **Homebrew packages**: Use `"brew:name" = {}` in the mise package profile for unconditional core formulae. Add exceptions to the appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Mac App Store apps**: Declare IDs once in `provisioning/appstore/config.toml` with the app name in the trailing comment. Keep `mas` scoped to the personal install and audits offline.
 - **Standalone app bundles**: Prefer [macos-app](https://mise.jdx.dev/bootstrap/packages/macos-app.html) for stable versioned downloads with verified SHA-256 checksums. Preserve vendor identity checks when a signed feed supplies changing URLs, as with Muse.
-- **Rust tools**: Prefer a Homebrew formula in `Brewfile`. If `brew info <name>` finds nothing, mirror the crate in `Cargofile`, `mise_tools.py` and `provisioning/tools/`.
+- **Rust tools**: Prefer a Homebrew formula in `Brewfile`. If `brew info <name>` finds nothing, add a cargo declaration in `provisioning/tools/` and include its module in the Rust group in `mise_tools.py`.
 - **Standalone installers**: Add an `Installer` entry to `cli_installs.py` so `make cli` and `make audit` use the same target. Use the early stage only for prerequisites of dotfile linking. Keep app-specific verification in a dedicated helper when needed.
 
 ### Testing Changes

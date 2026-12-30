@@ -157,7 +157,7 @@ def app_store(apps, present):
 
 
 def cargo():
-    expected = set(re.findall(r"^cargo_install '([^']+)'$", Path("Cargofile").read_text(), re.M))
+    expected = set(mise_tools.rust_crates())
     receipt = Path(os.getenv("CARGO_HOME", HOME / ".cargo")) / ".crates2.json"
     crates = json.loads(receipt.read_text())["installs"] if receipt.exists() else {}
     # The pinned dot installer also accepts an existing non-Cargo executable.

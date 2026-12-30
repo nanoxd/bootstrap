@@ -140,7 +140,7 @@ On macOS, `make rust` installs `cargo-whatfeatures` and `proximity-sort`
 through the mise Cargo backend. Existing Cargo installations stay in place.
 Login shells use the mise shims in `~/.local/bin`. The offline audit accepts
 a Cargo receipt or a mise installation with an executable. Use
-`BOOTSTRAP_BACKEND=native make rust` for the original Cargofile installer.
+`BOOTSTRAP_BACKEND=native make rust` to install the same declared crates with Cargo.
 
 On Omarchy, `make runtimes` installs Node 26 by default.
 `OMARCHY_PROFILE=workstation make runtimes` also selects Temurin 21 and Go.

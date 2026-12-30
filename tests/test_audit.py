@@ -14,8 +14,7 @@ class AuditTests(unittest.TestCase):
         self.script = Path(__file__).resolve().parents[1] / "audit"
         self.write("Brewfile", "brew 'openssl'\nbrew 'dev/tools/foo', trusted: true\ncask 'browser'\n")
         self.write("Brewfile.personal", "brew 'mas'\nmas 'Editor', id: 123\nmas 'Table Tool', id: 456\n")
-        self.write("Cargofile", "cargo_install 'example'\n")
-        self.write(".cargo/.crates2.json", '{"installs":{"example 1.0 (registry)":{}}}')
+        self.write(".cargo/.crates2.json", '{"installs":{"cargo-whatfeatures 1.0 (registry)":{}}}')
         self.write("dev/agent-config/repos.tsv", "# ignored\napps/test\turl\n")
         self.write("spotlight-exclusions", "folders=(\n  .cache\n  dev\n  nonexistent\n)\n")
         self.write(".cache/file", "")
@@ -91,7 +90,7 @@ esac''')
         self.assertIn("Missing: dev/tools/foo", result.stdout)
         self.assertIn("Extra: tmux", result.stdout)
         for unwanted in ("openssl", "Extra: dep", "Extra: helper", "App Store", "Missing: mas",
-                         "Repository paths", "Missing: example"):
+                         "Repository paths", "Missing: cargo-whatfeatures"):
             self.assertNotIn(unwanted, result.stdout)
 
     def test_personal_matches_ids_even_when_names_change_or_collide(self):
@@ -185,15 +184,15 @@ defaults import com.apple.finder - < "$finder_snapshot"
         self.assertIn("Optional macOS preferences: 3/3 match", self.audit("personal").stdout)
 
     def test_mise_crate_needs_an_installed_executable_without_a_cargo_receipt(self):
-        self.write(".cargo/.crates2.json", '{"installs":{}}')
+        self.write(".cargo/.crates2.json", '{"installs":{"proximity-sort 1.0 (registry)":{}}}')
         self.tool("mise", """
-test "$*" = "ls --global --json cargo:example" && test "$MISE_OFFLINE" = 1 || exit 9
+test "$*" = "ls --global --json cargo:cargo-whatfeatures" && test "$MISE_OFFLINE" = 1 || exit 9
 echo '[{"installed":true,"install_path":"'"$HOME"'/crate"}]'
 """)
-        self.assertIn("Missing: example", self.audit(AUDIT_BACKEND="mise").stdout)
-        self.tool("crate/bin/example", "exit 1")
-        self.assertIn("Cargo: 1/1 installed", self.audit(AUDIT_BACKEND="mise").stdout)
-        self.assertIn("Missing: example", self.audit(AUDIT_BACKEND="native").stdout)
+        self.assertIn("Missing: cargo-whatfeatures", self.audit(AUDIT_BACKEND="mise").stdout)
+        self.tool("crate/bin/cargo-whatfeatures", "exit 1")
+        self.assertIn("Cargo: 2/2 installed", self.audit(AUDIT_BACKEND="mise").stdout)
+        self.assertIn("Missing: cargo-whatfeatures", self.audit(AUDIT_BACKEND="native").stdout)
 
     def test_mise_cross_check_disagreement_and_incomplete_settings_fail_audit(self):
         self.write("Brewfile", "brew 'git'\ncask 'browser'\n")

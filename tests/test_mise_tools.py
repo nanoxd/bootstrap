@@ -283,8 +283,13 @@ esac
         self.assertFalse(self.bin.exists())
 
     def test_rust_recovery_parity_and_links(self):
-        crates = re.findall(r"^cargo_install '([^']+)'$", (ROOT / "Cargofile").read_text(), re.M)
-        self.assertCountEqual(mise_tools.RUST, ["cargo:" + name for name in crates])
+        crates = ["cargo-whatfeatures", "proximity-sort"]
+        cargo = self.home / "cargo"
+        cargo.write_text('#!/bin/sh\necho "$*" >> "$HOME/native"\n')
+        cargo.chmod(0o755)
+        subprocess.run([ROOT / "Cargofile"], check=True, env=dict(HOME=str(self.home), PATH=str(self.home)))
+        self.assertEqual((self.home / "native").read_text().splitlines(),
+                         ["install --locked cargo-whatfeatures", "install --locked proximity-sort"])
         for _ in range(2):
             result = self.run_tools("rust")
             self.assertEqual(result.returncode, 0, result.stderr)
