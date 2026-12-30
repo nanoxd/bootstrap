@@ -305,6 +305,10 @@ the app IDs. Both Mac profiles and Omarchy use the prebuilt GitHub release of
 `skl` 0.5.0. Omarchy keeps an existing executable. These tools share the same
 `provisioning/tools/` defaults as Rust utilities and Omarchy runtimes.
 Existing global mise selections take precedence.
+In `provisioning/tools/`, `commands.json` lists command names only for tools
+with a renamed executable or companion commands. Put the primary command
+first. Both the shim installer and the offline tool audit use this list.
+`homebrew.json` maps tool names to formulae for bootstrap and zupg.
 Personal `make brew` also activates `mas` for login shells and links its mise
 shim into `~/.local/bin`. It preserves existing tool selections and reports
 conflicting commands without replacing them. An existing standalone 2Do

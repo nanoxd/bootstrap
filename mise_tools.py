@@ -48,38 +48,28 @@ TOOLS = {profile: {tool: row for name in modules for tool, row in DECLARATIONS[n
          for profile, modules in MODULES.items()}
 RUST = tuple(TOOLS["rust"])
 FORMULAE = json.loads((CONFIG / "homebrew.json").read_text())
-MAC_DEVELOPER = {FORMULAE.get(tool, tool): tool for name in MAC for tool in DECLARATIONS[name]}
-PERSONAL_FORMULAE = {"ampcode/tap/ampcode": "amp", **{t: t for t in DECLARATIONS["personal"]}}
+COMMANDS = json.loads((CONFIG / "commands.json").read_text())
+
+
+def formulae(modules):
+    return {FORMULAE.get(tool, tool): tool for name in modules for tool in DECLARATIONS[name]}
+
+
+MAC_DEVELOPER = formulae(MAC)
+PERSONAL_FORMULAE = formulae(("amp", "personal"))
+
+
+def tool_commands(tool):
+    # The first command also names the per-tool bootstrap configuration.
+    return COMMANDS.get(tool) or (tool.rsplit("/", 1)[-1].split(":")[-1],)
 
 
 def executable(tool):
-    if tool == "aqua:neovim/neovim":
-        return "nvim"
-    if tool == "npm:@sentry/cli":
-        return "sentry"
-    if tool == "npm:@playwright/cli":
-        return "playwright-cli"
-    if tool == "pipx:httpie":
-        return "http"
-    if tool == "github:MobileNativeFoundation/XCLogParser":
-        return "xclogparser"
-    if tool.startswith("pipx:"):
-        return tool.removeprefix("pipx:")
-    if tool == "conda:aria2":
-        return "aria2c"
-    if tool.startswith("conda:"):
-        return tool.removeprefix("conda:")
-    if tool == "cargo:forgejo-cli":
-        return "fj"
-    if tool == "tealdeer":
-        return "tldr"
-    if tool == "awscli":
-        return "aws"
-    if tool == "cargo:cargo-update":
-        return "cargo-install-update"
-    if tool == "ripgrep":
-        return "rg"
-    return tool.rsplit("/", 1)[-1].removeprefix("cargo:").removeprefix("npm:")
+    return tool_commands(tool)[0]
+
+
+def commands(tools):
+    return [cmd for tool in tools for cmd in tool_commands(tool)]
 
 
 def install(profile, preview, directory=None):
@@ -157,23 +147,6 @@ def install(profile, preview, directory=None):
         share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
         data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
         ensure_shims(home, data, commands(TOOLS[profile]), directory)
-
-
-COMPANIONS = {"npm:@sentry/cli": ("sentry-cli",),
-              "age": ("age-keygen", "age-inspect", "age-plugin-batchpass", "age-plugin-pq", "age-plugin-tag", "age-plugin-tagpq"),
-              "npm:xcodebuildmcp": ("xcodebuildmcp-doctor",),
-              "conda:gifsicle": ("gifdiff",),
-              "node": ("npm", "npx"),
-              "cargo:cargo-update": ("cargo-install-update-config",),
-              "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
-              "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
-              "pipx:fonttools": ("ttx", "pyftmerge", "pyftsubset"),
-              "pipx:esptool": ("espefuse", "espsecure", "esp_rfc2217_server", "esptool.py", "espefuse.py", "espsecure.py", "esp_rfc2217_server.py"),
-              "python": ("python3",)}
-
-
-def commands(tools):
-    return [cmd for tool in tools for cmd in (executable(tool), *COMPANIONS.get(tool, ()))]
 
 
 def audit(profile):
