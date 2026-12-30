@@ -36,7 +36,6 @@ folders=(
   .lima
   .ollama
   go
-  .deno
   .rbenv
   .pyenv
   .nvm
