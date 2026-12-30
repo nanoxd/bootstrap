@@ -224,3 +224,20 @@ esac
         for crate in crates:
             self.assertIn(f'"cargo:{crate}" = "latest"', (self.config / f"bootstrap-{crate}.toml").read_text())
             self.assertEqual((self.bin / crate).readlink(), self.home / ".local/share/mise/shims" / crate)
+
+    def test_python_and_pip_share_dedicated_shims_without_changing_fleet(self):
+        from unittest.mock import patch
+        self.bin.mkdir(parents=True)
+        fleet = self.bin / "python3"
+        fleet.symlink_to("/usr/bin/python3")
+        shims = self.home / ".local/share/mise/shims"
+        shims.mkdir(parents=True)
+        for name in ("python", "python3", "pip", "pip3"):
+            (shims / name).symlink_to(self.mise)
+        dedicated = self.home / ".local/share/bootstrap/mise-python/bin"
+        with patch.dict(os.environ, HOME=str(self.home), PATH=str(self.home) + ":/usr/bin:/bin",
+                        PIN="python", clear=True):
+            mise_tools.install("python", preview=False, directory=dedicated)
+        for name in ("python", "python3", "pip", "pip3"):
+            self.assertEqual((dedicated / name).readlink(), shims / name)
+        self.assertEqual(fleet.readlink(), Path("/usr/bin/python3"))

@@ -42,13 +42,15 @@ them by absolute path.
 
 ## Python
 
-Mise installs Python 3.15 and exposes `python` and `python3` through a
-dedicated shim directory in login Zsh, Bash and uwsm. Fish and Omarchy SSH
-use mise shims directly. Project selections still apply. Bootstrap itself
+Mise installs Python 3.15 and exposes `python`, `python3`, `pip` and `pip3`
+through a dedicated shim directory in login Zsh, Fish, Bash and uwsm.
+Fish keeps an active virtual environment first and leaves Fleet's fixed
+`~/.local/bin/python3` link intact. Omarchy SSH uses mise shims directly.
+Project selections still apply. Bootstrap itself
 uses system Python. Existing uv binaries stay in place for native recovery.
 Only Omarchy's verified `bootstrap-uv` global alias is automatically switched.
 Other incompatible global selections stop installation for review.
-Run `make python-audit` to check both commands from a clean login PATH.
+Run `make python-audit` to check both Python commands from a clean login PATH.
 
 ## Developer tools
 

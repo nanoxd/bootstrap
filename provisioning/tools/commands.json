@@ -17,7 +17,7 @@
   "pipx:esptool": ["esptool", "espefuse", "espsecure", "esp_rfc2217_server", "esptool.py", "espefuse.py", "espsecure.py", "esp_rfc2217_server.py"],
   "pipx:fonttools": ["fonttools", "ttx", "pyftmerge", "pyftsubset"],
   "pipx:httpie": ["http", "https", "httpie"],
-  "python": ["python", "python3"],
+  "python": ["python", "python3", "pip", "pip3"],
   "ripgrep": ["rg"],
   "tealdeer": ["tldr"],
   "uv": ["uv", "uvx"]
