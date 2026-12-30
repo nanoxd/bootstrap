@@ -206,12 +206,9 @@ endif
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test -d "$(HOME)/.dotfiles"; then $(MAKE) dotfiles-plan; fi
 ifeq ($(shell uname -s),Darwin)
 	@if ./mise-bootstrap macos command-line-tools apply --help >/dev/null 2>&1; then ./mise-bootstrap macos command-line-tools apply --dry-run; fi
-	@./mise-bootstrap firewall apply --dry-run
 	@./mise-bootstrap user apply --dry-run
 	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else ./mise-bootstrap macos launchd-agents apply --dry-run; fi
 	@if test "$(BOOTSTRAP_PROFILE)" = personal; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
-else
-	@systemctl is-active --quiet docker.service docker.socket || ./mise-bootstrap services apply --dry-run
 endif
 endif
 

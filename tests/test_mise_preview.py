@@ -178,7 +178,7 @@ test -z "$MISE_GLOBAL_CONFIG_FILE" && test "$MISE_SYSTEM_CONFIG_DIR" = /dev/null
 if [ "$2" = status ]; then
   test "$MISE_OFFLINE" = 1 && test "$MISE_INSTALL_MISSING_TOOLS" = 0 || exit 4
   echo "${MISE_CONFIG_DIR##*/}"
-else echo "$@"; fi
+else echo "${MISE_CONFIG_DIR##*/} $@"; fi
 """)
             tool.chmod(0o755)
             env = dict(os.environ, HOME=path, PATH=path + ":/usr/bin:/bin", MISE_ENV="unexpected",
@@ -191,7 +191,7 @@ else echo "$@"; fi
                     self.assertEqual([v for v in output.splitlines() if not v.startswith("Bootstrap ")],
                                      ["packages", "tools", "resources"])
                 else:
-                    self.assertEqual(output.strip(), command)
+                    self.assertEqual(output.splitlines(), ["packages " + command, "resources " + command])
 
     def test_bundle_routes_only_unconditional_core_packages(self):
         native = """tap 'org/tools', 'https://example.org/tools'
@@ -235,6 +235,7 @@ case "$MISE_CONFIG_DIR" in
     done ;;
   */tools) test "$MISE_ENV" = mas || exit 20
     if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.mas.toml"; then exit 17; fi ;;
+  */t3) test "$*" = "bootstrap packages apply macos-app:t3-code-nightly --dry-run" || exit 21 ;;
   */appstore) echo "path=$PATH" >> "$HOME/calls"; cat "$MISE_CONFIG_DIR/config.toml" >> "$HOME/calls"
     if grep -q "$(cat "$HOME/fail")" "$MISE_CONFIG_DIR/config.toml"; then exit 17; fi ;;
   *) exit 19 ;;

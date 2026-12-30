@@ -235,8 +235,6 @@ def app_store(mise, action, env):
             print("App Store setup failed. Check sign-in and retry make brew.", file=sys.stderr)
     elif action == "dry-run":
         invoke("bootstrap", "packages", "apply", "--dry-run")
-    elif action == "plan":
-        invoke("bootstrap", "plan", "--unprivileged")
     else:
         invoke("bootstrap", "status")
 
@@ -278,7 +276,7 @@ def production_helper(name, prefix=Path("/opt/homebrew")):
     return f'checksum = "sha256:{digest}"'.encode() in spec
 
 
-def drift(mise, env, names, profile):
+def plan_scopes(mise, env, names, profile):
     settings = configuration(sys.platform, profile)
     section = settings.service
     scopes = {"packages": dict(env, MISE_ENV=names),
@@ -288,6 +286,11 @@ def drift(mise, env, names, profile):
         scopes["appstore"] = store_env(mise, env)
         if not T3.installed():
             scopes["t3"] = t3_env()
+    return scopes
+
+
+def drift(mise, env, names, profile):
+    scopes = plan_scopes(mise, env, names, profile)
     plans = {}
     code = 0
     for name, settings in scopes.items():
@@ -362,7 +365,7 @@ def execute(args, profile):
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
                                (".local/share/mise/shims", ".local/bin", ".cargo/bin"))
-    names = package_env(sys.platform, profile, path, args.action in ("drift", "plan", "status"))
+    names = package_env(sys.platform, profile, path, args.action in ("drift", "plan", "status", "apply"))
     mise = shutil.which("mise", path=path)
     if not mise:
         raise ValueError("Install mise 2026.12.15 or newer")
@@ -389,8 +392,7 @@ def execute(args, profile):
             raise ValueError("Run make install or finish dotfile migration before make apply")
         # Reject foreign links and conflicting local files before installing software.
         missing = missing_dotfiles(profile)
-        preview = package_env(sys.platform, profile, path, preview=True)
-        changes = pending(mise, dict(env, MISE_ENV=preview))
+        changes = pending(mise, dict(env, MISE_ENV=names))
         if missing:
             dotfiles.main("dotfiles")
 
@@ -401,7 +403,9 @@ def execute(args, profile):
         if changes is None or changes:
             install(sys.platform, profile, run, args.action == "dry-run", receipts, changes)
     elif args.action == "plan":
-        run(None, ["plan", "--unprivileged"])
+        for scope in plan_scopes(mise, env, names, profile).values():
+            subprocess.run([mise, "bootstrap", "plan", "--unprivileged"], cwd="/", env=scope, check=True)
+        return
     else:
         env.update(MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")
         run(",".join(n for n in names.split(",") if n != "bundle"), ["status"])
@@ -427,7 +431,7 @@ def execute(args, profile):
     if sys.platform == "darwin" and args.action in ("install", "apply"):
         mise_tools.install(profile, preview=False)
     if sys.platform == "darwin" and profile == "personal":
-        if args.action in ("plan", "dry-run"):
+        if args.action == "dry-run":
             from cli_installs import T3, t3_install
             if not T3.installed():
                 t3_install(preview=True)
