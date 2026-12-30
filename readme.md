@@ -119,7 +119,7 @@ Full mise setup and `make apply` share profile tool installation, including Rust
 
 Both Mac and Omarchy profiles use the portable defaults for uv (including
 uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
-and just. The shared shell profile selects Lazygit, fzf, eza, Starship and zoxide.
+and just. The common tools include Lazygit, fzf, eza, Starship and zoxide.
 Omarchy keeps its base pacman packages for shell startup and recovery.
 Macs also load the macOS
 profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
@@ -709,7 +709,7 @@ Tool profiles use mise environments in `provisioning/tools`. Fresh installs
 let mise layer the shared tools and the same platform and role used for packages. Partial installs
 filter out existing selections before applying any defaults. For example,
 preview the common CLI modules from the checkout with
-`MISE_CONFIG_DIR="$PWD/provisioning/tools" mise -E portable,common,shell bootstrap --only tools --dry-run`.
+`MISE_CONFIG_DIR="$PWD/provisioning/tools" mise -E portable,common bootstrap --only tools --dry-run`.
 
 `make mise-status` checks the default modules offline. Use `make audit`
 for Homebrew Bundle receipts (third-party taps can require online metadata

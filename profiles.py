@@ -17,9 +17,9 @@ class Profile(NamedTuple):
         # Machine layers share their names with package and dotfile profiles.
         if self.read_only:
             return ()
-        shared = ("portable", "common", "shell")
+        shared = ("portable", "common")
         if "macos" in self.packages:
-            return (*shared, *self.packages, "desktop", "xcodes", "cargo")
+            return (*shared, *self.packages, "desktop", "xcodes")
         if "workstation" in self.packages:
             return (*shared, *self.packages, "desktop")
         return (*shared, *self.packages)

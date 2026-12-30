@@ -1,6 +1,0 @@
-[tools]
-fzf = "latest"
-zoxide = "latest"
-starship = "latest"
-eza = "latest"
-lazygit = "latest"

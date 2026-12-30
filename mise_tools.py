@@ -36,7 +36,7 @@ def profile_defaults(group):
 
 
 ENVIRONMENTS = {p.tools[0]: p.tool_layers for p in PROFILES.values() if not p.read_only}
-ENVIRONMENTS.update({name: (name,) for name in ("shell", "portable", "xcodes", "python", "mas", "cargo", "rust")})
+ENVIRONMENTS.update({name: (name,) for name in ("portable", "xcodes", "python", "mas", "rust")})
 DECLARATIONS = {name: profile_defaults(name) for name in {"agents"}.union(*ENVIRONMENTS.values())}
 
 

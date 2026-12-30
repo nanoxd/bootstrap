@@ -1,4 +1,0 @@
-[tools]
-"github:leostera/cargo-gc" = "0.2"
-"cargo:cargo-update" = "latest"
-"cargo:cargo-outdated" = "latest"
