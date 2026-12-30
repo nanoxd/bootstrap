@@ -21,6 +21,17 @@ class VerifyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "broken link"):
             filesystem(self.home, self.files)
 
+    def test_session_links_are_not_configuration(self):
+        for name in ("chromium/SingletonLock", "google-chrome/SingletonCookie",
+                     "chromium/SingletonSocket", "pulse/" + "a" * 32 + "-runtime"):
+            link = self.config / name
+            link.parent.mkdir(exist_ok=True)
+            link.symlink_to("absent")
+        filesystem(self.home, self.files)
+        (self.config / "chromium/Preferences").symlink_to("missing")
+        with self.assertRaisesRegex(ValueError, "broken link"):
+            filesystem(self.home, self.files)
+
     def test_private_permissions(self):
         hosts = self.config / "gh/hosts.yml"
         hosts.parent.mkdir()

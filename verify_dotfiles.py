@@ -43,6 +43,13 @@ def filesystem(home, files):
         require(root.is_dir() and not root.is_symlink(), name + " is not a real directory")
         for p in root.rglob("*"):
             if p.is_symlink() and not p.exists():
+                # Browser locks can contain identifiers instead of paths.
+                # Socket and audio runtime targets can disappear at logout.
+                if name == ".config" and p not in files and re.fullmatch(
+                    r"(?:chromium|google-chrome)/Singleton(?:Lock|Cookie|Socket)"
+                    r"|pulse/[0-9a-f]{32}-runtime", p.relative_to(root).as_posix()
+                ):
+                    continue
                 raise ValueError("broken link below " + name)
     for name in (".config/gh/hosts.yml", ".aws/credentials", ".pi/agent/auth.json"):
         p = home / name
