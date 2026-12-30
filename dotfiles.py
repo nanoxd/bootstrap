@@ -171,6 +171,13 @@ def main(action):
     if roots:
         if sys.platform != "darwin" or any(r.resolve() != ROOTS[r] for r in roots):
             raise ValueError("Unexpected configuration link. Inspect before migration.")
+        # ditto cannot copy Unix sockets. Check every root before reserving
+        # recovery state, and never unlink a potentially live endpoint.
+        for root in roots:
+            for item in ROOTS[root].rglob("*"):
+                if not item.is_symlink() and item.is_socket():
+                    raise ValueError(f"Cannot stage Unix socket {item}. Close the owning app "
+                                     "or inspect the socket before retrying.")
         outside = check({t: v for t, v in files.items() if not set(roots).intersection(t.parents)})
         if action == "dotfiles-plan":
             for root in roots:

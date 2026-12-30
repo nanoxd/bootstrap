@@ -568,9 +568,18 @@ make dotfiles-migrate
 make dotfiles-audit
 ```
 
-Migration requires the original links for `~/.config`, `~/.aws` and `~/.pi`
-and all selected links outside them. It stages copies with ditto, preserves
-local files and switches the three roots to real directories. The original
+Migration requires the original links for `~/.config` and `~/.aws`.
+Older Macs can omit `~/.pi` if it is absent. An existing `~/.pi` must
+still be the original link. Other selected links must be intact, except
+for the newer zupg and dotfile history links.
+
+Both planning and migration stop before staging
+if a source directory contains a Unix socket. Quit the owning app and retry.
+If the socket remains, confirm it is inactive before moving it to a private
+backup outside the source directories.
+
+Migration stages copies with ditto, preserves local files and switches
+the linked roots to real directories. The original
 checkout still contains private state. Keep it and `~/.bootstrap-dotfiles`
 private. Never add ignored files to Git.
 
@@ -581,7 +590,8 @@ names) and reinstates the old links. Reconcile later local edits there.
 Linked source edits remain in Git's working tree. A staging failure before
 the journal exists leaves the original links intact. Inspect and move the
 backup directory aside before retrying a restored or failed migration.
-Restore only covers the three migrated roots, not a fresh install.
+Restore covers only roots that were links before migration. A newly
+created `~/.pi` remains in place.
 
 ### Personal Mac dotfile history
 

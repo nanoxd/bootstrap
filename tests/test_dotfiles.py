@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -213,6 +214,23 @@ fi
         self.assertTrue(self.config.is_symlink())
         self.assertEqual((self.config / "settings").read_text(), "default")
         self.assertEqual((self.home / ".bootstrap-dotfiles/.config.after/settings").read_text(), "later")
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
+    def test_socket_blocks_staging_before_recovery_state_is_created(self):
+        for name in ("config", "aws", "pi"):
+            (self.repo / name).mkdir(exist_ok=True)
+            (self.home / ("." + name)).symlink_to(self.repo / name)
+        endpoint = self.repo / "pi/s"
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.bind(str(endpoint))
+            self.command("-plan", False)
+        self.command("-migrate", False)
+        self.assertTrue(endpoint.is_socket())
+        self.assertTrue(self.config.is_symlink())
+        self.assertFalse((self.home / ".bootstrap-dotfiles").exists())
+        endpoint.unlink()
+        self.command("-migrate")
+        self.assertFalse(self.config.is_symlink())
 
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
     def test_pre_pi_mac_only_seeds_an_absent_pi_directory(self):
