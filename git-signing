@@ -254,9 +254,19 @@ ensure_github_keys() {
 configure_git_signing() {
   fancy_echo "Configuring Git to sign commits with SSH ..."
 
-  git config --file="$LOCAL_GITCONFIG" gpg.format ssh
+  if [[ ${BOOTSTRAP_BACKEND:-native} == mise ]]; then
+    local resources
+    resources="$(cd "$(dirname "${BASH_SOURCE[0]}")/provisioning/resources" && pwd)"
+    [[ -f "$resources/config.signing.toml" ]] || return 1
+    [[ "$LOCAL_GITCONFIG" = /* ]] || LOCAL_GITCONFIG="$PWD/$LOCAL_GITCONFIG"
+    (cd / && env -i HOME="$HOME" PATH="$PATH" GIT_CONFIG_GLOBAL="$LOCAL_GITCONFIG" \
+      MISE_CONFIG_DIR="$resources" MISE_SYSTEM_CONFIG_DIR=/dev/null MISE_AUTO_ENV=false \
+      MISE_OFFLINE=1 mise -E signing bootstrap settings apply git --yes)
+  else
+    git config --file="$LOCAL_GITCONFIG" gpg.format ssh
+    git config --file="$LOCAL_GITCONFIG" commit.gpgsign true
+  fi
   git config --file="$LOCAL_GITCONFIG" user.signingkey "$SSH_PUBLIC_KEY"
-  git config --file="$LOCAL_GITCONFIG" commit.gpgsign true
   git config --file="$LOCAL_GITCONFIG" gpg.ssh.allowedSignersFile "$ALLOWED_SIGNERS"
 }
 
@@ -301,4 +311,4 @@ main() {
   fancy_echo "SSH commit signing is set up."
 }
 
-main "$@"
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

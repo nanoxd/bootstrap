@@ -578,3 +578,10 @@ preview the common CLI modules from the checkout with
 for Homebrew Bundle receipts (third-party taps can require online metadata
 in mise) and `make verify` for effective local tool pins and login shells.
 The legacy sim-janitor label is retained when already installed.
+
+Mac tool profiles use the upstream leostera cargo-gc release, plus the mise
+Cargo backend for cargo-update and cargo-outdated. Those two can compile on
+the first install. Homebrew retains all three for native recovery.
+Signing defaults use mise Git settings scoped to `~/.gitconfig.local`.
+The signing script supplies machine-specific paths. Shell activation stays
+in the managed dotfiles because noninteractive Fish needs shim-only mode.

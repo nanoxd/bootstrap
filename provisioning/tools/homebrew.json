@@ -1,12 +1,16 @@
 {
+  "amp": "ampcode/tap/ampcode",
   "aqua:neovim/neovim": "neovim",
+  "cargo:cargo-outdated": "cargo-outdated",
+  "cargo:cargo-update": "cargo-update",
   "delta": "git-delta",
   "github:hatoo/oha": "oha",
+  "github:leostera/cargo-gc": "leostera/cargo-gc/cargo-gc",
   "github:nanoxd/skl": "nanoxd/skl/skl",
   "github:pemistahl/grex": "grex",
   "npm:@playwright/cli": "playwright-cli",
-  "pipx:httpie": "httpie",
   "pi": "pi-coding-agent",
+  "pipx:httpie": "httpie",
   "task": "go-task",
   "tree-sitter": "tree-sitter-cli"
 }

@@ -1,0 +1,3 @@
+[bootstrap.settings.git]
+gpg.format = "ssh"
+commit.gpgsign = true

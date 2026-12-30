@@ -76,7 +76,7 @@ def split_bundle(source, group):
     manifest = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
     managed, native = [], []
     for line in source.splitlines():
-        if line.startswith(("tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'",
+        if line.startswith(("tap 'leostera/cargo-gc',", "tap 'jdx/arbitre',", "cask 'jdx/arbitre/arbitre'",
                             "tap 'nanoxd/skl',", "cask 'tuist'")):
             continue
         if line == "brew 'mas'" or line.startswith("mas '"):

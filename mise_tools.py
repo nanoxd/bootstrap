@@ -28,12 +28,12 @@ def profile_defaults(group):
 
 
 SHARED = ("portable", "gh", "ripgrep")
-MAC = (*SHARED, "macos", "shell", "tmux", "xcodes", "go", "skl")
+MAC = (*SHARED, "macos", "shell", "tmux", "xcodes", "go", "skl", "cargo")
 BASE = ("node", "bun", "opencode")
 SERVER = (*MAC, *BASE, "arbitre")
 WORKSTATION = ("java", "go", "tmux")
 MODULES = {
-    "developer": (*MAC, "node"),
+    "developer": (*MAC, "node"), "cargo": ("cargo",),
     "server": SERVER,
     "personal": (*SERVER, "tuist", "amp"),
     "omarchy-worker": (*SHARED, *BASE),
@@ -61,6 +61,8 @@ def executable(tool):
         return "http"
     if tool == "awscli":
         return "aws"
+    if tool == "cargo:cargo-update":
+        return "cargo-install-update"
     if tool == "ripgrep":
         return "rg"
     return tool.rsplit("/", 1)[-1].removeprefix("cargo:")
@@ -133,7 +135,8 @@ def install(profile, preview, directory=None):
         ensure_shims(home, data, commands(TOOLS[profile]), directory)
 
 
-COMPANIONS = {"pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
+COMPANIONS = {"cargo:cargo-update": ("cargo-install-update-config",),
+              "pipx:httpie": ("https", "httpie"), "bun": ("bunx",), "cmake": ("ccmake", "cpack", "ctest"),
               "awscli": ("aws_completer",), "go": ("gofmt",), "uv": ("uvx",),
               "python": ("python3",)}
 
