@@ -44,6 +44,9 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.splitlines()[0], "-E " + expected.split()[0] + " bootstrap " + expected)
             self.assertIn(declaration, result.stdout)
+            if expected.startswith("macos launchd-agents"):
+                self.assertIn('program = "{{env.HOME}}/.local/bin/sim-janitor"', result.stdout)
+                self.assertIn('args = ["run"]', result.stdout)
 
     def test_firewall_uses_native_only_before_mise_or_in_recovery(self):
         setup = (ROOT / "setup").read_text()
@@ -69,6 +72,7 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
             self.assertEqual(self.log.read_text().strip(), expected)
 
     def test_janitor_does_not_duplicate_existing_install(self):
+        subprocess.run([ROOT / "janitor/build.sh"], check=True)
         self.tool("launchctl", "exit 1")
         self.tool("plutil", "exit 0")
         self.tool("mise", 'echo "$@" >> "$HOME/calls"')

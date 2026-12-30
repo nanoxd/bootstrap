@@ -1,0 +1,153 @@
+namespace janitor
+
+priv extern service Posix {
+    fn start(text: [u8]) -> i64 = "janitor_start"
+    fn stamp(seconds: i64, mut buf: [u8]) -> u64 = "janitor_stamp"
+    fn alarm(seconds: u32, path: [u8], line: [u8]) -> i32 = "janitor_alarm"
+    fn setenv(name: std.ffi.CStr, value: std.ffi.CStr, overwrite: i32) -> i32 = "setenv"
+    fn unsetenv(name: std.ffi.CStr) -> i32 = "unsetenv"
+}
+
+priv struct Config {
+    state_dir: str, leases: str, pause: str, log_file: str, claims: Vec<str>,
+    xcrun: str, ps: str,
+    grace: f64, session_cap: f64,
+    list_timeout: f64, ps_timeout: f64, shutdown_timeout: f64,
+    pass_budget: f64, min_step: f64
+}
+
+priv fn seconds_setting(key: str, fallback: f64) -> f64 needs { std.sys.Env } {
+    let text = std.sys.Env.var_non_empty(key) ?? ""
+    let n = std.num.parse_f64(text.trim()) ?? fallback
+    if n.is_finite() { n } else { fallback }
+}
+
+priv fn config(home: str) -> Config needs { std.sys.Env } {
+    let state = std.sys.Env.var_non_empty("SIM_JANITOR_STATE_DIR") ?? std.path.join(home, "Library/Caches/sim-janitor")
+    let claims: Vec<str> = [std.path.join(home, ".agent-device/device-claims")]
+    if std.sys.Env.var_non_empty("AGENT_DEVICE_CLAIMS_DIR") is .Some(extra) && !claims.contains(extra) {
+        claims.push(move extra)
+    }
+    Config {
+        state_dir: state.clone(), leases: std.path.join(state, "leases"), claims: move claims,
+        pause: std.sys.Env.var_non_empty("SIM_JANITOR_PAUSE") ?? std.path.join(home, ".agents/sim-janitor.pause"),
+        log_file: std.sys.Env.var_non_empty("SIM_JANITOR_LOG") ?? std.path.join(home, "Library/Logs/sim-janitor.log"),
+        xcrun: std.sys.Env.var_non_empty("SIM_JANITOR_XCRUN") ?? "/usr/bin/xcrun",
+        ps: std.sys.Env.var_non_empty("SIM_JANITOR_PS") ?? "/bin/ps",
+        grace: seconds_setting("SIM_JANITOR_GRACE_MINUTES", 30.0) * 60.0,
+        session_cap: seconds_setting("SIM_JANITOR_SESSION_IDLE_MINUTES", 120.0) * 60.0,
+        list_timeout: seconds_setting("SIM_JANITOR_LIST_TIMEOUT", 45.0),
+        ps_timeout: seconds_setting("SIM_JANITOR_PS_TIMEOUT", 20.0),
+        shutdown_timeout: seconds_setting("SIM_JANITOR_SHUTDOWN_TIMEOUT", 90.0),
+        pass_budget: seconds_setting("SIM_JANITOR_PASS_BUDGET", 240.0),
+        min_step: seconds_setting("SIM_JANITOR_MIN_STEP", 10.0)
+    }
+}
+
+priv fn wall() -> f64 needs { std.sys.Clock } {
+    std.sys.Clock.wall().ns.to_f64() / 1e9
+}
+
+priv fn monotonic() -> f64 needs { std.sys.Clock } {
+    std.sys.Clock.now().to_f64() / 1e9
+}
+
+priv fn duration(seconds: f64) -> str {
+    let n = seconds.to_i64()
+    if n < 60 { return "${n}s" }
+    if n < 3600 { return "${n / 60}m" }
+    let minutes = n % 3600 / 60
+    let pad = if minutes < 10 { "0" } else { "" }
+    "${n / 3600}h$pad${minutes}m"
+}
+
+priv fn prefix(text: str, limit: u64) -> str {
+    if text.len() <= limit { return text.clone() }
+    let n: u64 = 0
+    for (offset, _) in text.char_indices() {
+        if n == limit { return text[0..offset].clone() }
+        n += 1
+    }
+    text.clone()
+}
+
+priv fn modified(path: str) -> f64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?
+    info.modified.ns.to_f64() / 1e9
+}
+
+priv fn paused(c: Config) -> bool needs { std.sys.Fs } {
+    // If a pause file cannot be checked, do not risk a shutdown.
+    std.sys.Fs.exists(c.pause) ?? true
+}
+
+priv fn log_line(at: f64, message: str) -> str needs { Posix, std.sys.Process } {
+    let buf: Vec<u8> = Vec.filled(48, 0)
+    let n = Posix.stamp(at.to_i64(), mut buf)
+    let stamp = std.text.from_utf8_lossy(buf[0..n])
+    "$stamp [${std.sys.Process.pid()}] $message\n"
+}
+
+priv fn append_log(path: str, line: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+    if (try std.sys.Fs.stat(path)) is .Ok(info) && info.len > 1048576 {
+        std.sys.Fs.rename(path, "$path.1")?
+    }
+    let fd = std.sys.Fs.open(path, .Append)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, line)?
+}
+
+priv fn log(c: Config, message: str) needs { Posix, std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let line = log_line(wall(), message)
+    if (try append_log(c.log_file, line)).is_err() {
+        std.sys.Stdio.eprintln(line.trim_end())
+    }
+}
+
+priv struct Unavailable { detail: str }
+
+// spawn_io lets a timeout target only the spawned process. A budgeted
+// Process.run_status would send SIGKILL to the entire process group.
+priv fn capture(cmd: std.sys.Command) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true
+    })?
+    std.sys.IoChild.close(move child)?
+}
+
+priv fn call(program: str, args: Vec<str>, limit: f64, deadline: f64) -> str
+    needs { std.sys.Process, std.sys.Clock } fails { Unavailable } {
+    let timeout = std.f64.min(limit, deadline - monotonic())
+    let name = "$program ${std.text.join(args.slice(0, std.num.min(3, args.len())), " ")}"
+    if timeout <= 0.0 { fail Unavailable { detail: "$name skipped: no time left in the pass" } }
+    let cmd = std.sys.command(program)
+    cmd.args = args.clone()
+    // Zero disables Blood's timeout. Even the last fraction of a tick must be bounded.
+    cmd.timeout_ns = std.num.max(1, (timeout * 1e9).to_u64())
+    let out = capture(cmd) catch {
+        e => {
+            if e.kind is .TimedOut {
+                fail Unavailable { detail: "$name timed out after ${std.text.fmt_f64_fixed_ties_even(timeout, 0)}s" }
+            }
+            fail Unavailable { detail: "$program: ${e.kind.message()}" }
+        }
+    }
+    let code = match out.status {
+        .Code(n) => n.to_i64(),
+        .Signal(n) => -n.to_i64(),
+        .Unknown => -1
+    }
+    if code != 0 {
+        let detail = if out.stderr.is_empty() { out.stdout.trim() } else { out.stderr.trim() }
+        let lines = detail.lines()
+        let extra = if lines.is_empty() { "" } else { ": ${prefix(lines[lines.len() - 1], 200)}" }
+        fail Unavailable { detail: "$name exited $code$extra" }
+    }
+    out.stdout
+}
+
+test "diagnostic truncation counts Unicode scalars without splitting a multibyte name" {
+    assert prefix("⏰ Café 🌒.app", 8) == "⏰ Café 🌒"
+    assert prefix("Été", 3) == "Été"
+}

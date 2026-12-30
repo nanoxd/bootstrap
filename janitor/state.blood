@@ -1,0 +1,91 @@
+namespace janitor
+
+@derive(std.Json, Copy)
+priv struct Attempt { last: f64, failures: u64 }
+
+@derive(std.Json)
+priv struct State {
+    since: Map<str, f64> = Map.new(),
+    attempts: Map<str, Attempt> = Map.new(),
+    unchecked: Map<str, f64> = Map.new()
+}
+
+priv fn state_from(text: str) -> State {
+    let input = std.json.Cursor.new(text)
+    let .Some(root) = input.next_doc() ?? .None else { return State {} }
+    if !input.at_end() { return State {} }
+    // A bad table must not erase the other two. Older caches may omit
+    // unchecked, which tracks failed final checks separately from shutdowns.
+    let state = State {}
+    if (try root.field("since")) is .Ok(field) {
+        state.since = field.decode<Map<str, f64>>() ?? Map.new()
+    }
+    if (try root.field("attempts")) is .Ok(field) {
+        state.attempts = field.decode<Map<str, Attempt>>() ?? Map.new()
+    }
+    if (try root.field("unchecked")) is .Ok(field) {
+        state.unchecked = field.decode<Map<str, f64>>() ?? Map.new()
+    }
+    state
+}
+
+priv fn load_state(c: Config) -> State needs { std.sys.Fs } {
+    let path = std.path.join(c.state_dir, "state.json")
+    let .Ok(data) = try std.sys.Fs.read_regular_bounded(path, 16777216) else { return State {} }
+    state_from(data.to_str() ?? "")
+}
+
+priv fn save_state(c: Config, state: State)
+    needs { Posix, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let path = std.path.join(c.state_dir, "state.json")
+    std.sys.Fs.write_atomic(path, "${std.json.encode(state)}\n") catch {
+        error => log(c, "could not save state: $path: ${error.kind.message()}")
+    }
+}
+
+priv fn forget_table<T>(mut table: Map<str, T>, listed: Vec<str>, booted: std.Set<str>) {
+    for key in table.keys_view().to_vec() {
+        let .Ok(parts) = try std.text.split_once(key, ":") else { continue }
+        if listed.contains(parts.before) && !booted.contains(key) { let _ = table.remove(key) }
+    }
+}
+
+priv fn forget(mut state: State, listed: Vec<str>, booted: std.Set<str>) {
+    forget_table(mut state.since, listed, booted)
+    forget_table(mut state.attempts, listed, booted)
+    forget_table(mut state.unchecked, listed, booted)
+}
+
+priv fn backoff(entry: Attempt, now: f64) -> f64 {
+    // Saturate before computing the delay, even on implausible cached counts.
+    if entry.failures < 2 { return 0.0 }
+    let delay = match entry.failures {
+        2 => 600.0,
+        3 => 1200.0,
+        4 => 2400.0,
+        _ => 3600.0
+    }
+    std.f64.max(0.0, entry.last + delay - now)
+}
+
+test "corrupt counters leave previous idle clocks intact, and a torn document restarts them" {
+    let state = state_from(r#"{"since":{"default:a":10},"attempts":{"default:a":{"last":1}}}"#)
+    assert state.attempts.is_empty() && state.since.lookup("default:a") == .Some(10.0)
+    assert state_from(r#"{"since":{"default:a":10},"attempts":{"#).since.is_empty()
+}
+
+test "unlisted testing set keeps its idle clocks, failed shutdowns and unfinished checks" {
+    let state = state_from(r#"{"since":{"testing:a":11,"default:b":12},"attempts":{"testing:a":{"last":17.5,"failures":3}},"unchecked":{"testing:a":15}}"#)
+    forget(mut state, ["default"], std.Set.new())
+    assert !state.since.contains("default:b") && state.since.lookup("testing:a") == .Some(11.0)
+    assert state.unchecked.lookup("testing:a") == .Some(15.0)
+    assert state.attempts.get("testing:a")?.failures == 3
+}
+
+test "only repeated failures wait and the delay tops out at an hour" {
+    assert backoff(Attempt { last: 2.0, failures: 1 }, 2.0) == 0.0
+    assert backoff(Attempt { last: 0.0, failures: 2 }, 299.0) == 301.0
+    assert backoff(Attempt { last: 0.0, failures: 3 }, 0.0) == 1200.0
+    assert backoff(Attempt { last: 0.0, failures: 4 }, 0.0) == 2400.0
+    assert backoff(Attempt { last: 0.0, failures: std.u64.MAX }, 0.0) == 3600.0
+}

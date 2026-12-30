@@ -80,6 +80,42 @@ esac''')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Missing: yt-dlp", result.stdout)
 
+    def test_offline_janitor_audit_distinguishes_executable_and_agent_upgrades(self):
+        binary = self.home / ".local/bin/sim-janitor"
+        self.tool(".local/bin/sim-janitor", "echo called > forbidden")
+        agents = self.home / "Library/LaunchAgents"
+        agents.mkdir(parents=True)
+        legacy = agents / "dev.nanoxd.sim-janitor.plist"
+        managed = agents / "dev.mise.sim-janitor.plist"
+        job = dict(Label=legacy.stem, ProgramArguments=[str(binary), "run"],
+                   StartInterval=300, RunAtLoad=True)
+
+        def missing():
+            result = self.audit()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((self.home / "forbidden").exists())
+            return {line.strip() for line in result.stdout.splitlines() if "Missing: sim-janitor" in line}
+
+        legacy.write_bytes(plistlib.dumps(job))
+        self.assertEqual(missing(), {"Missing: sim-janitor"})
+        binary.write_bytes(b"\xcf\xfa\xed\xfe" + bytes(64))
+        self.assertEqual(missing(), set())
+        legacy.unlink()
+        job["Label"] = managed.stem
+        managed.write_bytes(plistlib.dumps(job, fmt=plistlib.FMT_BINARY))
+        self.assertEqual(missing(), set())
+        drift = {"Missing: sim-janitor LaunchAgent"}
+        legacy.touch()
+        self.assertEqual(missing(), drift)
+        legacy.unlink()
+        for field, value in (("ProgramArguments", ["/usr/bin/python3", str(binary), "run"]),
+                             ("StartInterval", 60), ("RunAtLoad", False), ("Label", "old")):
+            with self.subTest(field=field):
+                managed.write_bytes(plistlib.dumps(dict(job, **{field: value})))
+                self.assertEqual(missing(), drift)
+        managed.write_bytes(b"<?xml version='1.0'?><plist>")
+        self.assertEqual(missing(), drift)
+
     def test_desktop_drift_is_read_only(self):
         self.tool("sudo", 'echo called > forbidden')
         result = self.audit()

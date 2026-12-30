@@ -1,0 +1,238 @@
+namespace janitor
+
+priv struct Candidate {
+    device: Device, key: str, ids: Vec<str>, idle: f64, failed_at: f64
+}
+
+@derive(Copy)
+priv enum Result { Shut, Failed, Kept, Gone, Paused, Unchecked }
+
+priv struct Counts {
+    shut: u64 = 0, failed: u64 = 0, waiting: u64 = 0, stopped: str = ""
+}
+
+// Tie both kinds of unsuccessful visit to the same queue. Otherwise a slow
+// final listing can starve a device that once failed to shut down.
+priv fn earlier(a: Candidate, b: Candidate) -> Ordering {
+    if a.failed_at < b.failed_at { return .Less }
+    if a.failed_at > b.failed_at { return .Greater }
+    if a.idle > b.idle { return .Less }
+    if a.idle < b.idle { return .Greater }
+    std.text.cmp(a.key, b.key)
+}
+
+priv fn shutdown_one(c: Config, rx: Patterns, item: Candidate, mut since: Map<str, f64>, deadline: f64) -> Result
+    needs { Posix, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let d = item.device
+    let name = label(d)
+    let handles = exclusive(c, item.ids) catch {
+        Busy { udid } => {
+            since.insert(item.key.clone(), wall())
+            log(c, "kept $name: an owner arrived (lease on $udid)")
+            return .Kept
+        },
+        std.sys.IoError { kind, path } => {
+            log(c, "kept $name this pass: cannot lock its lease file: $path: ${kind.message()}")
+            return .Unchecked
+        }
+    }
+    defer unlock(move handles)
+
+    // Re-list under all locks. Never act if a renamed clone now has a
+    // different set of potential sources, even if none currently looks busy.
+    let fresh = inventory(c, d.device_set == "testing", deadline)
+    if !fresh.listed.contains(d.device_set) {
+        log(c, "kept $name this pass: cannot list devices (${fresh.problem})")
+        return .Unchecked
+    }
+    let current = for device in fresh.devices {
+        if device.booted && device_key(device) == item.key { break device.clone() }
+    } else { return .Gone }
+    let peers = related(current, fresh.devices, rx.clone_name)
+    if lease_ids(peers) != item.ids {
+        log(c, "kept $name this pass: its source devices changed during the check")
+        return .Unchecked
+    }
+    let e = look(c, rx, deadline)
+    if !e.problem.is_empty() {
+        log(c, "kept $name this pass: ${e.problem}")
+        return .Unchecked
+    }
+    if !e.ps.booted.contains(d.udid) {
+        log(c, "left $name alone: its launchd_sim exited during the check")
+        return .Gone
+    }
+    let v = judge(c, current, peers, e, true, wall(), mut since)
+    if !v.eligible {
+        if !v.owners.found.is_empty() {
+            log(c, "kept $name: an owner arrived (${prefix(v.owners.found[0], 120)})")
+        } else {
+            log(c, "kept $name: idle only ${duration(v.idle)} now")
+        }
+        record(handles, "kept")
+        return .Kept
+    }
+    if paused(c) {
+        log(c, "paused: ${c.pause} appeared, $name left booted")
+        return .Paused
+    }
+    let args = simctl(d.device_set, ["shutdown", d.udid.clone()])
+    let _ = call(c.xcrun, args, c.shutdown_timeout, deadline) catch {
+        error => {
+            log(c, "could not shut down $name: ${error.detail}")
+            record(handles, "failed", error.detail)
+            return .Failed
+        }
+    }
+    let _ = since.remove(item.key)
+    log(c, "shut down $name after ${duration(v.idle)} idle")
+    record(handles, "shut down")
+    .Shut
+}
+
+priv fn shutdown_queue(c: Config, rx: Patterns, move candidates: Vec<Candidate>, mut state: State, deadline: f64) -> Counts
+    needs { Posix, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let counts = Counts {}
+    let now = wall()
+    candidates.sort_by(earlier)
+    for index in 0..candidates.len() {
+        let item = candidates[index]
+        let key = item.key
+        let left = candidates.len() - index
+        if paused(c) {
+            log(c, "paused: ${c.pause} appeared, $left device(s) left booted")
+            counts.waiting += left
+            counts.stopped = "paused"
+            break
+        }
+        let previous = state.attempts.lookup(key) ?? Attempt { last: 0.0, failures: 0 }
+        let wait = backoff(previous, now)
+        if wait > 0.0 {
+            counts.waiting += 1
+            log(c, "${label(item.device)} failed to shut down ${previous.failures} times in a row, next try in ${duration(wait)}")
+            continue
+        }
+        if deadline - monotonic() < c.min_step {
+            log(c, "pass budget spent, $left device(s) wait for the next pass")
+            counts.waiting += left
+            counts.stopped = "budget spent"
+            break
+        }
+        let result = shutdown_one(c, rx, item, mut state.since, deadline)
+        if result is .Unchecked { state.unchecked.insert(key.clone(), wall()) }
+        else { let _ = state.unchecked.remove(key) }
+        match result {
+            .Shut => {
+                counts.shut += 1
+                let _ = state.attempts.remove(key)
+            },
+            .Failed => {
+                counts.failed += 1
+                let failures = std.num.min(previous.failures, std.u64.MAX - 1) + 1
+                state.attempts.insert(key.clone(), Attempt { last: wall(), failures })
+            },
+            .Gone => { let _ = state.attempts.remove(key) },
+            .Paused => {
+                counts.waiting += left
+                counts.stopped = "paused"
+                break
+            },
+            .Unchecked => { counts.waiting += 1 },
+            .Kept => {}
+        }
+        // A hard stop on the next device must retain this device's outcome.
+        save_state(c, state)
+    }
+    counts
+}
+
+priv fn run_pass(c: Config, rx: Patterns, dry: bool, tag: str) -> u8
+    needs { Posix, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let began = monotonic()
+    let deadline = began + c.pass_budget
+    let listed = inventory(c, true, deadline)
+    if !listed.problem.is_empty() { log(c, "$tag${listed.problem}") }
+    if !listed.listed.contains("default") {
+        log(c, "${tag}pass done: simctl could not list devices, nothing judged")
+        return 1
+    }
+    let state = load_state(c)
+    let e = look(c, rx, deadline)
+    if !e.problem.is_empty() { log(c, "$tag${e.problem}; keeping every device this pass") }
+    let now = wall()
+    let busy: u64 = 0
+    let booted: std.Set<str> = std.Set.new()
+    let queue: Vec<Candidate> = []
+    for d in listed.devices {
+        if !d.booted { continue }
+        let key = device_key(d)
+        let _ = booted.insert(key.clone())
+        let peers = related(d, listed.devices, rx.clone_name)
+        let v = judge(c, d, peers, e, false, now, mut state.since)
+        if !v.owners.found.is_empty() { busy += 1 }
+        if !v.eligible { continue }
+        let entry = state.attempts.lookup(key) ?? Attempt { last: 0.0, failures: 0 }
+        if dry {
+            let wait = backoff(entry, now)
+            let extra = if wait > 0.0 { ", after a back-off of ${duration(wait)}" } else { "" }
+            log(c, "${tag}would shut down ${label(d)}, idle ${duration(v.idle)}$extra")
+        }
+        let failed_at = std.f64.max(entry.last, state.unchecked.lookup(key) ?? 0.0)
+        queue.push(Candidate { device: d.clone(), key: move key, ids: lease_ids(peers), idle: v.idle, failed_at })
+    }
+    let total = queue.len()
+    let counts = Counts {}
+    if !dry {
+        forget(mut state, listed.listed, booted)
+        counts = shutdown_queue(c, rx, move queue, mut state, deadline)
+        save_state(c, state)
+    }
+    let extra = if listed.listed.contains("testing") { "" } else { ", testing set unlisted" }
+    if !counts.stopped.is_empty() { extra.push(", stopped: ${counts.stopped}") }
+    let elapsed = std.text.fmt_f64_fixed_ties_even(monotonic() - began, 1)
+    let summary = "${tag}pass done: ${booted.len()} booted, $busy in use, $total past their grace, "
+    summary.push("${counts.shut} shut down, ${counts.failed} failed, ${counts.waiting} waiting$extra; took ${elapsed}s")
+    log(c, summary)
+    if counts.failed > 0 { 1 } else { 0 }
+}
+
+priv fn instance_lock(c: Config, path: str) -> std.os.Fd needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(c.state_dir)?
+    let fd = open_lock(path)?
+    errdefer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.lock(fd, .ExclusiveNonBlocking)?
+    lock_record(fd, "${std.sys.Process.pid()}")?
+    move fd
+}
+
+priv fn command_run(c: Config, rx: Patterns, dry: bool) -> u8
+    needs { Posix, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let tag = if dry { "[dry-run] " } else { "" }
+    if paused(c) {
+        log(c, "${tag}paused: ${c.pause} exists, doing nothing")
+        return 0
+    }
+    let path = std.path.join(c.state_dir, "janitor.lock")
+    let lock = instance_lock(c, path) catch {
+        e => {
+            if e.kind is .WouldBlock {
+                let holder = (std.sys.Fs.read_text(path) ?? "").trim()
+                let pid = if holder.is_empty() { "?" } else { move holder }
+                log(c, "${tag}another pass is running (pid $pid), exiting")
+                return 0
+            }
+            log(c, "${tag}cannot take the single-instance lock: $path: ${e.kind.message()}")
+            return 1
+        }
+    }
+    defer std.sys.Fs.close_quiet(move lock)
+    let seconds = std.num.max(1, (c.pass_budget + c.shutdown_timeout + 30.0).to_u32())
+    let line = log_line(wall() + seconds.to_f64(), "${tag}pass hit its hard deadline and stopped")
+    if Posix.alarm(seconds, c.log_file, line) != 0 {
+        log(c, "${tag}cannot set hard deadline, doing nothing")
+        return 1
+    }
+    let rc = run_pass(c, rx, dry, tag)
+    let _ = Posix.alarm(0, "", "")
+    rc
+}

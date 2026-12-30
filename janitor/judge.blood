@@ -1,0 +1,147 @@
+namespace janitor
+
+priv struct Verdict {
+    owners: Owners, activity: Option<Activity>,
+    idle: f64, grace: f64, eligible: bool
+}
+
+priv fn owners_of(c: Config, e: Evidence, d: Device, peers: Vec<Peer>, held: bool, now: f64) -> Owners
+    needs { std.sys.Fs } {
+    let all = Owners {}
+    for peer in peers {
+        let owners = Owners {}
+        let path = lease_path(c, peer.udid)
+        if !held && lease_held(path) { owners.found.push("lease $path") }
+        process_owners(e.ps, peer, mut owners)
+        claim_owners(e, peer.udid, now, c.session_cap, mut owners)
+        let suffix = if peer.udid == d.udid { "" } else { " (via source ${peer.udid})" }
+        for owner in owners.found { all.found.push("$owner$suffix") }
+        for note in owners.notes { all.notes.push("$note$suffix") }
+    }
+    all
+}
+
+priv fn judge(c: Config, d: Device, peers: Vec<Peer>, e: Evidence, held: bool, now: f64,
+              mut since: Map<str, f64>) -> Verdict needs { std.sys.Fs } {
+    let key = device_key(d)
+    let valid = e.problem.is_empty()
+    let owners = if valid { owners_of(c, e, d, peers, held, now) } else { Owners {} }
+    let busy = !owners.found.is_empty()
+    let activity: Option<Activity> = if valid { e.ps.activity.lookup(d.udid) } else { .None }
+    let boot = e.ps.booted.lookup(d.udid) ?? 0.0
+    let release = if d.device_set == "default" && boot > 0.0 {
+        modified(marker_path(c, d.udid)) ?? 0.0
+    } else { 0.0 }
+    let quick = release > boot && release <= now
+    // A previously unseen device gets a full grace period. A successful
+    // opt-in lease can establish an earlier last use on this same boot.
+    let used = since.lookup(key) ?? (if quick { release } else { now })
+    if busy { used = now }
+    if activity is .Some(app) && app.at > used { used = std.f64.min(now, app.at) }
+    let grace = c.grace
+    if quick && !busy && release >= used {
+        used = release
+        grace = std.f64.min(grace, 120.0)
+    }
+    since.insert(move key, used)
+    let idle = std.f64.max(0.0, now - std.f64.max(used, boot))
+    Verdict { owners: move owners, activity: move activity, idle, grace, eligible: valid && !busy && idle >= grace }
+}
+
+priv fn describe(c: Config, d: Device, e: Evidence, v: Verdict, attempts: Map<str, Attempt>,
+                 now: f64, pause: bool) -> str {
+    let line = "${label(d)} ${d.runtime}"
+    if e.ps.booted.lookup(d.udid) is .Some(boot) { line.push(", up ${duration(now - boot)}") }
+    line.push("\n")
+    if v.owners.found.is_empty() { line.push("    owners: none found\n") }
+    for owner in v.owners.found { line.push("    owner: $owner\n") }
+    for note in v.owners.notes { line.push("    not an owner: $note\n") }
+    if v.activity is .Some(app) {
+        let ago = duration(std.f64.max(0.0, now - app.at))
+        line.push("    last app or test start: $ago ago, process ${app.pid}: ${app.command}\n")
+    }
+    if v.grace < c.grace { line.push("    quick release, grace ${duration(v.grace)}\n") }
+    line.push("    idle ${duration(v.idle)} -> ")
+    if !e.problem.is_empty() {
+        line.push("keep: cannot judge (${e.problem})")
+    } else if !v.owners.found.is_empty() {
+        line.push("keep: in use")
+    } else if v.eligible {
+        line.push(if pause { "shut down (once unpaused)" } else { "shut down" })
+    } else {
+        line.push("keep: shut down in ${duration(v.grace - v.idle)} if still idle")
+    }
+    if attempts.lookup(device_key(d)) is .Some(entry) {
+        let wait = backoff(entry, now)
+        line.push("; ${entry.failures} failed shutdown(s) in a row")
+        if wait > 0.0 { line.push(", next try in ${duration(wait)}") }
+    }
+    line.push("\n")
+    line
+}
+
+priv fn command_status(c: Config, rx: Patterns) -> u8
+    needs { Posix, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    // Status has per-command timeouts but no pass-wide budget or instance lock.
+    let listed = inventory(c, true, std.f64.MAX)
+    if !listed.problem.is_empty() { std.sys.Stdio.write_out("warning: ${listed.problem}\n")? }
+    if !listed.listed.contains("default") {
+        std.sys.Stdio.write_out("simctl could not list devices\n")?
+        return 1
+    }
+    let state = load_state(c)
+    let e = look(c, rx, std.f64.MAX)
+    if !e.problem.is_empty() { std.sys.Stdio.write_out("warning: ${e.problem}\n")? }
+    let pause = paused(c)
+    let extra = if pause { "; PAUSED by ${c.pause}" } else { "" }
+    std.sys.Stdio.write_out("grace ${duration(c.grace)}; agent-device session cap ${duration(c.session_cap)}; log ${c.log_file}; leases ${c.leases}$extra\n")?
+    let now = wall()
+    let any = false
+    for d in listed.devices {
+        if !d.booted { continue }
+        any = true
+        let peers = related(d, listed.devices, rx.clone_name)
+        let v = judge(c, d, peers, e, false, now, mut state.since)
+        std.sys.Stdio.write_out(describe(c, d, e, v, state.attempts, now, pause))?
+    }
+    if !any { std.sys.Stdio.write_out("no booted devices\n")? }
+    0
+}
+
+test "grace expires at the exact boundary and a later boot resets it" {
+    provide { std.sys.Env.Empty, std.sys.MemFs() } {
+        let c = config("/test")
+        let d = Device { udid: "D", name: "Phone", device_set: "default", runtime: "iOS", booted: true }
+        let e = Evidence {}
+        let since: Map<str, f64> = Map.new()
+        e.ps.booted.insert("D", 20.0)
+        assert !judge(c, d, [], e, false, 100.0, mut since).eligible
+        assert !judge(c, d, [], e, false, 1899.99, mut since).eligible
+        assert judge(c, d, [], e, false, 1900.0, mut since).eligible
+        e.ps.booted.insert("D", 1899.0)
+        assert !judge(c, d, [], e, false, 1900.0, mut since).eligible
+        assert judge(c, d, [], e, false, 3699.0, mut since).eligible
+    }
+}
+
+test "a successful opt-in lease shortens this boot until any later owner" {
+    provide { std.sys.Env.Empty, std.sys.MemFs() } {
+        let c = config("/test")
+        let d = Device { udid: "D", name: "Phone", device_set: "default", runtime: "iOS", booted: true }
+        let peers: Vec<Peer> = [Peer { udid: "D", name: "Phone" }]
+        let e = Evidence {}
+        let since: Map<str, f64> = Map.new()
+        e.ps.booted.insert("D", 20.0)
+        std.sys.Fs.make_dir_all(c.leases)?
+        let file = marker_path(c, "D")
+        std.sys.write_text(file, "")?
+        std.sys.Fs.set_times(file, .Omit, .At(std.time.Timestamp { ns: 100000000000 }))?
+        assert !judge(c, d, peers, e, true, 219.99, mut since).eligible
+        assert judge(c, d, peers, e, true, 220.0, mut since).eligible
+        e.claims.push(.Partial { file: "pending", text: "D", fresh: true })
+        assert !judge(c, d, peers, e, true, 221.0, mut since).eligible
+        e.claims.clear()
+        assert !judge(c, d, peers, e, true, 341.0, mut since).eligible
+        assert judge(c, d, peers, e, true, 2021.0, mut since).eligible
+    }
+}

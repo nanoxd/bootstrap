@@ -1,26 +1,24 @@
 #!/bin/bash
+# Install a standalone sim-janitor or remove it and its LaunchAgent. A branch
+# switch, compiler update or removed worktree cannot change what launchd runs.
+# SIM_JANITOR_LOAD=0 writes files only, including upgrades of either old label.
+set -euo pipefail
 
-# Installs or removes the sim-janitor LaunchAgent. Safe to rerun.
-#
-#   ./sim-janitor-install            copy sim-janitor to ~/.local/bin and load the agent
-#   ./sim-janitor-install uninstall  unload the agent and remove both
-#
-# The agent runs an installed copy rather than this checkout, so switching
-# branches or removing a worktree never changes what launchd runs. Rerun this
-# to pick up a new version. SIM_JANITOR_LOAD=0 writes the files without
-# touching launchd.
-
-set -e
-
-label="dev.nanoxd.sim-janitor"
-bootstrap_dir="$(cd "$(dirname "$0")" && pwd)"
+label=dev.nanoxd.sim-janitor
+bootstrap_dir="$(cd -P "$(dirname "$0")" && pwd)"
 bin_dir="${SIM_JANITOR_BIN_DIR:-$HOME/.local/bin}"
 agents_dir="${SIM_JANITOR_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
 load="${SIM_JANITOR_LOAD:-1}"
 bin="$bin_dir/sim-janitor"
 plist="$agents_dir/$label.plist"
-domain="gui/$(id -u)"
+uid="$(id -u)"
+domain="gui/$uid"
 managed="$agents_dir/dev.mise.sim-janitor.plist"
+
+case "${1:-install}" in
+  install|uninstall) ;;
+  *) printf 'usage: %s [install|uninstall]\n' "$0" >&2; exit 64 ;;
+esac
 
 # Keep the installed label until an explicit uninstall. Never run both.
 if [ -e "$managed" ] && [ -e "$plist" ]; then
@@ -30,76 +28,169 @@ fi
 if [ -e "$managed" ] || { [ "${BOOTSTRAP_BACKEND:-native}" = mise ] &&
     [ ! -e "$plist" ] && [ "$load" = 1 ] &&
     [ "$bin_dir" = "$HOME/.local/bin" ] && [ "$agents_dir" = "$HOME/Library/LaunchAgents" ]; }; then
-  label="dev.mise.sim-janitor"
+  label=dev.mise.sim-janitor
   plist="$managed"
 fi
 
+if [ "$load" = 1 ] && ! command -v launchctl >/dev/null; then
+  echo 'Cannot manage the sim-janitor LaunchAgent without launchctl.' >&2
+  exit 1
+fi
+
 loaded() {
-  launchctl print "$domain/$label" >/dev/null 2>&1
+  # mise uses the user domain on Macs without a desktop login.
+  local candidate
+  for candidate in "gui/$uid" "user/$uid"; do
+    if launchctl print "$candidate/${1:-$label}" >/dev/null 2>&1; then
+      domain="$candidate"
+      return 0
+    fi
+  done
+  return 1
 }
 
 unload() {
-  if [ "$load" = 1 ] && loaded; then
-    printf 'Unloading %s ...\n' "$label"
-    launchctl bootout "$domain/$label" 2>/dev/null || launchctl bootout "$domain" "$plist" || true
-  fi
+  printf 'Unloading %s ...\n' "$label"
+  launchctl bootout "$domain/$label" 2>/dev/null || launchctl bootout "$domain" "$plist"
 }
 
-case "${1:-install}" in
-  install)
-    if [ "$load" = 1 ]; then
-      other=dev.mise.sim-janitor
-      [ "$label" != dev.mise.sim-janitor ] || other=dev.nanoxd.sim-janitor
-      if launchctl print "$domain/$other" >/dev/null 2>&1; then
-        echo "Other janitor still loaded. Uninstall it before changing labels." >&2
-        exit 1
-      fi
-    fi
-    mkdir -p "$bin_dir" "$agents_dir" "$HOME/Library/Logs"
-    changed=0
+if [ "${1:-install}" = uninstall ]; then
+  if [ "$load" = 1 ] && loaded; then unload; fi
+  rm -f "$plist" "$bin"
+  printf 'Removed %s. Its log and state stay in ~/Library/Logs and ~/Library/Caches/sim-janitor.\n' "$label"
+  exit 0
+fi
 
-    if ! cmp -s "$bootstrap_dir/sim-janitor" "$bin"; then
-      printf 'Installing %s ...\n' "$bin"
-      install -m 755 "$bootstrap_dir/sim-janitor" "$bin"
-      changed=1
+use_mise=0
+if [ "$load" = 1 ]; then
+  other=dev.mise.sim-janitor
+  if [ "$label" = dev.mise.sim-janitor ]; then
+    other=dev.nanoxd.sim-janitor
+    if [ "$bin_dir" != "$HOME/.local/bin" ] || [ "$agents_dir" != "$HOME/Library/LaunchAgents" ]; then
+      echo 'The mise agent requires the default binary and LaunchAgents directories.' >&2
+      exit 1
     fi
+    use_mise=1
+  fi
+  if loaded "$other"; then
+    echo "Other janitor still loaded. Uninstall it before changing labels." >&2
+    exit 1
+  fi
+  if [ "$use_mise" = 1 ] && ! command -v mise >/dev/null; then
+    echo "Cannot update $label without mise. The current installation is unchanged." >&2
+    exit 1
+  fi
+fi
 
-    if [ "$label" = dev.mise.sim-janitor ]; then
-      if [ "$load" = 1 ]; then
-        "$bootstrap_dir/mise-bootstrap" macos launchd-agents apply --yes
-      fi
-      exit 0
-    fi
-
-    rendered="$(mktemp "${TMPDIR:-/tmp}/sim-janitor-plist.XXXXXX")"
-    trap 'rm -f "$rendered"' EXIT
-    sed -e "s|@BIN@|$bin|g" -e "s|@HOME@|$HOME|g" \
-      "$bootstrap_dir/launchd/$label.plist" > "$rendered"
-    plutil -lint "$rendered" >/dev/null
-    if ! cmp -s "$rendered" "$plist"; then
-      printf 'Writing %s ...\n' "$plist"
-      install -m 644 "$rendered" "$plist"
-      changed=1
-    fi
-
-    if [ "$load" != 1 ]; then
-      printf 'Skipping launchctl (SIM_JANITOR_LOAD=%s).\n' "$load"
-    elif [ "$changed" = 1 ] || ! loaded; then
-      unload
-      printf 'Loading %s ...\n' "$label"
-      launchctl enable "$domain/$label"
-      launchctl bootstrap "$domain" "$plist"
-    else
-      printf '%s is installed and loaded.\n' "$label"
-    fi
-    ;;
-  uninstall)
-    unload
-    rm -f "$plist" "$bin"
-    printf 'Removed %s. Its log and state stay in ~/Library/Logs and ~/Library/Caches/sim-janitor.\n' "$label"
-    ;;
-  *)
-    printf 'usage: %s [install|uninstall]\n' "$0" >&2
-    exit 64
-    ;;
+# Finish compiling and validating before changing any installed file or job.
+source_bin="${SIM_JANITOR_PREBUILT:-}"
+if [ -z "$source_bin" ]; then
+  "$bootstrap_dir/janitor/build.sh"
+  source_bin="$bootstrap_dir/.build/sim-janitor"
+fi
+if [ ! -f "$source_bin" ] || [ ! -x "$source_bin" ]; then
+  echo "Missing executable sim-janitor at $source_bin." >&2
+  exit 1
+fi
+case "$(file -b "$source_bin")" in
+  Mach-O*executable*|ELF*executable*) ;;
+  *) echo 'Expected a native sim-janitor binary.' >&2; exit 1 ;;
 esac
+if ! "$source_bin" --help | grep -q '^usage: sim-janitor '; then
+  echo 'Could not run the native sim-janitor.' >&2
+  exit 1
+fi
+for target in "$bin" "$plist"; do
+  if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
+    echo "Refusing to replace $target. Expected a regular file." >&2
+    exit 1
+  fi
+done
+
+# Each rename stays on its destination filesystem. Keep the previous pair
+# until the selected manager has accepted the new command.
+mkdir -p "$bin_dir" "$agents_dir" "$HOME/Library/Logs"
+stage="$(mktemp -d "$bin_dir/.sim-janitor.XXXXXXXX")"
+agent_stage=
+restore=0
+previous_domain=
+finish_install() {
+  local rc=$?
+  if [ "$restore" = 1 ]; then
+    echo 'Janitor installation failed. Restoring the previous files.' >&2
+    if [ "$load" = 1 ] && loaded; then
+      if [ "$changed" = 0 ] && cmp -s "$agent_stage/old" "$plist"; then
+        # The manager failed before changing a previously loaded job.
+        previous_domain=
+      else
+        unload || echo "Could not unload $label during rollback." >&2
+      fi
+    fi
+    if [ -f "$stage/old" ]; then mv -f "$stage/old" "$bin"; else rm -f "$bin"; fi
+    if [ -f "$agent_stage/old" ]; then mv -f "$agent_stage/old" "$plist"; else rm -f "$plist"; fi
+    if [ -n "$previous_domain" ]; then
+      launchctl bootstrap "$previous_domain" "$plist" || echo "Could not reload $label after rollback." >&2
+    fi
+  fi
+  rm -f "$stage/new" "$stage/old"
+  rmdir "$stage"
+  if [ -n "$agent_stage" ]; then
+    rm -f "$agent_stage/new.plist" "$agent_stage/old"
+    rmdir "$agent_stage"
+  fi
+  exit "$rc"
+}
+trap finish_install EXIT
+agent_stage="$(mktemp -d "$agents_dir/.sim-janitor.XXXXXXXX")"
+
+# Escape paths once for XML text, then for sed's replacement syntax.
+plist_path() {
+  printf '%s' "$1" | sed -e 's/&/\&amp;/g;s/</\&lt;/g;s/>/\&gt;/g' -e 's/[\\&|]/\\&/g'
+}
+
+if [ ! -x "$bin" ] || ! cmp -s "$source_bin" "$bin"; then
+  install -m 755 "$source_bin" "$stage/new"
+fi
+if [ "$use_mise" = 0 ]; then
+  sed -e "s|@LABEL@|$label|g" -e "s|@BIN@|$(plist_path "$bin")|g" -e "s|@HOME@|$(plist_path "$HOME")|g" \
+    "$bootstrap_dir/launchd/dev.nanoxd.sim-janitor.plist" > "$agent_stage/new.plist"
+  plutil -lint "$agent_stage/new.plist" >/dev/null
+  if cmp -s "$agent_stage/new.plist" "$plist"; then rm -f "$agent_stage/new.plist"; fi
+fi
+
+changed=0
+if [ -f "$stage/new" ] || [ -f "$agent_stage/new.plist" ]; then
+  changed=1
+fi
+# A managed apply can update just the plist, even on a binary cache hit.
+if [ "$changed" = 1 ] || [ "$use_mise" = 1 ]; then
+  if [ -f "$bin" ]; then cp -p "$bin" "$stage/old"; fi
+  if [ -f "$plist" ]; then cp -p "$plist" "$agent_stage/old"; fi
+  if [ "$load" = 1 ] && loaded; then
+    previous_domain="$domain"
+    if [ "$changed" = 1 ]; then unload; fi
+  fi
+  restore=1
+  if [ -f "$stage/new" ]; then
+    printf 'Installing %s ...\n' "$bin"
+    mv -f "$stage/new" "$bin"
+  fi
+  if [ -f "$agent_stage/new.plist" ]; then
+    printf 'Writing %s ...\n' "$plist"
+    chmod 644 "$agent_stage/new.plist"
+    mv -f "$agent_stage/new.plist" "$plist"
+  fi
+fi
+
+if [ "$load" != 1 ]; then
+  printf 'Skipping launchctl (SIM_JANITOR_LOAD=%s).\n' "$load"
+elif [ "$use_mise" = 1 ]; then
+  "$bootstrap_dir/mise-bootstrap" macos launchd-agents apply --yes
+elif [ "$changed" = 1 ] || ! loaded; then
+  printf 'Loading %s ...\n' "$label"
+  launchctl enable "$domain/$label"
+  launchctl bootstrap "$domain" "$plist"
+else
+  printf '%s is installed and loaded.\n' "$label"
+fi
+restore=0

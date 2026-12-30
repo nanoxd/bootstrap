@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Template: sim-janitor-install replaces @BIN@ and @HOME@ and writes the
+<!-- Template: sim-janitor-install replaces the label and paths and writes the
      result to ~/Library/LaunchAgents. One short pass every 5 minutes. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>dev.nanoxd.sim-janitor</string>
+  <string>@LABEL@</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/python3</string>
     <string>@BIN@</string>
     <string>run</string>
   </array>

@@ -162,7 +162,20 @@ sim-janitor:
 sim-janitor-uninstall:
 	./sim-janitor-install uninstall
 
-test:
+.PHONY: sim-janitor-build sim-janitor-intel sim-janitor-check sim-janitor-test
+sim-janitor-build:
+	./janitor/build.sh
+
+sim-janitor-intel:
+	./janitor/build.sh intel
+
+sim-janitor-check:
+	./janitor/build.sh check
+
+sim-janitor-test: sim-janitor-check
+	/usr/bin/python3 -B -m unittest discover -s tests -p 'test_sim_janitor*.py'
+
+test: sim-janitor-check
 	/usr/bin/python3 -m unittest discover -s tests
 
 .PHONY: mise-plan mise-status mise-dry-run
