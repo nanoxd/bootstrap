@@ -45,8 +45,13 @@ audit:
 	exit $$status
 
 update:
+ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
+	@echo "Routine updates require mise. Use make install for native recovery." >&2; exit 1
+else
 	git pull --ff-only
-	$(MAKE) install
+	$(MAKE) apply
+	$(MAKE) check
+endif
 
 .PHONY: opencode
 opencode bun:

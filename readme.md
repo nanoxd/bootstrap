@@ -2,10 +2,15 @@
 
 Reproducible macOS and Omarchy development environments.
 
-Run `make install` for the current platform, `make update` to fast-forward
-this checkout and reapply it, or `make audit` to report drift. A full install
-can change packages, configuration and services. To update only Python, run
-`make python`. Verify with `make python-audit`.
+Use `make install` for a new machine. It can change packages, configuration
+and services. On a configured mise machine, select your profile and run
+`make update` to fast-forward the checkout, apply missing software and
+dotfiles, and run `make check`. For an offline inventory use `make audit`.
+To update only Python, run `make python` and verify with `make python-audit`.
+
+**Upgrading from the old update target**. Run `git pull --ff-only` separately
+before your first `make update`. Make reads its recipe before pulling, so an
+older checkout will still run a full install if you start with `make update`.
 
 ## Apply changes on a configured machine
 

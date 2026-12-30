@@ -46,6 +46,17 @@ fi''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return log.read_text().splitlines(), result.stdout
 
+    def test_update_runs_new_checkout_in_order_and_stops_on_failure(self):
+        self.tool("git", 'echo "$*" >> calls')
+        self.tool("dispatch", 'echo "$1" >> calls; test "$1" != "$FAIL"')
+        for fail, expected in (("", ["apply", "check"]), ("apply", ["apply"])):
+            log = self.home / "calls"
+            log.write_text("")
+            result = subprocess.run(["/usr/bin/make", "-s", "update", "MAKE=./dispatch"],
+                                    cwd=self.home, env=dict(self.env, FAIL=fail), capture_output=True)
+            self.assertEqual(result.returncode == 0, not fail)
+            self.assertEqual(log.read_text().splitlines(), ["pull --ff-only", *expected])
+
     def test_check_reuses_only_successful_audits_and_keeps_failures(self):
         (self.home / "verify_dotfiles.py").write_text(
             'import sys; print("verify", sys.argv[1:], file=open("calls", "a"))')

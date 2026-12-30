@@ -39,6 +39,8 @@ make install           # Same as above - full installation
 
 ### Individual Components
 ```bash
+make update            # Fast-forward, apply and check a configured mise machine
+make check             # Combined audit, verification and drift check
 make plan              # Preview mise resources without applying them
 make apply             # Reconcile software and dotfiles on a configured mise host
 make verify            # Verify the deployed dotfiles profile and tools
