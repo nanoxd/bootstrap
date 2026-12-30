@@ -31,8 +31,7 @@ or use the `worker` default. Run `make apply` after pulling or editing
 the manifests. It uses the current checkout and requires mise and an
 active dotfiles deployment. For a new machine use `make install`.
 
-Use `VERBOSE=1 make plan` to include unchanged resources and existing repositories.
-The plan includes full setup resources. Apply is limited to missing software
+Use `make plan-full` for setup resources and `VERBOSE=1` for unchanged entries. Apply is limited to missing software
 and managed dotfiles. It checks package plans before installing, skips clean
 package groups, uses Bundle without upgrades, repairs tool shims and
 refreshes the Fleet drift receipt. Existing global selections win. Removal,
@@ -43,7 +42,7 @@ installed some items. Resolve the reported conflict and run it again.
 
 Use `make check` to run both checks together and reuse successful audit results.
 Use `make verify` for shell and runtime checks and `make audit` for the
-offline inventory. Review any remaining drift with `make plan`. A successful
+offline inventory. Review any remaining drift with `make plan-full`. A successful
 apply can still report drift in resources outside its scope.
 
 ## Add a command-line tool
@@ -282,8 +281,8 @@ Omarchy prerequisites still fail. The audit never applies a mise plan.
 
 ### Preview and verify provisioning
 
-Use `make plan` to preview mise packages, enabled dotfiles and the selected
-platform resources. On macOS, the preview includes the Fish login shell,
+Use `make plan` for routine software and dotfiles. Use `make plan-full` to
+include setup resources. On macOS, the preview includes the Fish login shell,
 the application firewall, the simulator janitor and missing personal repositories. On Omarchy it
 checks the Docker socket only if neither the service nor socket is active.
 The preview excludes native installers and optional Mac preferences.

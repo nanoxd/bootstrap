@@ -28,6 +28,13 @@ def packages(names):
 
 
 class PreviewTests(unittest.TestCase):
+    def test_setup_services_excluded_from_routine_preview(self):
+        for platform, profile, service in (("darwin", "server", "firewall"), ("linux", "worker", "services")):
+            with patch("sys.platform", platform):
+                args = ("mise", {}, "layer", profile)
+                self.assertEqual(set(preview.plan_scopes(*args, routine=True)), {"packages"})
+                self.assertIn(service, preview.plan_scopes(*args))
+
     def test_invalid_plan_blocks_apply_and_marks_drift_unknown(self):
         with tempfile.TemporaryDirectory() as directory:
             mise = Path(directory) / "mise"

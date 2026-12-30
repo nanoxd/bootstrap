@@ -276,11 +276,12 @@ def production_helper(name, prefix=Path("/opt/homebrew")):
     return f'checksum = "sha256:{digest}"'.encode() in spec
 
 
-def plan_scopes(mise, env, names, profile):
+def plan_scopes(mise, env, names, profile, *, routine=False):
     settings = configuration(sys.platform, profile)
     section = settings.service
-    scopes = {"packages": dict(env, MISE_ENV=names),
-              section: dict(env, MISE_CONFIG_DIR=str(ROOT / "resources"), MISE_ENV=section)}
+    scopes = {"packages": dict(env, MISE_ENV=names)}
+    if not routine:
+        scopes[section] = dict(env, MISE_CONFIG_DIR=str(ROOT / "resources"), MISE_ENV=section)
     if sys.platform == "darwin" and profile == "personal":
         from cli_installs import T3, t3_env
         scopes["appstore"] = store_env(mise, env)
@@ -359,6 +360,7 @@ def record_drift(profile, code):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("drift", "setup", "preview-tools", "plan", "status", "apply", "install", "dry-run"))
+    parser.add_argument("--routine", action="store_true")
     parser.add_argument("--record", action="store_true", help="Save the latest drift result for Fleet")
     args = parser.parse_args()
     if args.record and args.action != "drift":
@@ -421,7 +423,12 @@ def execute(args, profile):
             install(sys.platform, profile, run, args.action == "dry-run", receipts, changes)
     elif args.action == "plan":
         command = [mise, "bootstrap", "plan", "--unprivileged"]
-        scopes = plan_scopes(mise, env, names, profile)
+        scopes = plan_scopes(mise, env, names, profile, routine=args.routine)
+        if sys.platform == "darwin":
+            from cli_installs import selected
+            for app in selected(profile):
+                if app.stage == "apps" and app.name != "t3-code" and not app.installed():
+                    print(f"apps: missing {app.name}")
         if os.getenv("VERBOSE") == "1":
             for scope in scopes.values():
                 subprocess.run(command, cwd="/", env=scope, check=True)

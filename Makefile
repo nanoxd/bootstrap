@@ -198,26 +198,32 @@ ifeq ($(HOST_OS),Darwin)
 endif
 endif
 
-plan: mise-plan
+.PHONY: plan-full
+plan plan-full:
+	@/usr/bin/python3 -B mise_packages.py plan $(if $(filter plan,$@),--routine)
 ifneq ($(BOOTSTRAP_PROFILE),production)
 ifeq ($(BOOTSTRAP_BACKEND),mise)
 	@/usr/bin/python3 -B mise_packages.py preview-tools
 endif
 	@if test -f "$(HOME)/.bootstrap-dotfiles/active" || test -d "$(HOME)/.dotfiles"; then $(MAKE) dotfiles-plan; fi
 ifeq ($(HOST_OS),Darwin)
+	@if test "$@" = plan-full; then $(MAKE) plan-macos-setup; fi
+endif
+endif
+
+.PHONY: plan-macos-setup
+plan-macos-setup:
 	@if ./mise-bootstrap macos command-line-tools apply --help >/dev/null 2>&1; then ./mise-bootstrap macos command-line-tools apply --dry-run; fi
 	@./mise-bootstrap user apply --dry-run
 	@if test -e "$(HOME)/Library/LaunchAgents/dev.nanoxd.sim-janitor.plist"; then echo "Keeping native simulator janitor"; else ./mise-bootstrap macos launchd-agents apply --dry-run; fi
 	@if test "$(BOOTSTRAP_PROFILE)" = personal; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
-endif
-endif
 
 # Keep offline audits and native recovery independent of the online plan.
 .PHONY: record-drift
 record-drift:
 	@code=0; /usr/bin/python3 -B mise_packages.py drift --record >/dev/null || code=$$?; \
 	case $$code in 0) echo "Bootstrap drift check clean" ;; \
-	2) echo "Bootstrap changes pending. Run make mise-plan for details." ;; \
+	2) echo "Bootstrap changes pending. Run make plan-full for details." ;; \
 	*) echo "Bootstrap drift unknown. Check mise_packages.py drift." >&2; exit 1 ;; esac
 
 # Only reuse successful checks within this invocation.
