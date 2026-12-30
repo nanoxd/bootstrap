@@ -65,6 +65,8 @@ def executable(tool):
         return "xclogparser"
     if tool.startswith("pipx:"):
         return tool.removeprefix("pipx:")
+    if tool == "cargo:forgejo-cli":
+        return "fj"
     if tool == "tealdeer":
         return "tldr"
     if tool == "awscli":

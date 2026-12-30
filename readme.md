@@ -61,7 +61,7 @@ Both Mac and Omarchy profiles use the portable defaults for uv (including
 uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
 and just. Macs also load the macOS and shell
 profiles in `provisioning/tools/`, plus Go (including gofmt) and skl.
-These include GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
+These include Forgejo CLI (`fj`), GitHub CLI, HTTPie, Playwright CLI, Xcodes, Neovim, AWS CLI, Pi, ripgrep, tree-sitter, restic, yt-dlp,
 fzf, zoxide, Starship, Sheldon and eza. Bootstrap preserves existing global
 selections and leaves Homebrew copies in place.
 Macs use age and age-keygen for Fleet’s Tome enrollment.
