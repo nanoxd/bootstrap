@@ -103,6 +103,20 @@ esac
         with self.assertRaisesRegex(ValueError, "Refusing"):
             mise_shims.ensure_shims(self.home, data, ["tuist"], self.bin)
 
+    def test_unresolved_seeded_mas_uses_existing_declaration(self):
+        self.config.mkdir(parents=True)
+        target = self.config / "mas.toml"
+        target.write_text('[tools]\nmas = "latest"\n')
+        original = target.stat().st_ino
+        result = self.run_tools("mas", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "install --dry-run mas\n")
+        self.assertEqual(target.stat().st_ino, original)
+        self.assertFalse(self.bin.exists())
+        target.write_text('[tools]\nmas = "6"\n')
+        self.assertNotEqual(self.run_tools("mas").returncode, 0)
+        self.assertEqual(self.log.read_text(), "install --dry-run mas\n")
+
     def test_xcodes_bootstraps_before_full_developer_profile(self):
         result = self.run_tools("xcodes")
         self.assertEqual(result.returncode, 0, result.stderr)

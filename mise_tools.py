@@ -114,6 +114,12 @@ def install(profile, preview, directory=None):
             continue
         name = executable(tool)
         target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name}.toml")
+        # Dotfiles can seed mas.toml before offline discovery knows any releases.
+        # Let mise resolve the declared version without replacing the file.
+        if (tool == "mas" and not target.is_symlink() and target.is_file()
+                and target.read_bytes() == TOOLS[profile][tool]):
+            missing.append(tool)
+            continue
         if target.exists() or target.is_symlink():
             raise ValueError(f"Refusing to replace {target}")
         content = TOOLS[profile][tool]
