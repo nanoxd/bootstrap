@@ -2,6 +2,14 @@
 
 BOOTSTRAP_PROFILE ?= server
 # Intel Macs retain native Homebrew. Pass the same selection to nested makes.
+ifeq ($(BOOTSTRAP_PROFILE),production)
+ifeq ($(strip $(MAKECMDGOALS)),)
+$(error Production requires an explicit read-only target)
+endif
+ifneq ($(filter-out plan mise-plan record-drift schedule-drift,$(MAKECMDGOALS)),)
+$(error Production supports only plan, record-drift and schedule-drift)
+endif
+endif
 HOST_PLATFORM := $(shell uname -s)-$(shell uname -m)
 BOOTSTRAP_BACKEND ?= $(if $(filter Darwin-x86_64,$(HOST_PLATFORM)),native,mise)
 PACKAGE_BACKEND ?= $(BOOTSTRAP_BACKEND)
@@ -183,6 +191,7 @@ endif
 endif
 
 plan: mise-plan
+ifneq ($(BOOTSTRAP_PROFILE),production)
 ifeq ($(BOOTSTRAP_BACKEND),mise)
 	@/usr/bin/python3 -B mise_tools.py python --dry-run
 ifeq ($(shell uname -s),Darwin)
@@ -203,6 +212,7 @@ ifeq ($(shell uname -s),Darwin)
 	@if test "$(BOOTSTRAP_PROFILE)" = personal; then BOOTSTRAP_BACKEND=mise ./repos plan; fi
 else
 	@systemctl is-active --quiet docker.service docker.socket || ./mise-bootstrap services apply --dry-run
+endif
 endif
 
 # Keep offline audits and native recovery independent of the online plan.

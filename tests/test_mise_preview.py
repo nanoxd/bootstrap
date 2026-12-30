@@ -386,6 +386,46 @@ esac
                 dots.side_effect = ValueError("foreign link")
                 self.assertEqual(preview.drift(mise, env, "omarchy", "worker"), 1)
 
+    def test_production_never_inherits_server_install_targets(self):
+        names = preview.package_env("darwin", "production", "", preview=True)
+        self.assertEqual(names, "production")
+        items = packages(names)
+        self.assertIn("brew:mise", items)
+        self.assertIn("brew-cask:tailscale-app", items)
+        self.assertFalse(set(items) & {"brew-cask:orbstack", "brew-cask:screens-connect",
+                                       "brew-cask:zed", "brew:ffmpeg", "brew:handbrake"})
+        for action in ("install", "apply", "dry-run"):
+            with self.assertRaisesRegex(ValueError, "read-only"):
+                preview.execute(preview.argparse.Namespace(action=action), "production")
+        plan = subprocess.check_output(["/usr/bin/make", "-n", "plan"],
+                                       env=dict(PATH="/usr/bin:/bin", BOOTSTRAP_PROFILE="production"))
+        self.assertIn(b"mise_packages.py plan", plan)
+        self.assertNotIn(b"mise_tools.py", plan)
+        self.assertNotIn(b"apply", plan)
+        for goals in ([], ["install"], ["apply"], ["plan", "brew"]):
+            result = subprocess.run(["/usr/bin/make", "-n", *goals], capture_output=True,
+                                    env=dict(PATH="/usr/bin:/bin", BOOTSTRAP_PROFILE="production"))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Production", result.stderr)
+
+    @patch.object(preview.mise_tools, "missing_tools", return_value=[])
+    @patch.object(preview, "missing_dotfiles", return_value=[])
+    def test_production_detects_missing_external_app_without_reinstall(self, dots, tools):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as directory:
+            mise = Path(directory) / "mise"
+            mise.write_text('#!/bin/sh\ntest "$2" = plan || exit 1\necho "{}"\n')
+            mise.chmod(0o755)
+            out = io.StringIO()
+            with patch.object(Path, "is_dir", side_effect=[True, False]), contextlib.redirect_stdout(out):
+                code = preview.drift(mise, {}, "production", "production")
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(out.getvalue())["external_apps"]["missing"],
+                             ["/Applications/Screens Connect.app"])
+            tools.assert_called_once_with("server")
+            dots.assert_called_once_with("server")
+
     def test_global_pins_and_missing_companions_in_drift(self):
         selected = {"bun": [{"installed": True, "version": "1.4.2"}],
                     "node": [{"installed": False}], "python": [{"installed": True}]}

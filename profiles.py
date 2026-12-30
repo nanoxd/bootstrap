@@ -9,6 +9,8 @@ def selected_profile():
 
 
 def layers(platform, profile):
+    if platform == "darwin" and profile == "production":
+        return ("production",)
     if platform == "darwin" and profile in ("server", "personal"):
         return ("macos",) if profile == "server" else ("macos", "personal")
     if platform == "linux" and profile in ("worker", "workstation"):

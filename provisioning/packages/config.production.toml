@@ -1,0 +1,7 @@
+[bootstrap.packages]
+"brew:git" = {}
+"brew:mise" = {}
+"brew:fish" = {}
+"brew:coreutils" = {}
+"brew:gnu-sed" = {}
+"brew-cask:tailscale-app" = {}

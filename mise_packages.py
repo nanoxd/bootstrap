@@ -43,6 +43,8 @@ def package_env(platform, profile, path, preview=False):
     for name in names:
         if not (ROOT / "packages" / f"config.{name}.toml").is_file():
             raise ValueError(f"Missing package environment: {name}")
+    if profile == "production":
+        return ",".join(names)
     if platform == "linux":
         if not shutil.which("cargo", path=path):
             names.append("install-rust")
@@ -283,6 +285,13 @@ def drift(mise, env, names, profile):
         except ValueError:
             plans[name] = None
             code = 1
+    if profile == "production":
+        apps = ["/Applications/OrbStack.app", "/Applications/Screens Connect.app"]
+        missing = [app for app in apps if not Path(app).is_dir()]
+        plans["external_apps"] = {"missing": missing}
+        if missing and not code:
+            code = 2
+        profile = "server"
     for name, inspect in (("tools", mise_tools.missing_tools), ("dotfiles", missing_dotfiles)):
         try:
             missing = inspect(profile)
@@ -327,6 +336,8 @@ def main():
 
 
 def execute(args, profile):
+    if profile == "production" and args.action not in ("plan", "drift"):
+        raise ValueError("Production is read-only. Use make plan or make record-drift.")
     path = os.environ["PATH"]
     if sys.platform == "linux":
         path += ":" + ":".join(str(Path.home() / p) for p in
@@ -342,8 +353,9 @@ def execute(args, profile):
     if not supported_version(version):
         raise ValueError("Install mise 2026.12.15 or newer")
 
-    if args.action == "drift":
-        return drift(mise, env, names, profile)
+    if args.action == "drift" or profile == "production":
+        code = drift(mise, env, names, profile)
+        return 0 if args.action == "plan" and code == 2 else code
 
     def run(group, command):
         subprocess.run([mise, "bootstrap", *command], cwd="/",
