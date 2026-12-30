@@ -72,18 +72,42 @@ def commands(tools):
     return [cmd for tool in tools for cmd in tool_commands(tool)]
 
 
+def global_tools():
+    # Querying a plugin individually can fail on a fresh host.
+    return json.loads(subprocess.check_output(
+        ["mise", "ls", "--global", "--json"], cwd=Path.home(), timeout=30,
+        env=dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0")))
+
+
+def selection(selected, tool):
+    return selected.get(tool) or selected.get(FORMULAE.get(tool, tool)) or selected.get(executable(tool))
+
+
+def missing_tools(profile):
+    selected = global_tools()
+    profiles = ["omarchy-" + profile if sys.platform == "linux" else profile, "python"]
+    if sys.platform == "darwin":
+        profiles.append("rust")
+        if profile == "personal":
+            profiles.append("mas")
+    missing = []
+    for group in profiles:
+        for tool in TOOLS[group]:
+            rows = selection(selected, tool)
+            if not rows or not all(row.get("installed") for row in rows):
+                missing.append(executable(tool))
+    return missing
+
+
 def install(profile, preview, directory=None):
     home = Path.home()
     base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
     config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
     defaults = {}
     missing = []
-    # Querying an uninstalled plugin by name (e.g. eza) fails on a fresh host.
-    selected = json.loads(subprocess.check_output(
-        ["mise", "ls", "--global", "--json"], cwd=home,
-        env=dict(os.environ, MISE_OFFLINE="1")))
+    selected = global_tools()
     for tool in TOOLS[profile]:
-        rows = selected.get(tool) or selected.get(FORMULAE.get(tool, tool)) or selected.get(executable(tool))
+        rows = selection(selected, tool)
         if rows:
             if not all(row["installed"] for row in rows):
                 missing.append(tool)

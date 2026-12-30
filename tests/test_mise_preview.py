@@ -341,7 +341,9 @@ mise_packages.main()
             self.assertEqual(preview.openssl_env(directory), "openssl-4")
             self.assertIn("brew:openssl@4", packages("macos,openssl-4"))
 
-    def test_drift_preserves_both_scopes_and_prioritizes_errors(self):
+    @patch.object(preview.mise_tools, "missing_tools", return_value=[])
+    @patch.object(preview, "missing_dotfiles", return_value=[])
+    def test_drift_preserves_both_scopes_and_prioritizes_errors(self, dots, tools):
         import contextlib
         import io
         with tempfile.TemporaryDirectory() as directory:
@@ -364,4 +366,21 @@ esac
                     result = preview.drift(mise, env, "omarchy", "worker")
                 self.assertEqual(result, expected)
                 self.assertEqual(json.loads(out.getvalue()), {
-                    "packages": {"scope": "omarchy"}, "services": {"scope": "services"}})
+                    "packages": {"scope": "omarchy"}, "services": {"scope": "services"},
+                    "tools": {"missing": []}, "dotfiles": {"missing": []}})
+            tools.return_value = ["bun"]
+            with patch("sys.platform", "linux"), contextlib.redirect_stdout(io.StringIO()):
+                env.update(PACKAGES="0", SERVICES="0")
+                self.assertEqual(preview.drift(mise, env, "omarchy", "worker"), 2)
+                dots.side_effect = ValueError("foreign link")
+                self.assertEqual(preview.drift(mise, env, "omarchy", "worker"), 1)
+
+    def test_global_pins_and_missing_companions_in_drift(self):
+        selected = {"bun": [{"installed": True, "version": "1.4.2"}],
+                    "node": [{"installed": False}], "python": [{"installed": True}]}
+        with patch("sys.platform", "linux"), patch.object(preview.mise_tools, "global_tools", return_value=selected):
+            missing = preview.mise_tools.missing_tools("worker")
+        self.assertNotIn("bun", missing)
+        self.assertIn("node", missing)
+        self.assertIn("lazygit", missing)
+        self.assertNotIn("xcodes", missing)

@@ -220,6 +220,16 @@ def app_store(mise, action, env):
         invoke("bootstrap", "status")
 
 
+def missing_dotfiles(profile):
+    import dotfiles
+    if not dotfiles.REPO.exists() and not dotfiles.REPO.is_symlink():
+        return ["~/.dotfiles"]
+    if dotfiles.REPO.is_symlink():
+        raise ValueError("Unexpected dotfiles checkout symlink")
+    files = dotfiles.entries(dotfiles.REPO, dotfiles.HOME, sys.platform, profile)
+    return ["~/" + str(p.relative_to(dotfiles.HOME)) for p in dotfiles.check(files)]
+
+
 def drift(mise, env, names, profile):
     section = "services" if sys.platform == "linux" else "firewall"
     scopes = {"packages": dict(env, MISE_ENV=names),
@@ -238,7 +248,21 @@ def drift(mise, env, names, profile):
             code = 1
         elif result.returncode == 2 and not code:
             code = 2
-        plans[name] = json.loads(result.stdout) if result.stdout else None
+        try:
+            plans[name] = json.loads(result.stdout)
+        except ValueError:
+            plans[name] = None
+            code = 1
+    for name, inspect in (("tools", mise_tools.missing_tools), ("dotfiles", missing_dotfiles)):
+        try:
+            missing = inspect(profile)
+            plans[name] = {"missing": missing}
+            if missing and not code:
+                code = 2
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(f"{name}: {error}", file=sys.stderr)
+            plans[name] = None
+            code = 1
     print(json.dumps(plans))
     return code
 

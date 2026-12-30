@@ -255,7 +255,9 @@ native mise plans for packages and the Mac firewall or Linux services.
 Personal Macs include App Store apps and a missing T3 Code Nightly bundle.
 Exit 0 means no changes, 2 means changes, and 1 means unknown state or an
 error. Use the script directly to preserve these codes. Keep using `make plan`
-and `make verify` for tools, dotfiles and other resources outside this check.
+and `make verify` for executable and shell checks. Drift also lists missing
+global tools and managed dotfile targets. Installed user pins count as satisfied.
+Conflicting dotfiles report unknown state and are never overwritten.
 
 ### Preview package installation with mise
 
