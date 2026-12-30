@@ -30,18 +30,11 @@ def packages(names):
 class PreviewTests(unittest.TestCase):
     def test_literal_package_inventory_matches_native_installers(self):
         # Keep the recovery check runnable even on hosts without mise.
-        for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal"),
-                             ("omarchy", "omarchy"), ("workstation", "omarchy")):
-            source = recovery.brewfile(native, ROOT) if native != "omarchy" else (ROOT / native).read_text()
-            if native == "omarchy":
-                base = re.search(r"^packages=\(([^)]+)\)", source, re.M)[1].split()
-                shared, profiles = source.split('case "${OMARCHY_PROFILE', 1)
-                extras = re.findall(r"packages\+=\(([^)]+)\)", shared if name == "omarchy" else profiles)
-                expected = ["pacman:" + k for k in (base + extras if name == "omarchy" else extras)]
-            else:
-                expected = [("brew:" if kind == "brew" else "brew-cask:") + pkg
-                            for kind, pkg in re.findall(r"^(brew|cask) '([^']+)'", source, re.M)
-                            if pkg != "mas"]
+        for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal")):
+            source = recovery.brewfile(native, ROOT)
+            expected = [("brew:" if kind == "brew" else "brew-cask:") + pkg
+                        for kind, pkg in re.findall(r"^(brew|cask) '([^']+)'", source, re.M)
+                        if pkg != "mas"]
             config = ROOT / "provisioning/packages" / f"config.{name}.toml"
             header, *rows = config.read_text().splitlines()
             self.assertEqual(header, "[bootstrap.packages]")
@@ -145,13 +138,14 @@ class PreviewTests(unittest.TestCase):
         self.assertIn('"mas:477670270" = { env = "store-2do" }', apps)
 
     def test_omarchy_profiles_and_existing_providers(self):
-        script = (ROOT / "omarchy").read_text()
-        base = re.search(r"^packages=\(([^)]+)\)", script, re.M)[1].split()
-        extras = re.findall(r"packages\+=\(([^)]+)\)", script)
-        for name in ("uv", "github-cli", "ripgrep"):
-            base.remove(name)
-        extras.remove("tmux")
-        extras.remove("just")
+        base = "base-devel git mise-bin python docker docker-compose docker-buildx tailscale".split()
+        extras = ["postgresql-libs", "rust"]
+        with patch("recovery.shutil.which", return_value=None):
+            self.assertCountEqual(recovery.pacman("workstation", "native"),
+                                  base + extras + ["github-cli", "uv", "ripgrep", "just", "tmux"])
+            self.assertCountEqual(recovery.pacman("workstation", "mise"), base + extras)
+        with patch("recovery.shutil.which", return_value="/bin/tool"):
+            self.assertCountEqual(recovery.pacman("worker", "native"), base + ["github-cli", "uv", "ripgrep"])
         with tempfile.TemporaryDirectory() as path:
             full = packages(preview.package_env("linux", "workstation", path))
             self.assertCountEqual(full, ["pacman:" + p for p in base + extras])

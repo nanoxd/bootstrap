@@ -7,13 +7,8 @@ if ! command -v pacman >/dev/null || ! pacman -Q omarchy >/dev/null 2>&1; then
   exit 1
 fi
 export PATH="$HOME/.local/share/mise/shims:$PATH:$HOME/.local/bin:$HOME/.cargo/bin"
-packages=(base-devel git github-cli mise-bin uv python docker docker-compose docker-buildx ripgrep tailscale)
-command -v cargo >/dev/null || packages+=(rust)
-command -v just >/dev/null || packages+=(just)
 case "${OMARCHY_PROFILE:-worker}" in
-  worker) ;;
-  workstation) packages+=(postgresql-libs)
-    packages+=(tmux) ;;
+  worker|workstation) ;;
   *) echo "Unknown OMARCHY_PROFILE (worker or workstation)" >&2; exit 1 ;;
 esac
 # Keep direct invocation consistent with make, including the final audit.
@@ -21,7 +16,14 @@ export BOOTSTRAP_BACKEND="${BOOTSTRAP_BACKEND:-mise}"
 package_backend="${PACKAGE_BACKEND:-$BOOTSTRAP_BACKEND}"
 audit_backend="${AUDIT_BACKEND:-$BOOTSTRAP_BACKEND}"
 
+load_packages() {
+  local names
+  names=$(/usr/bin/python3 -B -c 'import recovery, sys; print(*recovery.pacman(*sys.argv[1:]))' "${OMARCHY_PROFILE:-worker}" "$1")
+  read -r -a packages <<< "$names"
+}
+
 missing_packages() {
+  load_packages native
   missing=()
   for package in "${packages[@]}"; do
     pacman -Q "$package" >/dev/null 2>&1 || missing+=("$package")
@@ -32,16 +34,11 @@ case "${1:-}" in
   audit)
     failed=0
     if [[ $audit_backend == mise ]]; then
-      system_names=()
-      for package in "${packages[@]}"; do
-        case "$package" in
-          uv|just|github-cli|ripgrep|tmux) continue ;;
-        esac
-        system_names+=("$package")
-      done
-      /usr/bin/python3 -B mise_audit.py "${system_names[@]}" || failed=1
+      load_packages mise
+      /usr/bin/python3 -B mise_audit.py "${packages[@]}" || failed=1
       /usr/bin/python3 -B mise_tools.py "omarchy-${OMARCHY_PROFILE:-worker}" --audit || failed=1
     else
+      [[ -x /usr/bin/python3 ]] || sudo pacman -S --needed python
       missing_packages
       if (( ${#missing[@]} )); then
         echo "Missing packages: ${missing[*]}"
@@ -72,6 +69,7 @@ case "${1:-}" in
       fi
       /usr/bin/python3 -B mise_packages.py install
     else
+      [[ -x /usr/bin/python3 ]] || sudo pacman -S --needed python
       missing_packages
       if (( ${#missing[@]} )); then
         sudo pacman -S --needed "${missing[@]}"

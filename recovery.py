@@ -2,9 +2,31 @@
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
+
+
+def pacman(profile, backend):
+    from profiles import layers
+    packages = []
+    for group in layers("linux", profile):
+        header, *rows = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
+        if header != "[bootstrap.packages]":
+            raise ValueError(f"Invalid package header in {group}")
+        for row in rows:
+            match = re.fullmatch(r'"pacman:([a-z0-9+_.-]+)" = \{(?: env = "(native|install-rust)" )?\}', row)
+            if not match:
+                raise ValueError(f"Invalid pacman declaration: {row}")
+            name, condition = match.groups()
+            if condition == "native" and backend != "native":
+                continue
+            if condition == "install-rust" and shutil.which("cargo"):
+                continue
+            if name != "just" or not shutil.which("just"):
+                packages.append(name)
+    return packages
 
 
 def store_apps():
