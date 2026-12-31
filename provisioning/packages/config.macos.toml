@@ -8,12 +8,10 @@
 "brew:mise" = { env = "bundle" }
 "brew:bash" = {}
 "brew:fish" = {}
-"brew:trash" = {}
 "brew:binutils" = {}
 "brew:gnu-sed" = {}
 "brew:coreutils" = {}
 "brew:editorconfig" = {}
-"brew:grc" = {}
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" } # trusted
 "brew:nmap" = {}
 "brew:ttfautohint" = {}
