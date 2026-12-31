@@ -67,7 +67,7 @@ remember-profile:
 .PHONY: audit-software
 audit audit-software:
 	@status=0; $(AUDIT_COMMAND) || status=1; \
-	for check in bun-audit python-audit signers-audit $(if $(filter audit,$@),dotfiles-audit); do $(MAKE) $$check || status=1; done; \
+	for check in bun-audit python-audit signers-audit github-access-audit $(if $(filter audit,$@),dotfiles-audit); do $(MAKE) $$check || status=1; done; \
 	exit $$status
 
 update:
@@ -91,6 +91,18 @@ signers:
 
 signers-audit:
 	/usr/bin/python3 -B allowed_signers.py audit
+
+.PHONY: github-access github-access-plan github-access-audit github-access-check
+github-access:
+	/usr/bin/python3 -B github_access.py install
+
+# Read-only and offline.
+github-access-plan github-access-audit:
+	@/usr/bin/python3 -B github_access.py $(@:github-access-%=%)
+
+# Clones GITHUB_REPO, or a private repository gh can see, over HTTPS and SSH.
+github-access-check:
+	@/usr/bin/python3 -B github_access.py check $(GITHUB_REPO)
 
 .PHONY: opencode opencode-token-pass
 opencode-token-pass: opencode
@@ -219,6 +231,7 @@ ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 else
 	@HOMEBREW_NO_AUTO_UPDATE=1 /usr/bin/python3 -B mise_packages.py apply
 	@$(MAKE) signers
+	@$(MAKE) github-access
 ifeq ($(HOST_OS),Darwin)
 	@$(MAKE) cli CLI_STAGE=apps
 endif

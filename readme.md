@@ -621,6 +621,28 @@ Add a key only with the owner's approval, and only if it is registered on their
 GitHub account. Removing a line stops managing it and leaves it on machines that
 already have it.
 
+### GitHub access
+
+Plain `git clone` of a private repository can fail while `gh repo clone` works.
+SSH refuses an unknown host key when nobody can answer the prompt. HTTPS sends
+whatever password the macOS Keychain has stored, which may be expired, or hangs
+on a Keychain dialog. `make github-access` fixes both:
+
+- It adds GitHub's published host keys to `~/.ssh/known_hosts`, for port 22 and
+  for SSH over port 443.
+- It makes the gh login answer for github.com and gist.github.com. Helpers for
+  other hosts stay as they are, and stored passwords are ignored, not deleted.
+- On a machine without an SSH key for GitHub, it sends `git@github.com:` URLs
+  over HTTPS. Remove the `url.https://github.com/.insteadOf` setting if you add
+  a key later.
+
+It is safe to repeat and saves a dated `.bootstrap-` copy beside each file it edits. Preview
+it with `make github-access-plan`. `make github-access-audit` works offline and
+says whether SSH or HTTPS is broken. `make github-access-check` then clones a
+private repository both ways, without prompts and with a time limit. Choose one
+with `GITHUB_REPO=owner/name`. `make apply` and `make update` run the setup, and
+`make audit` runs the audit.
+
 ### Simulator janitor
 
 Many agents booting iOS Simulators can leave devices running for hours, and

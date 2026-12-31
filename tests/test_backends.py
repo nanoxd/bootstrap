@@ -31,6 +31,8 @@ fi''')
             'import sys; print("tools", *sys.argv[1:], file=open("calls", "a"))')
         (self.home / "allowed_signers.py").write_text(
             'import sys\nif sys.argv[1] == "install": print("signers", file=open("calls", "a"))\n')
+        (self.home / "github_access.py").write_text(
+            'import sys\nprint("github", sys.argv[1], file=open("calls", "a"))\n')
         (self.home / "dotfiles.py").write_text('import sys; print(sys.argv[1])')
         (self.home / "mise_packages.py").write_text(
             'import subprocess, sys\nsubprocess.run(["mise", sys.argv[1]], check=True)\n')
@@ -67,6 +69,8 @@ fi''')
             calls, _ = self.make(target)
             self.assertEqual(calls.count("drift"), 1)
             self.assertEqual(calls.count("signers"), 1)
+            self.assertEqual(calls.count("github install"), 1)
+            self.assertEqual(calls.count("github audit"), target == "update")
             self.assertLess(calls.index("apply"), calls.index("drift"))
 
     def test_check_reuses_only_successful_audits_and_keeps_failures(self):
@@ -95,7 +99,7 @@ fi''')
 
     def test_first_and_repeat_mac_install(self):
         calls, output = self.make("brew", "macOS", "audit")
-        self.assertEqual(calls, ["brew install mise", "mise install", "preferences mise", "tools bun --audit"])
+        self.assertEqual(calls, ["brew install mise", "mise install", "preferences mise", "tools bun --audit", "github audit"])
         self.assertIn("audit mise", output)
         self.assertIn("dotfiles-audit", output)
         self.assertEqual(self.make("brew")[0], ["mise install"])
@@ -103,12 +107,12 @@ fi''')
     def test_native_recovery_and_intel(self):
         for env in (dict(BOOTSTRAP_BACKEND="native"), dict(CPU="x86_64")):
             calls, output = self.make("brew", "macOS", "audit", **env)
-            self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "tools yt-dlp", "preferences native", "tools bun --audit"])
+            self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "tools yt-dlp", "preferences native", "tools bun --audit", "github audit"])
             self.assertIn("audit native", output)
 
     def test_per_stage_override(self):
         calls, output = self.make("brew", "macOS", "audit", PACKAGE_BACKEND="native")
-        self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "tools yt-dlp", "preferences mise", "tools bun --audit"])
+        self.assertEqual(calls, ["brew bundle --verbose --file=./Brewfile", "tools yt-dlp", "preferences mise", "tools bun --audit", "github audit"])
         self.assertIn("audit mise", output)
         self.assertIn("dotfiles-audit", output)
 

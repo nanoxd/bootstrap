@@ -103,6 +103,7 @@ case "${1:-}" in
       fi
     fi
     gh auth status || gh auth login
+    make github-access
     # Omabox setup links providers directly to its checkout. The agent-config
     # mirror expects the shared link as the immediate target on the next sync.
     mirror_omabox() {

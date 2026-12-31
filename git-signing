@@ -7,9 +7,10 @@
 #   2. An ED25519 key exists on disk
 #   3. The key is loaded in the SSH agent and stored in the Apple Keychain
 #   4. ~/.ssh/config includes a managed snippet for github.com
-#   5. The public key is registered with GitHub for authentication and signing
-#   6. Git signs with the key, configured in ~/.gitconfig.local
-#   7. ~/.ssh/allowed_signers holds the shared signer list and this key, so local
+#   5. GitHub's host keys are trusted and Git uses the gh login over HTTPS
+#   6. The public key is registered with GitHub for authentication and signing
+#   7. Git signs with the key, configured in ~/.gitconfig.local
+#   8. ~/.ssh/allowed_signers holds the shared signer list and this key, so local
 #      verification works
 #
 # Existing GPG keys are never touched. ~/.gitconfig is never touched either;
@@ -181,6 +182,10 @@ EOF
   chmod 600 "$MANAGED_SSH_CONFIG"
 }
 
+ensure_github_access() {
+  /usr/bin/python3 -B "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/github_access.py" install
+}
+
 prompt_key_title() {
   local default_title key_title
 
@@ -305,6 +310,7 @@ main() {
   ensure_ssh_key
   ensure_key_in_agent
   ensure_ssh_config
+  ensure_github_access
   ensure_github_keys
   configure_git_signing
   ensure_allowed_signers
