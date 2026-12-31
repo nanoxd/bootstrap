@@ -79,7 +79,10 @@ else
 	$(MAKE) check
 endif
 
-.PHONY: opencode
+.PHONY: opencode opencode-token-pass
+opencode-token-pass: opencode
+	/usr/bin/python3 -B opencode_token_pass.py
+
 opencode bun:
 	/usr/bin/python3 -B mise_tools.py $@
 	/usr/bin/python3 -B mise_tools.py $@ --audit

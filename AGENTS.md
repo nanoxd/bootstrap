@@ -46,6 +46,7 @@ make apply             # Reconcile software and dotfiles on a configured mise ho
 make verify            # Verify the deployed dotfiles profile and tools
 make audit             # Read-only local comparison for BOOTSTRAP_PROFILE
 make brew              # Install Homebrew packages from Brewfile
+make opencode-token-pass # Set up a local Token Pass key interactively on macOS or Omarchy
 make cli               # Run standalone installers for BOOTSTRAP_PROFILE (CLI_ITEM selects one)
 make muse              # Install signed Meta Muse directly (included in personal make brew)
 make fish-plugins      # Restore Fisher and declared Fish plugins

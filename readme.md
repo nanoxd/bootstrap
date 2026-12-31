@@ -117,6 +117,22 @@ Each machine profile batches its missing developer tools, OpenCode and Bun into 
 `mise bootstrap --only tools` run. Use `make opencode` for just the OpenCode CLI on macOS or Omarchy. Existing mise pins are preserved.
 Full mise setup and `make apply` share profile tool installation, including Rust utilities on Macs. Early Xcodes, Python login integration and App Store sign-in keep separate steps.
 
+### OpenCode with Vercel Token Pass
+
+After bootstrap, run `make opencode-token-pass` in a terminal on each Mac or
+Omarchy machine. Sign in to Vercel and select the team with your active pass.
+Review the proposed files before accepting. The [Token Pass setup](https://vercel.com/i/token-pass-use-cases)
+creates a key restricted to eligible models. Requests stop when the pass runs out.
+Routine installs and updates skip this interactive step.
+
+On Omarchy, OpenCode stores the key in `~/.config/opencode/opencode.json`.
+Keep that file and its backups private and out of Git. On macOS, accept Keychain
+storage and start a fresh Fish shell to load the key through
+`~/.config/fish/conf.d/vercel-token-pass.fish`. Run `opencode models` to check
+that Vercel appears. The list includes models outside the pass.
+
+### Shared tools
+
 Both Mac and Omarchy profiles use the portable defaults for uv (including
 uvx), ShellCheck, cargo-nextest, StyLua, hyperfine, bat, delta, fd, jq, CMake
 and just. The common tools include Lazygit, fzf, eza, Starship and zoxide.
