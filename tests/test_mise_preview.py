@@ -57,8 +57,8 @@ class PreviewTests(unittest.TestCase):
         common, _, _ = recovery.manifest("macos")
         personal, _, _ = recovery.manifest("personal")
         self.assertIn("json-c", common)
-        self.assertTrue({"git-delta", "leostera/cargo-gc/cargo-gc", "gh"}.issubset(common))
-        self.assertFalse({"bun", "node", "arbitre", "tealdeer"}.intersection(common))
+        self.assertTrue({"git-delta", "leostera/cargo-gc/cargo-gc", "gh", "ack", "rename"}.issubset(common))
+        self.assertFalse({"bun", "node", "arbitre", "tealdeer", "fzf-tmux", "fzf-preview.sh"}.intersection(common))
         self.assertFalse(any(":" in name for name in common))
         self.assertCountEqual(personal, ["ampcode/tap/ampcode", "tealdeer"])
 
@@ -346,7 +346,7 @@ esac
                 binary.write_text("#!/bin/sh\n" + script + "\n")
                 binary.chmod(0o755)
 
-            expected_tools = ("aria2 wget mosh gifsicle forgejo-cli getsentry/xcodebuildmcp/xcodebuildmcp age tealdeer getsentry/tools/sentry esptool fonttools xclogparser steipete/tap/sag leostera/cargo-gc/cargo-gc cargo-outdated cargo-update tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
+            expected_tools = ("ack rename aria2 wget mosh gifsicle forgejo-cli getsentry/xcodebuildmcp/xcodebuildmcp age tealdeer getsentry/tools/sentry esptool fonttools xclogparser steipete/tap/sag leostera/cargo-gc/cargo-gc cargo-outdated cargo-update tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
                               "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
                               "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
@@ -523,8 +523,18 @@ esac
                              ["/Applications/Screens Connect.app"])
             with patch.object(Path, "is_dir", side_effect=[True, False, True]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(preview.drift(mise, {}, "production", "production"), 0)
-            tools.assert_called_with("server")
+            tools.assert_called_with("production")
             dots.assert_called_with("server")
+
+    @patch("sys.platform", "darwin")
+    @patch.object(preview.mise_tools, "global_tools", return_value={})
+    def test_mac_script_migration_preserves_production_inventory(self, _inventory):
+        for profile in ("personal", "server"):
+            self.assertTrue({"ack", "rename"} <= set(preview.mise_tools.missing_tools(profile)))
+        production = preview.mise_tools.missing_tools("production")
+        self.assertNotIn("ack", production)
+        self.assertNotIn("rename", production)
+        self.assertIn("restic", production)
 
     def test_production_helpers_require_executable_matching_homebrew_files(self):
         import hashlib

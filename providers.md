@@ -17,10 +17,17 @@ Conda environments. Revisit these decisions when the missing capabilities change
 | Homebrew librsvg | The GdkPixbuf loader registration still needs brew postinstall. |
 | Homebrew EditorConfig | The Python CLI accepted named files but rejected stdin via editorconfig -. Keep the C library and CLI together. |
 | Homebrew HandBrake, ttfautohint, pngcrush, potrace, dfu-util | No matching release resolved with mise latest conda for these names. Keep device and media workflows intact. |
-| Homebrew ack, grc, rename, trash | No matching Conda package resolved. Similar tools have different flags and behavior. Retire only after confirming no remaining users. |
+| Homebrew grc, trash | Keep grc with its color rules and Python runtime. Apple’s trash lacks the Homebrew command’s Finder and listing options. Neither resolved through Conda. |
 | Homebrew create-dmg and mdexclude | Preserve macOS packaging and Spotlight integration. No matching Conda release resolved. |
 | Homebrew Git, OpenSSL, Bash, Fish, binutils, GNU sed, coreutils, Lua, nmap, mise | Preserve the bootstrap prerequisites, login shells, GNU command names and linked libraries. Lua is used by nmap and LuaRocks. |
 | 1Password CLI cask | Keep completions and desktop authorization together. Verify biometric integration before changing provider. |
+
+On macOS, mise installs checksum-pinned upstream Perl scripts for `ack` and
+`rename`. Update the version, URL and SHA-256 together. Compare the script
+bodies with the corresponding Homebrew release and test with the Perl on
+the login shell’s PATH. Homebrew pins the interpreter and generates man
+pages. The scripts provide their own help. The explicit `http:` mappings
+in `providers.json` keep both formulae in native recovery.
 
 Keep the vendor identity check for Muse, the direct signed T3 Code installer,
 and the existing-app checks for Ardia, ChatGPT, Grok, Rex and Switchblade.

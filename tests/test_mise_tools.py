@@ -156,7 +156,7 @@ esac
                 names = set(call.split()[-1].replace('"', '').split(","))
                 self.assertTrue({"gh", "ripgrep", "opencode"} <= names)
                 self.assertTrue({"lazygit", "fzf", "eza", "starship", "zoxide"} <= names)
-                for script in ("http:fzf-preview.sh", "http:fzf-tmux"):
+                for script in ("http:fzf-preview.sh", "http:fzf-tmux", "http:ack", "http:rename"):
                     self.assertEqual(script in names, profile in ("server", "personal"))
                 for tool in ("sheldon", "github:leostera/cargo-gc", "cargo-update", "cargo-outdated"):
                     self.assertEqual(tool in names, profile in ("server", "personal"))

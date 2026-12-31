@@ -76,7 +76,9 @@ def rust_crates():
 
 
 def formulae(profile, exclude):
-    return {FORMULAE.get(tool, tool): tool for tool in profile if tool not in exclude and not tool.startswith("http:")}
+    # HTTP companions such as fzf-tmux ship with their parent formula.
+    return {FORMULAE.get(tool, tool): tool for tool in profile
+            if tool not in exclude and (tool in FORMULAE or not tool.startswith("http:"))}
 
 
 MAC_DEVELOPER = formulae(TOOLS["developer"], ("node", "yt-dlp"))
@@ -135,6 +137,9 @@ def missing_tools(profile):
     selected = global_tools()
     profiles = configuration(sys.platform, profile).tools
     tools = [tool for group in profiles for tool in TOOLS[group]]
+    if profile == "production":
+        # These former developer formulae were never in the production inventory.
+        tools = [tool for tool in tools if tool not in ("http:ack", "http:rename")]
     keys = selections(selected, tools)
     return [executable(tool) for tool in tools if tool not in keys or
             not all(row.get("installed") for row in selected[keys[tool]])]

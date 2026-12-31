@@ -23,6 +23,8 @@
     "github:nanoxd/skl": "nanoxd/skl/skl",
     "github:pemistahl/grex": "grex",
     "github:steipete/sag": "steipete/tap/sag",
+    "http:ack": "ack",
+    "http:rename": "rename",
     "npm:@playwright/cli": "playwright-cli",
     "npm:@sentry/cli": "getsentry/tools/sentry",
     "npm:xcodebuildmcp": "getsentry/xcodebuildmcp/xcodebuildmcp",

@@ -347,7 +347,8 @@ or run `systemctl --user disable --now dev.mise.bootstrap-daily.timer`.
 
 On BMO, use `BOOTSTRAP_PROFILE=production make plan` and
 `BOOTSTRAP_PROFILE=production make schedule-drift`. This profile checks core
-packages, the firewall, server tools and dotfiles. It checks OrbStack and
+packages, the firewall, server tools and dotfiles. Production omits the
+Mac development scripts `ack` and `rename`. It checks OrbStack and
 Screens Connect in both system and user Applications folders. It accepts
 Homebrew fzf helpers when their checksums match the pinned mise downloads. Service uptime, backups and container health require separate
 checks. The production profile rejects installation and apply targets.
@@ -422,7 +423,7 @@ Personal `make brew` also activates `mas` for login shells and links its mise
 shim into `~/.local/bin`. It preserves existing tool selections and reports
 conflicting commands without replacing them. An existing standalone 2Do
 installation skips the store version. Keep the
-Brewfile declarations for native recovery. Personal package failures remain
+native recovery mappings in `providers.json`. Personal package failures remain
 best effort. On Omarchy, mise applies the selected pacman packages. Runtime,
 service and standalone installer steps are unchanged.
 

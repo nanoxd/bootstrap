@@ -298,10 +298,9 @@ def drift(mise, env, names, profile, *, summary=False):
         missing = [app for app in apps if not Path(app).is_dir()
                    and not (Path.home() / "Applications" / Path(app).name).is_dir()]
         plans["external_apps"] = {"missing": missing}
-        profile = "server"
     for name, inspect in (("tools", mise_tools.missing_tools), ("dotfiles", missing_dotfiles)):
         try:
-            missing = inspect(profile)
+            missing = inspect("server" if production and name == "dotfiles" else profile)
             if production and name == "tools":
                 missing = [tool for tool in missing if not production_helper(tool)]
             plans[name] = {"missing": missing}

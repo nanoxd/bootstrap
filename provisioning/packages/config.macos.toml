@@ -12,10 +12,8 @@
 "brew:binutils" = {}
 "brew:gnu-sed" = {}
 "brew:coreutils" = {}
-"brew:rename" = {}
 "brew:editorconfig" = {}
 "brew:grc" = {}
-"brew:ack" = {}
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" } # trusted
 "brew:nmap" = {}
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
