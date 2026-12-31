@@ -98,6 +98,43 @@ class LauncherTests(unittest.TestCase):
         for home in (self.home, self.moved):
             self.assert_runs("just", "just two", cwd=self.project, HOME=str(home))
 
+    def test_moved_data_folder_starts_the_owners_tool_and_installs_nothing(self):
+        # mise would install the tool there and mark the owner's copy unfinished
+        # meanwhile. A reshim in that window drops the owner's shims.
+        for name, folder in (("MISE_DATA_DIR", self.moved), ("XDG_DATA_HOME", self.moved)):
+            for command, expected in (("python3", "python one"), ("just", "just one")):
+                with self.subTest(name=name, command=command):
+                    seen = self.assert_runs(command, expected, cwd=self.outside, **{name: str(folder)})
+                    # The tool still sees the caller's setting.
+                    self.assertIn(str(folder), seen)
+        self.assertEqual(list(self.moved.iterdir()), [])
+
+    def test_missing_shim_starts_the_selected_tool(self):
+        (self.project / ".tool-versions").write_text("python two\n")
+        for command in ("python3", "just"):
+            (self.data / "shims" / command).unlink()
+        for home in (self.home, self.moved):
+            with self.subTest(home=home.name):
+                self.assert_runs("python3", "python two", cwd=self.project, HOME=str(home))
+                self.assert_runs("python3", "python one", cwd=self.outside, HOME=str(home))
+                self.assertEqual(self.assert_runs("just", "just one", cwd=self.project, HOME=str(home)),
+                                 f"{home} unset unset")
+                self.assertEqual(self.start(self.bin / "just", "fail", cwd=self.project,
+                                            HOME=str(home)).returncode, 7)
+        self.assertEqual(list(self.moved.iterdir()), [])
+        self.assertFalse(os.path.lexists(self.data / "shims/python3"))
+
+    def test_nothing_installed_is_reported_without_installing(self):
+        (self.data / "shims/python3").unlink()
+        shutil.rmtree(self.data / "installs/python")
+        for home in (self.home, self.moved):
+            with self.subTest(home=home.name):
+                result = self.start(self.bin / "python3", cwd=self.outside, HOME=str(home))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("bootstrap: mise found no python3 to start for", result.stderr)
+        self.assertFalse((self.data / "installs/python").exists())
+
     def test_untrusted_project_is_still_refused(self):
         (self.project / "mise.toml").write_text(NEEDS_TRUST)
         for home in (self.home, self.moved):

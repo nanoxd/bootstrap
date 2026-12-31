@@ -24,20 +24,33 @@ def data_dir(home):
 def launcher(home, shim):
     settings = {"HOME": home, **{key: os.environ[key] for key in LOCATIONS if os.getenv(key)}}
     exports = " ".join(f"{key}={shlex.quote(str(value))}" for key, value in settings.items())
-    path = shlex.quote(str(shim))
+    # The shim is a link to mise. Keep its target for when the shim is missing.
     return f"""#!/bin/sh
 {MARK}
-if [ "${{HOME-}}" = {shlex.quote(str(home))} ]; then
-  exec {path} "$@"
+_bootstrap_home={shlex.quote(str(home))}
+_bootstrap_data={shlex.quote(str(shim.parent.parent))}
+_bootstrap_shim={shlex.quote(str(shim))}
+# With only the data folder moved, the shim would install the tool there and mark
+# the owner's copy unfinished meanwhile. A reshim in that window drops its shims.
+if [ "${{HOME-}}" = "$_bootstrap_home" ] && [ -x "$_bootstrap_shim" ] &&
+  [ "${{MISE_DATA_DIR:-${{XDG_DATA_HOME:-$_bootstrap_home/.local/share}}/mise}}" = "$_bootstrap_data" ]; then
+  exec "$_bootstrap_shim" "$@"
 fi
-# HOME moved. Look up the version selected here with the owner's mise state, then
-# start it with the caller's environment so nested mise calls stay isolated.
+# HOME or the data folder moved, or the shim is missing. Look up the version
+# selected here with the owner's mise state, then start it with the caller's
+# environment so nested mise calls stay isolated.
+_bootstrap_mise=$(/usr/bin/readlink "$_bootstrap_shim")
+[ -x "$_bootstrap_mise" ] || _bootstrap_mise={shlex.quote(os.readlink(shim))}
 _bootstrap_binary=$(
   unset {" ".join(LOCATIONS)}
   export {exports}
   export MISE_OFFLINE=1 MISE_INSTALL_MISSING_TOOLS=0
-  exec "$(/usr/bin/readlink {path})" which {shlex.quote(shim.name)} </dev/null
-) || exit
+  exec "$_bootstrap_mise" which {shlex.quote(shim.name)} </dev/null
+) || {{
+  _bootstrap_status=$?
+  echo "bootstrap: mise found no {shim.name} to start for $PWD. Its error is above." >&2
+  exit "$_bootstrap_status"
+}}
 exec "$_bootstrap_binary" "$@"
 """
 
