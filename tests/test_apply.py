@@ -98,6 +98,23 @@ sys.exit(mise_packages.main())
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(self.log.read_text(), calls)
 
+    def test_apply_upgrades_launchers_on_hosts_that_already_have_python(self):
+        shims = self.home / ".local/share/mise/shims"
+        dedicated = self.home / ".local/share/bootstrap/mise-python/bin"
+        local = self.home / ".local/bin"
+        for directory in (dedicated, local):
+            directory.mkdir(parents=True)
+        names = ("python", "python3", "pip", "pip3")
+        for name in names:
+            (shims / name).symlink_to(self.home / "mise")
+            (dedicated / name).symlink_to(shims / name)
+        (local / "just").symlink_to(shims / "just")
+        result = self.apply("darwin", "noop")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for link in (*(dedicated / name for name in (*names, "just")), local / "just"):
+            self.assertFalse(link.is_symlink(), link)
+            self.assertTrue(os.access(link, os.X_OK), link)
+
     def test_declines_removals_unknown_plans_and_unenrolled_hosts(self):
         for action in ("remove", "update", "unknown"):
             self.assertNotEqual(self.apply("linux", action).returncode, 0)

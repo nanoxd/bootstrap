@@ -10,6 +10,7 @@ import tempfile
 
 from mise_env import isolated
 
+import mise_shims
 import mise_tools
 
 VERSION = "3.15"
@@ -131,6 +132,16 @@ def use_mise():
     return os.getenv("BOOTSTRAP_BACKEND") != "native" or (not MAC and MISE_BIN.is_dir())
 
 
+def launchers(just):
+    data = mise_shims.data_dir(HOME)
+    mise_shims.ensure_shims(HOME, data, mise_tools.tool_commands("python"), MISE_BIN)
+    if just:
+        # Fish puts mise's own shims ahead of ~/.local/bin, but not ahead of this directory.
+        mise_shims.ensure_shims(HOME, data, ["just"], MISE_BIN)
+        if MAC:
+            mise_shims.ensure_shims(HOME, data, ["just"])
+
+
 def install(selected=None):
     if not use_mise():
         install_native()
@@ -148,6 +159,8 @@ def install(selected=None):
     elif rows and any(not (r["version"] == VERSION or r["version"].startswith(VERSION + ".")) for r in rows):
         raise ValueError("Existing mise Python selection. Review mise ls --global python first.")
     mise_tools.install_groups(("python",), False, selected, directory=MISE_BIN)
+    just = selected.get(mise_tools.selections(selected, ["just"]).get("just"))
+    launchers(bool(just) and all(row.get("installed") for row in just))
     if MAC:
         zprofile(MISE_ZSH)
     else:

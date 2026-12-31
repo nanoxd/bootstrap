@@ -325,7 +325,8 @@ esac
                         PIN="python", clear=True):
             mise_tools.install("python", preview=False, directory=dedicated)
         for name in ("python", "python3", "pip", "pip3"):
-            self.assertEqual((dedicated / name).readlink(), shims / name)
+            self.assertTrue(os.access(dedicated / name, os.X_OK))
+            self.assertIn(str(shims / name), (dedicated / name).read_text())
         self.assertEqual(fleet.readlink(), Path("/usr/bin/python3"))
 
     def test_explicit_backend_pin_is_repaired_by_its_original_name(self):

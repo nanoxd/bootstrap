@@ -12,7 +12,7 @@ import tempfile
 from mise_env import installer
 from profiles import PROFILES, configuration
 
-from mise_shims import ensure_shims
+from mise_shims import data_dir, ensure_shims
 
 CONFIG = Path(__file__).resolve().parent / "provisioning/tools"
 
@@ -174,6 +174,11 @@ def reconcile(profile, preview, *, setup=False):
             python_runtime.install(selected)
             selected = global_tools()
     install_groups(groups, preview, selected)
+    if not setup and not preview:
+        # Hosts with Python already installed skip its installer above.
+        import python_runtime
+        if os.path.lexists(python_runtime.MISE_BIN / "python3"):
+            python_runtime.launchers("just" in compose(groups, TOOLS))
 
 
 def install_groups(groups, preview, selected, directory=None):
@@ -253,15 +258,12 @@ def install_groups(groups, preview, selected, directory=None):
                     stream.write(tools[tool])
 
     if not preview:
-        share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
-        data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
-        ensure_shims(home, data, commands(tools), directory)
+        ensure_shims(home, data_dir(home), commands(tools), directory)
 
 
 def audit_bun(name, binary):
     home = Path.home()
-    share = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share")
-    data = Path(os.getenv("MISE_DATA_DIR") or share / "mise")
+    data = data_dir(home)
     if not binary.resolve().is_relative_to((data / "installs/bun").resolve()):
         raise ValueError(f"Expected mise-managed {name}, found {binary}")
     shim = data / "shims" / name
