@@ -95,7 +95,11 @@ def check(files):
             if not seed or not target.is_file():
                 raise ValueError("Preserve or move conflicting path " + str(target))
         else:
-            missing.append(target)
+            # Python 3.14 reports an unreadable path as absent. Surface the error.
+            try:
+                target.lstat()
+            except FileNotFoundError:
+                missing.append(target)
     return missing
 
 
