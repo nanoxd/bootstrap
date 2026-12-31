@@ -117,7 +117,8 @@ brew bundle list --all --file=Brewfile.personal   # Parse a Brewfile without che
 On each authorized pilot Mac, remove the redundant Homebrew copy by default
 once the mise replacement and its companion commands work in fresh Zsh and
 Fish sessions. Check installed dependents, active sessions, services and
-fixed paths first. Keep copies with a remaining consumer or missing capability
+fixed paths first, including the commands of MCP servers in agent and
+T3 Code settings. Keep copies with a remaining consumer or missing capability
 and report why. Target only the migrated packages, without force or autoremove.
 Preserve native recovery declarations. Rerun the command checks, tool audit
 and profile verification after removal. Routine bootstrap runs do not prune.
