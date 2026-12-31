@@ -1,3 +1,6 @@
+from contextlib import redirect_stdout
+import io
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -74,3 +77,63 @@ class Updates(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "diverged"):
             repositories.update()
         self.assertEqual((self.repos["bootstrap"] / "file").read_text(), "original")
+
+    def preflight(self, **options):
+        home = self.dot.parent / "home"
+        output = io.StringIO()
+        with patch.dict(os.environ, HOME=str(home), AGENT_CONFIG_DIR=""), redirect_stdout(output):
+            ready = repositories.preflight(**options)
+        return ready, output.getvalue()
+
+    def test_preflight_names_host_only_commits_and_edits_without_changing_them(self):
+        ready, report = self.preflight()
+        self.assertTrue(ready, report)
+        self.commit(self.dot, "made on this host")
+        head = repositories.git(self.dot, "rev-parse", "HEAD")
+        (self.dot / "notes").write_text("draft")
+        ready, report = self.preflight()
+        self.assertFalse(ready)
+        self.assertIn("BLOCKED dotfiles: diverged", report)
+        self.assertIn(head[:7] + " made on this host", report)
+        self.assertIn("?? notes", report)
+        self.assertIn("READY bootstrap: behind", report)
+        self.assertEqual(repositories.git(self.dot, "rev-parse", "HEAD"), head)
+        self.assertEqual((self.dot / "notes").read_text(), "draft")
+
+    def test_preflight_fetches_unless_cached(self):
+        # The clone predates the incoming commit, so only a fetch can see the divergence.
+        self.commit(self.dot, "made on this host")
+        self.assertIn("dotfiles: ahead", self.preflight(fetch=False)[1])
+        self.assertIn("dotfiles: diverged", self.preflight()[1])
+
+    def test_preflight_reports_edits_that_do_not_block(self):
+        (self.dot / "notes").write_text("draft")
+        ready, report = self.preflight()
+        self.assertTrue(ready)
+        self.assertIn("EDITED dotfiles: behind", report)
+
+    def test_preflight_covers_other_setup_checkouts(self):
+        other = self.dot.parent / "home/dev/t3-ops"
+        repositories.git(self.dot.parent, "clone", "-q", str(self.dot.with_name("dotfiles-origin")), str(other))
+        self.assertTrue(self.preflight()[0])
+        repositories.git(other, "switch", "-qc", "local/guidance")
+        self.commit(other, "kept here")
+        ready, report = self.preflight()
+        self.assertFalse(ready)
+        self.assertIn("BLOCKED t3-ops: off-main (local/guidance)", report)
+        self.assertIn("kept here", report)
+
+    def test_preflight_blocks_when_origin_is_unreachable(self):
+        self.dot.with_name("dotfiles-origin").rename(self.dot.with_name("gone"))
+        ready, report = self.preflight()
+        self.assertFalse(ready)
+        self.assertIn("BLOCKED dotfiles: unknown", report)
+        self.assertIn("READY bootstrap", report)
+
+    def test_update_names_every_blocked_checkout(self):
+        for repo in self.repos.values():
+            self.commit(repo, "different")
+        with self.assertRaises(ValueError) as caught:
+            repositories.update()
+        for repo in self.repos.values():
+            self.assertIn(f"{repo}: update blocked (diverged)", str(caught.exception))

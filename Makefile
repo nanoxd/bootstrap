@@ -79,6 +79,12 @@ else
 	$(MAKE) check
 endif
 
+# Name diverged, off-main or edited setup checkouts before a rollout. Set
+# PREFLIGHT_FLAGS=--cached to compare with the last fetched origin/main.
+.PHONY: preflight
+preflight:
+	@/usr/bin/python3 -B repositories.py preflight $(PREFLIGHT_FLAGS)
+
 .PHONY: signers signers-audit
 signers:
 	/usr/bin/python3 -B allowed_signers.py install

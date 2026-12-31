@@ -341,6 +341,14 @@ and `make verify` for executable and shell checks. Drift also lists missing
 global tools and managed dotfile targets. Installed user pins count as satisfied.
 Conflicting dotfiles report unknown state and are never overwritten.
 
+Before a rollout, run `make preflight` in the checkout on each machine. It fetches
+`origin/main` and names every setup checkout that cannot fast-forward (bootstrap,
+dotfiles, agent-config, t3-fleet and t3-ops, the last three if cloned), with its
+host-only commits and uncommitted files. It exits 1 when a checkout is ahead,
+diverged, off main, conflicting, missing or unreadable. Edits that don't collide
+with incoming files are listed and don't block. It never changes a branch, index
+or file. `make preflight PREFLIGHT_FLAGS=--cached` skips the fetch.
+
 Add `--record` to save the latest result for Fleet. For example, run
 `BOOTSTRAP_PROFILE=personal /usr/bin/python3 -B mise_packages.py drift --record`
 on a personal Mac. The local receipt in `~/.local/state/bootstrap/drift.json` contains

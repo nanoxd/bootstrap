@@ -43,6 +43,7 @@ make update            # Fast-forward, apply and check a configured mise machine
 make check             # Combined audit, verification and drift check
 make plan              # Preview mise resources without applying them
 make apply             # Reconcile software and dotfiles on a configured mise host
+make preflight         # Name diverged, off-main or edited setup checkouts before a rollout
 make signers           # Add the shared commit signers to ~/.ssh/allowed_signers
 make verify            # Verify the deployed dotfiles profile and tools
 make audit             # Read-only local comparison for BOOTSTRAP_PROFILE
