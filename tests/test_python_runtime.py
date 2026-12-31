@@ -75,6 +75,54 @@ class RuntimeTests(unittest.TestCase):
                  "PATH": f"/usr/bin:/bin:{brew}/bin:/missing"}, text=True)
         self.assertEqual(result.strip(), f"{self.home}/.local/bin:{brew}/bin:{brew}/sbin:/usr/bin:/bin:/missing")
 
+    def login_tools(self):
+        """User commands in ~/.local/bin and an older Homebrew copy of one of them."""
+        self.home = self.home.resolve()
+        brew = self.home / "brew"
+        for name in (".local/bin/just", ".local/bin/skl", ".local/bin/tuist", "brew/bin/tuist", "brew/bin/git"):
+            tool = self.home / name
+            tool.parent.mkdir(parents=True, exist_ok=True)
+            tool.write_text("#!/bin/sh\n")
+            tool.chmod(0o755)
+        context = patch.object(runtime, "HOME", self.home)
+        context.start()
+        self.addCleanup(context.stop)
+        return {"HOME": str(self.home), "HOMEBREW_PREFIX": str(brew), "PATH": f"/usr/bin:/bin:{brew}/bin"}
+
+    def bash_finds(self, env, *names):
+        return subprocess.check_output(
+            ["/bin/bash", "-lc", "command -v " + " ".join(names)], env=env, cwd=self.home, text=True).split()
+
+    def test_login_bash_finds_user_tools_before_homebrew_and_the_system(self):
+        env = self.login_tools()
+        expected = [str(self.home / name) for name in
+                    (".local/bin/just", ".local/bin/skl", ".local/bin/tuist", "brew/bin/git")]
+        # Bash stops at the first file it finds, so writing any other would do nothing or hide it.
+        for existing, written in (((), ".bash_profile"), ((".profile",), ".profile"),
+                                  ((".bash_login", ".profile"), ".bash_login"),
+                                  ((".bash_profile", ".profile"), ".bash_profile")):
+            with self.subTest(existing=existing):
+                for name in (".bash_profile", ".bash_login", ".profile"):
+                    (self.home / name).unlink(missing_ok=True)
+                for name in existing:
+                    (self.home / name).write_text(f'export KEEP={name}\nexport PATH="/usr/bin:$PATH"\n')
+                for snippet in (runtime.BASH_PATH, runtime.MISE_BASH, runtime.MISE_BASH):
+                    runtime.login_bash(snippet)
+                self.assertEqual(self.bash_finds(env, "just", "skl", "tuist", "git"), expected)
+                self.assertEqual((self.home / written).read_text().count(runtime.MARK), 1)
+                self.assertEqual({p.name for p in self.home.glob(".*") if p.is_file()}, {written, *existing})
+                if existing:
+                    self.assertTrue((self.home / written).read_text().startswith(f"export KEEP={written}\n"))
+
+    @unittest.skipUnless(os.access("/bin/zsh", os.X_OK), "requires /bin/zsh")
+    def test_audit_names_a_tool_that_login_shells_resolve_differently(self):
+        env = self.login_tools()
+        (self.home / ".zprofile").write_text(runtime.MISE_ZSH + "\n")
+        with self.assertRaisesRegex(ValueError, "disagree on just: .*local/bin/just, bash finds nothing"):
+            runtime.audit_login_agreement(env)
+        runtime.login_bash(runtime.MISE_BASH)
+        runtime.audit_login_agreement(env)
+
     def test_omarchy_refuses_other_linux_before_package_changes(self):
         pacman = self.home / "pacman"
         pacman.write_text('#!/bin/sh\necho "$@" >> "$HOME/calls"\nexit 1\n')

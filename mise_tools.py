@@ -179,6 +179,8 @@ def reconcile(profile, preview, *, setup=False):
         import python_runtime
         if os.path.lexists(python_runtime.MISE_BIN / "python3"):
             python_runtime.launchers("just" in compose(groups, TOOLS))
+            if python_runtime.MAC:
+                python_runtime.login_bash(python_runtime.MISE_BASH)
 
 
 def install_groups(groups, preview, selected, directory=None):

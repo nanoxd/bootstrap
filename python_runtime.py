@@ -40,6 +40,14 @@ fi''',)
 
 MISE_ZSH = ZSH_PATH.replace("path=(\n", 'path=(\n  "$HOME/.local/share/bootstrap/mise-python/bin"(N-/)\n')
 MISE_LINUX = LINUX_PATH.replace("bootstrap/python", "bootstrap/mise-python")
+# path_helper runs from /etc/profile too. POSIX syntax, because sh reads ~/.profile.
+MISE_BASH = '''for _bootstrap_dir in "${HOMEBREW_PREFIX:-/opt/homebrew}/sbin" "${HOMEBREW_PREFIX:-/opt/homebrew}/bin" \\
+  "$HOME/.local/bin" "$HOME/.local/share/bootstrap/mise-python/bin"; do
+  [ -d "$_bootstrap_dir" ] && PATH="$_bootstrap_dir:$PATH"
+done
+unset _bootstrap_dir
+export PATH'''
+BASH_PATH = MISE_BASH.replace(' "$HOME/.local/share/bootstrap/mise-python/bin"', "")
 
 
 def zprofile(snippet):
@@ -95,6 +103,15 @@ def integrate(file, snippet, first=False, previous=()):
     file.write_text(block + old if first else old + ("\n" if old else "") + block)
 
 
+def login_bash(snippet):
+    # Login Bash reads only the first of these. Creating an earlier one would hide the rest.
+    names = (".bash_profile", ".bash_login", ".profile")
+    file = next((HOME / name for name in names if os.path.lexists(HOME / name)), HOME / names[0])
+    previous = MISE_BASH if snippet == BASH_PATH else BASH_PATH
+    # Appended, so a PATH line earlier in the file cannot undo it.
+    integrate(file, snippet, previous=(previous,))
+
+
 def link_mise():
     # Omarchy puts mise shims on the SSH command PATH even without shell startup.
     env = dict(os.environ, MISE_OFFLINE="1")
@@ -120,6 +137,7 @@ def install_native():
                    env=env, check=True)
     if MAC:
         zprofile(ZSH_PATH)
+        login_bash(BASH_PATH)
     else:
         link_mise()
         integrate(HOME / ".bashrc", LINUX_PATH, first=True, previous=(MISE_LINUX,))
@@ -163,6 +181,7 @@ def install(selected=None):
     launchers(bool(just) and all(row.get("installed") for row in just))
     if MAC:
         zprofile(MISE_ZSH)
+        login_bash(MISE_BASH)
     else:
         integrate(HOME / ".bashrc", MISE_LINUX, first=True, previous=(LINUX_PATH,))
         integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", MISE_LINUX, previous=(LINUX_PATH,))
@@ -183,11 +202,34 @@ def audit_moved_home():
     print("Launchers start when HOME moves")
 
 
+def audit_login_order(shell, env, brew):
+    dirs = subprocess.check_output([shell, "-lc", 'printf "\\n%s" "$PATH"'], cwd=HOME,
+                                   env=env, text=True, timeout=30).splitlines()[-1].split(":")
+    if str(brew) not in dirs or ("/usr/bin" in dirs and dirs.index("/usr/bin") < dirs.index(str(brew))):
+        raise ValueError(f"{shell} -lc puts /usr/bin ahead of {brew}. Run make python.")
+    print(shell, "-lc PATH", str(brew), "precedes /usr/bin")
+
+
+def audit_login_agreement(env, names=("just", "skl", "tuist")):
+    """Agents start commands with either shell, so both must find the same copy."""
+    probe = "".join(f'printf "\\n%s" "{name}=$(command -v {name})"; ' for name in names)
+    found = {}
+    for shell in ("/bin/zsh", "/bin/bash"):
+        lines = subprocess.check_output([shell, "-lc", probe], cwd=HOME, env=env, text=True,
+                                        timeout=30).splitlines()[-len(names):]
+        found[shell] = dict(line.split("=", 1) for line in lines)
+    for name in names:
+        zsh, bash = (found[shell][name] or "nothing" for shell in found)
+        if zsh != bash:
+            raise ValueError(f"Login shells disagree on {name}: zsh finds {zsh}, bash finds {bash}. Run make python.")
+    print("Login Zsh and Bash agree on", ", ".join(names))
+
+
 def audit():
     # Start below user tools so a caller's virtualenv cannot mask broken login setup.
     env = dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0", PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin")
     env.pop("VIRTUAL_ENV", None)
-    shells = ["/bin/zsh"] if MAC else ["/bin/bash"]
+    shells = ["/bin/zsh", "/bin/bash"] if MAC else ["/bin/bash"]
     if MAC and shutil.which("fish"):
         shells.append(shutil.which("fish"))
     probe = "import sys; print(sys.executable, sys.version.split()[0])"
@@ -199,11 +241,10 @@ def audit():
                        dict(env, PATH=f"{shims}:/usr/bin:/bin", MISE_OFFLINE="1")))
     brew = Path("/opt/homebrew/bin")
     if MAC and brew.is_dir():
-        dirs = subprocess.check_output(["/bin/zsh", "-lc", 'printf "\\n%s" "$PATH"'], cwd=HOME,
-                                       env=env, text=True, timeout=30).splitlines()[-1].split(":")
-        if str(brew) not in dirs or ("/usr/bin" in dirs and dirs.index("/usr/bin") < dirs.index(str(brew))):
-            raise ValueError("/bin/zsh -lc puts /usr/bin ahead of /opt/homebrew/bin")
-        print("/bin/zsh -lc PATH", str(brew), "precedes /usr/bin")
+        for shell in ("/bin/zsh", "/bin/bash"):
+            audit_login_order(shell, env, brew)
+    if MAC:
+        audit_login_agreement(env)
     for name in ("python3", "python"):
         expected = BIN / name
         if MISE_BIN.is_dir() and use_mise():

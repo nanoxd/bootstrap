@@ -114,6 +114,10 @@ sys.exit(mise_packages.main())
         for link in (*(dedicated / name for name in (*names, "just")), local / "just"):
             self.assertFalse(link.is_symlink(), link)
             self.assertTrue(os.access(link, os.X_OK), link)
+        # Login Bash gets the same setup without a separate make python.
+        found = subprocess.check_output(["/bin/bash", "-lc", "command -v just"], text=True,
+                                        env=dict(HOME=str(self.home), PATH="/usr/bin:/bin"))
+        self.assertEqual(found.strip(), str(dedicated / "just"))
 
     def test_declines_removals_unknown_plans_and_unenrolled_hosts(self):
         for action in ("remove", "update", "unknown"):
