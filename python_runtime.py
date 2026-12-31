@@ -168,6 +168,21 @@ def install(selected=None):
         integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", MISE_LINUX, previous=(LINUX_PATH,))
 
 
+def audit_moved_home():
+    # Beneath the real home, mise sees ~/.config/mise as an untrusted project config.
+    with tempfile.TemporaryDirectory() as moved:
+        env = dict(os.environ, HOME=moved)
+        for name in (*mise_tools.tool_commands("python"), "just"):
+            command = MISE_BIN / name
+            if name == "just" and not os.path.lexists(command):
+                continue
+            result = subprocess.run([str(command), "--version"], cwd=HOME, env=env, timeout=30,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            if result.returncode:
+                raise ValueError(f"{command} fails when HOME moves. Run make python.\n{result.stderr}")
+    print("Launchers start when HOME moves")
+
+
 def audit():
     # Start below user tools so a caller's virtualenv cannot mask broken login setup.
     env = dict(os.environ, MISE_OFFLINE="1", MISE_INSTALL_MISSING_TOOLS="0", PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin")
@@ -205,6 +220,8 @@ def audit():
             path, version = line.rsplit(" ", 1)
             if not version.startswith(VERSION + ".") or not expected.samefile(path):
                 raise ValueError(f"Expected {expected} ({VERSION})")
+    if MISE_BIN.is_dir() and use_mise():
+        audit_moved_home()
 
 
 if __name__ == "__main__":

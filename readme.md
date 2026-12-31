@@ -109,7 +109,8 @@ These commands and `just` are small launchers rather than links to mise shims.
 Under the usual home they run the shim. When a test fixture moves `HOME`, they
 look up the selected version with the owner's mise state and leave the fixture's
 environment alone. That lookup never installs a missing project version.
-`make python` and `make apply` replace the earlier links.
+`make python` and `make apply` replace the earlier links. `make python-audit`
+checks that the launchers start with a moved `HOME`.
 Project selections still apply. Bootstrap itself
 uses system Python. Existing uv binaries stay in place for native recovery.
 Only Omarchy's verified `bootstrap-uv` global alias is automatically switched.
