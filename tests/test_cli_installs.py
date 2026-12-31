@@ -1,6 +1,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -67,6 +68,7 @@ exit "${DOWNLOAD_STATUS:-0}"
             "https://astral.sh/uv/install.sh", "executed",
         ])
 
+    @unittest.skipUnless(sys.platform == "darwin", "agent CLIs are linked into ~/.local/bin on Macs only")
     def test_mise_installs_only_missing_agent_and_preserves_vendor_binary(self):
         repo = Path(__file__).resolve().parents[1]
         for filename in ("mise_tools.py", "mise_shims.py", "mise_env.py", "profiles.py"):

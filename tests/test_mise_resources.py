@@ -32,7 +32,7 @@ class ResourceTests(unittest.TestCase):
     def test_resources_are_scoped(self):
         self.tool("mise", '''test -z "$MISE_ENV$MISE_GLOBAL_CONFIG_FILE" || exit 3
 test "$PWD" = / || exit 4
-echo "$@"
+printf "%s\\n" "$*"
 cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         for expected, declaration in (
             ("firewall apply --dry-run", 'state = "enabled"'),
@@ -75,7 +75,7 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         subprocess.run([ROOT / "janitor/build.sh"], check=True)
         self.tool("launchctl", "exit 1")
         self.tool("plutil", "exit 0")
-        self.tool("mise", 'echo "$@" >> "$HOME/calls"')
+        self.tool("mise", 'printf "%s\\n" "$*" >> "$HOME/calls"')
         result = self.execute("./sim-janitor-install")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().strip(), "-E macos bootstrap macos launchd-agents apply --yes")

@@ -31,6 +31,7 @@ case "$1 $2" in
     cat "$MISE_CONFIG_DIR/config.toml" ;;
   "bootstrap packages") echo "$*" >> "$HOME/calls" ;;
   "ls --global") cat "$HOME/inventory" ;;
+  "registry --json") echo "[]" ;;
   *) exit 9 ;;
 esac""")
         self.command("brew", """

@@ -70,7 +70,10 @@ class LauncherTests(unittest.TestCase):
                                      ("just", "not trusted", self.project),
                                      ("just", "not a valid shim", self.outside)):
             with self.subTest(command=command, cwd=cwd.name):
-                plain = self.start(self.data / "shims" / command, cwd=cwd, HOME=moved)
+                # A system copy on PATH would answer for the shim. With a system
+                # config, plain mise also writes state to the home it is given.
+                plain = self.start(self.data / "shims" / command, cwd=cwd,
+                                   HOME=str(self.outside), PATH=str(self.outside))
                 self.assertNotEqual(plain.returncode, 0)
                 self.assertIn(reason, plain.stderr)
         for command, expected in (("python3", "python one"), ("just", "just one")):
