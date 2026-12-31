@@ -36,7 +36,11 @@ LITERAL = re.compile(
 )
 
 
-def entries(repo, home, platform, profile, *, require_applied=False):
+def valid_source(path):
+    return path.exists() and path.resolve() == path
+
+
+def entries(repo, home, platform, profile, *, check_sources=True):
     names = environments(platform, profile, home)
     deploy = repo / "deploy"
     allowed = {"config.toml"} | {f"config.{n}.toml" for n in
@@ -48,8 +52,7 @@ def entries(repo, home, platform, profile, *, require_applied=False):
         for line in map(str.strip, path.read_text().splitlines()):
             if line and not line.startswith("#") and line != "[dotfiles]" and not LITERAL.fullmatch(line):
                 raise ValueError("Unsupported declaration in " + path.name)
-    flags = ["--missing"] if require_applied else []
-    rows = json.loads(mise("status", "--json", *flags, home=home, names=names, capture=True))["files"]
+    rows = json.loads(mise("status", "--json", home=home, names=names, capture=True))["files"]
     tracked = set(subprocess.check_output(
         ["git", "-C", repo, "ls-files", "-z"], text=True).split("\0"))
     result = {}
@@ -65,7 +68,7 @@ def entries(repo, home, platform, profile, *, require_applied=False):
         if name not in tracked and not children:
             raise ValueError("Untracked source " + name)
         for src in children if row["mode"] == "symlink-each" else [source]:
-            if not src.exists() or src.resolve() != src:
+            if check_sources and not valid_source(src):
                 raise ValueError("Invalid source " + str(src))
             dest = target / src.relative_to(source)
             if any(t == dest or t in dest.parents or dest in t.parents for t in result):
@@ -85,7 +88,8 @@ def check(files):
             if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
                 raise ValueError("Unexpected parent " + str(parent))
         if target.is_symlink():
-            if seed or target.resolve() != source:
+            # Path.resolve() raises RuntimeError on link loops before Python 3.13.
+            if seed or Path(os.path.realpath(target)) != source:
                 raise ValueError("Foreign link " + str(target))
         elif target.exists():
             if not seed or not target.is_file():
@@ -175,7 +179,7 @@ def main(action):
             subprocess.run(["git", "clone", url, REPO], check=True)
     if not (REPO / "deploy/config.toml").is_file():
         raise ValueError("Expected ~/.dotfiles/deploy/config.toml. Update the dotfiles checkout first.")
-    files = entries(REPO, HOME, sys.platform, profile, require_applied=action == "dotfiles-audit")
+    files = entries(REPO, HOME, sys.platform, profile)
     roots = [r for r in ROOTS if r.is_symlink() and any(r in t.parents for t in files)]
     if roots:
         if sys.platform != "darwin" or any(r.resolve() != ROOTS[r] for r in roots):
@@ -219,7 +223,8 @@ def main(action):
         mise("apply", "--dry-run")
     elif action == "dotfiles-audit":
         if missing:
-            raise ValueError("Missing targets: " + str(missing))
+            raise ValueError("Missing targets: " + ", ".join(map(str, missing)))
+        mise("status", "--missing", capture=True)
     elif action == "dotfiles":
         STATE.mkdir(mode=0o700, exist_ok=True)
         (STATE / "active").touch()

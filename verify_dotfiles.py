@@ -1,9 +1,11 @@
 """Check a deployed profile without applying dotfiles or printing subprocess output."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -30,33 +32,64 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def reason(exc):
+    # Name what failed without echoing arguments, output or file contents.
+    if type(exc) is ValueError:
+        return str(exc)
+    if isinstance(exc, subprocess.CalledProcessError):
+        return "%s exit %d" % (Path(exc.cmd[0]).name, exc.returncode)
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return Path(exc.cmd[0]).name + " timed out"
+    if isinstance(exc, OSError) and exc.strerror:
+        return exc.strerror + (": " + str(exc.filename) if exc.filename else "")
+    return type(exc).__name__
+
+
+@contextmanager
+def setup(step):
+    try:
+        yield
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        sys.exit("Verification setup failed: %s: %s" % (step, reason(exc)))
+
+
 def snapshot(files):
     return {p: (p.lstat().st_ino, p.lstat().st_mtime_ns, p.lstat().st_mode)
-            for p in files}
+            for p in files if os.path.lexists(p)}
+
+
+def managed_path(target, source, seed):
+    require(dotfiles.valid_source(source), "missing or redirected source " + str(source))
+    require(not dotfiles.check({target: (source, seed)}), "missing")
 
 
 def filesystem(home, files):
-    require(not dotfiles.check(files), "missing managed paths")
     for name in (".config", ".aws", ".pi"):
         root = home / name
         if not any(root in p.parents for p in files):
             continue
         require(root.is_dir() and not root.is_symlink(), name + " is not a real directory")
         for p in root.rglob("*"):
-            if p.is_symlink() and not p.exists():
+            # Managed paths have their own checks.
+            if p not in files and p.is_symlink() and not p.exists():
                 # Chromium and Electron locks can contain identifiers instead of paths.
                 # Socket and audio runtime targets can disappear at logout.
-                if name == ".config" and p not in files and re.fullmatch(
+                if name == ".config" and re.fullmatch(
                     r"(?:chromium|google-chrome|Claude|Codex)/Singleton(?:Lock|Cookie|Socket)"
                     r"|pulse/[0-9a-f]{32}-runtime", p.relative_to(root).as_posix()
                 ):
                     continue
-                raise ValueError("broken link below " + name)
+                raise ValueError("broken link " + str(p))
+
+
+def private_files(home):
     for name in (".config/gh/hosts.yml", ".aws/credentials", ".pi/agent/auth.json"):
         p = home / name
-        if os.path.lexists(p):
-            require(p.is_file() and not p.is_symlink() and not p.stat().st_mode & 0o077,
-                    "check permissions or link for " + name)
+        try:
+            mode = p.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        require(stat.S_ISREG(mode) and not mode & 0o077, "check permissions or link for " + name)
 
 
 def fish():
@@ -131,28 +164,43 @@ def repo_status():
 
 def main(after_audit=False):
     mac = sys.platform == "darwin"
-    profile = dotfiles.selected_profile()
-    dotfiles.validate_state()
-    files = dotfiles.entries(dotfiles.REPO, HOME, sys.platform, profile, require_applied=True)
+    with setup("select profile"):
+        try:
+            profile = dotfiles.selected_profile()
+        except ValueError:
+            # The usual message repeats the value read from the profile file.
+            raise ValueError("invalid profile. Check the profile variable or "
+                             "~/.local/state/bootstrap/profile") from None
+    with setup("check dotfiles state"):
+        dotfiles.validate_state()
+    with setup("read managed paths"):
+        files = dotfiles.entries(dotfiles.REPO, HOME, sys.platform, profile, check_sources=False)
+    with setup("read dotfiles Git status"):
+        initial = repo_status()
     print("Verifying %s (%d entries)" % (profile, len(files)))
     failures = []
 
-    def check(label, action):
+    def check(label, action, report=True):
         try:
             action()
         except (OSError, ValueError, IndexError, subprocess.SubprocessError) as exc:
             failures.append(label)
-            reason = str(exc) if type(exc) is ValueError else type(exc).__name__
-            print("FAIL", label, reason)
+            print("FAIL", label, reason(exc))
             if os.getenv("SSH_CONNECTION") and label in ("GitHub authentication", "GitHub SSH read access",
                                                          "Git identity and SSH signing key"):
                 print("  SSH sessions may lack the desktop agent or keychain. Confirm with make verify locally.")
         else:
-            print("PASS", label)
+            if report:
+                print("PASS", label)
 
-    initial = repo_status()
-    before = snapshot([p for p in files if os.path.lexists(p)])
-    check("managed paths and private file permissions", lambda: filesystem(HOME, files))
+    before = snapshot(files)
+    for target, (source, seed) in files.items():
+        check("managed path " + str(target), lambda: managed_path(target, source, seed), report=False)
+    if not failures:
+        # Catch any drift that mise detects beyond the individual path checks.
+        check("managed paths", lambda: dotfiles.mise("status", "--missing", capture=True))
+    check("configuration links", lambda: filesystem(HOME, files))
+    check("private file permissions", lambda: private_files(HOME))
     check("mise apply preview", lambda: dotfiles.mise("apply", "--dry-run", capture=True))
     if not after_audit:
         for target in ("python-audit", "bun-audit"):
@@ -189,16 +237,16 @@ def main(after_audit=False):
             check(name + " CLI", lambda: run(name, "--version"))
         else:
             print("SKIP", name, "not installed")
-    if (HOME / ".config/gh/hosts.yml").exists() or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"):
+    if os.path.exists(HOME / ".config/gh/hosts.yml") or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"):
         check("GitHub authentication", lambda: run("gh", "auth", "status"))
     else:
         print("SKIP GitHub authentication (no local account detected)")
-    if shutil.which("op") and (HOME / ".config/op").exists():
+    if shutil.which("op") and os.path.exists(HOME / ".config/op"):
         check("1Password account registration", lambda: require(
             json.loads(run("op", "account", "list", "--format=json")), "no registered account"))
     else:
         print("SKIP 1Password account registration")
-    if (HOME / ".aws/credentials").exists() or os.getenv("AWS_PROFILE") or os.getenv("AWS_ACCESS_KEY_ID"):
+    if os.path.exists(HOME / ".aws/credentials") or os.getenv("AWS_PROFILE") or os.getenv("AWS_ACCESS_KEY_ID"):
         check("AWS identity", lambda: run("aws", "sts", "get-caller-identity",
                                          env={"AWS_EC2_METADATA_DISABLED": "true"}))
     else:
@@ -209,7 +257,4 @@ def main(after_audit=False):
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:] == ["--after-audit"]))
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        sys.exit("Verification setup failed: " + type(exc).__name__ + ". Check ~/.dotfiles/deploy/config.toml and Git.")
+    sys.exit(main(sys.argv[1:] == ["--after-audit"]))

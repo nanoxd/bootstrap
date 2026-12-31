@@ -716,6 +716,7 @@ For a personal Mac, run `BOOTSTRAP_PROFILE=personal make dotfiles-verify`.
 The command checks the deployment, runs the Python and Bun audits, starts
 shells and selected tools, and checks for changes to managed paths and Git
 status during the run. It previews a repeat apply without deploying files.
+Missing or broken managed paths are named individually and the other checks still run.
 A failed check returns a nonzero exit code. Review skipped checks separately.
 
 Verification uses the network for GitHub access and for AWS identity when

@@ -44,6 +44,7 @@ class DotfilesTests(unittest.TestCase):
                                 env=dict(HOME=str(self.home), PATH=os.environ["PATH"]),
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stderr + result.stdout)
+        return result
 
     @unittest.skipUnless(shutil.which("mise"), "mise integration")
     def test_first_clone_uses_isolated_repo_and_skips_existing_checkout(self):
@@ -175,6 +176,8 @@ fi
         self.assertEqual(settings.read_text(), "mine")
         self.assertFalse((self.home / "unrelated").exists())
         self.assertEqual(link.lstat().st_ino, inode)
+        link.unlink()
+        self.assertIn("Missing targets: " + str(link), self.command("-audit", False).stderr)
 
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("mise"), "Mac migration")
     def test_migrate_and_restore(self):
