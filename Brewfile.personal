@@ -1,14 +1,2 @@
 brew 'mas'
-### Casks ###
-cask 'ampcode/tap/amp@beta', trusted: true
-cask 'chatgpt' unless File.directory?('/Applications/ChatGPT.app')
-cask 'grok-bot' unless File.directory?('/Applications/Grok Bot.app')
-cask 'anomalyco/tap/hex', trusted: true
-cask 'karabiner-elements'
-cask 'proxyman'
-cask 'rex-app@snapshot' unless File.directory?('/Applications/Rex.app')
-cask 'tuist'
-cask 'veracrypt'
-cask 'darrylmorley/whatcable/whatcable', trusted: true
-cask 'zoom'
 require_relative "recovery"; Recovery.apply(self, "personal")

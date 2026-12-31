@@ -60,7 +60,7 @@ esac""")
 import os, sys, types
 import mise_packages
 sys.platform = sys.argv.pop(1)
-os.uname = lambda: types.SimpleNamespace(machine="arm64", release="24.0")
+os.uname = lambda: types.SimpleNamespace(machine="arm64", sysname="Darwin", release="24.0")
 mise_packages.missing_dotfiles = lambda profile: []
 sys.exit(mise_packages.main())
 """, platform, "apply"], env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin"),

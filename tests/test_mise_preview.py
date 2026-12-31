@@ -62,7 +62,8 @@ class PreviewTests(unittest.TestCase):
         self.assertFalse(any(":" in name for name in common))
         self.assertCountEqual(personal, ["ampcode/tap/ampcode", "tealdeer"])
 
-    def test_literal_package_inventory_matches_native_installers(self):
+    @patch.object(recovery, "supports_switchblade", return_value=True)
+    def test_literal_package_inventory_matches_native_installers(self, _supported):
         # Keep the recovery check runnable even on hosts without mise.
         for name, native in (("macos", "Brewfile"), ("personal", "Brewfile.personal")):
             source = (ROOT / native).read_text()
@@ -74,9 +75,10 @@ class PreviewTests(unittest.TestCase):
             header, *rows = config.read_text().partition("\n\n")[0].splitlines()
             self.assertEqual(header, "[bootstrap.packages]")
             for row in rows:
-                self.assertRegex(row, r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
+                self.assertRegex(row.partition(" # ")[0], r'^"[a-z0-9:@+_./-]+" = \{(?: env = "[a-z0-9-]+" )?\}$')
             keys = [r.split('"')[1] for r in rows]
-            formulae, casks = recovery.packages(name)
+            formulae = recovery.core_formulae(name)
+            casks = recovery.manifest(name)[1]
             expected.extend("brew:" + f for f in formulae)
             expected.extend("brew-cask:" + c for c in casks)
             self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
@@ -109,7 +111,9 @@ class PreviewTests(unittest.TestCase):
             (directory / "config.macos.toml").write_text("")
             shutil.copytree(ROOT / "provisioning/appstore", directory.parent / "appstore")
             with patch.object(recovery, "ROOT", directory.parent):
-                self.assertEqual(recovery.manifest("personal")[1], ["editor-2"])
+                self.assertIn("cask 'other'", recovery.brewfile("Brewfile.personal", ROOT, fallback_casks=[]))
+                self.assertNotIn("editor-2", recovery.brewfile("Brewfile.personal", ROOT, fallback_casks=[]))
+                self.assertCountEqual(recovery.manifest("personal")[1], ["editor-2", "other"])
                 self.assertNotIn("editor-2", recovery.manifest("macos")[1])
 
     def test_partial_handoff_only_retries_unreceipted_casks(self):
@@ -119,6 +123,31 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn("cask 'iina'", source)
         self.assertNotIn("Recovery.apply", source)
         self.assertIn("cask 'zoom'", source)
+
+    def test_bundle_preserves_guards_trust_and_native_only_exclusions(self):
+        with patch.object(recovery, "supports_switchblade", return_value=True):
+            server = recovery.brewfile("Brewfile", ROOT, fallback_casks=[])
+        self.assertIn("cask 'anomalyco/tap/switchblade', trusted: true unless File.directory?('/Applications/Switchblade.app')", server)
+        self.assertIn("cask 'ardia' unless File.directory?('/Applications/Ardia.app')", server)
+        self.assertNotIn("jdx/arbitre/arbitre", server)
+        with patch.object(recovery, "supports_switchblade", return_value=False):
+            self.assertNotIn("switchblade", recovery.brewfile("Brewfile", ROOT, fallback_casks=[]))
+            self.assertNotIn("anomalyco/tap/switchblade", recovery.manifest("macos")[1])
+        personal = recovery.brewfile("Brewfile.personal", ROOT, fallback_casks=[])
+        self.assertIn("cask 'grok-bot' unless File.directory?('/Applications/Grok Bot.app')", personal)
+        self.assertIn("cask 'ampcode/tap/amp@beta', trusted: true", personal)
+        self.assertNotIn("tuist", personal)
+
+    def test_missing_guard_or_tap_consent_stops_recovery(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(recovery, "ROOT", Path(temp)):
+            directory = Path(temp) / "packages"
+            directory.mkdir()
+            for row in ('"brew-cask:org/tap/app" = { env = "bundle" }',
+                        '"brew-cask:app" = { env = "install-app" }',
+                        '"brew-cask:org/tap/app" = { env = "receipts" } # trusted'):
+                (directory / "config.macos.toml").write_text(row)
+                with self.assertRaisesRegex(ValueError, "cask declaration"):
+                    recovery.manifest("macos")
 
     def test_cask_commands_reject_unrelated_executable(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -140,32 +169,36 @@ class PreviewTests(unittest.TestCase):
                 layers = preview.package_env("darwin", "server", "", preview=True).split(",")
                 self.assertEqual("install-switchblade" in layers, expected)
 
-    @patch.object(preview, "supports_switchblade", return_value=True)
+    @patch.object(recovery, "supports_switchblade", return_value=True)
     def test_brewfile_parity(self, _supported):
         expected = []
-        guards = {}
-        for profile, filename in (("server", "Brewfile"), ("personal", "Brewfile.personal")):
-            formulae, casks = recovery.packages("macos" if profile == "server" else "personal")
+        guards = {
+            "ardia": "/Applications/Ardia.app",
+            "anomalyco/tap/switchblade": "/Applications/Switchblade.app",
+            "chatgpt": "/Applications/ChatGPT.app",
+            "grok-bot": "/Applications/Grok Bot.app",
+            "rex-app@snapshot": "/Applications/Rex.app",
+        }
+        for profile, group in (("server", "macos"), ("personal", "personal")):
+            formulae = recovery.core_formulae(group)
             expected.extend("brew:" + f for f in formulae)
-            expected.extend("brew-cask:" + c for c in casks)
-            for line in (ROOT / filename).read_text().splitlines():
-                if line.startswith(("brew 'ampcode/tap/ampcode'", "cask 'tuist'", "cask 'jdx/arbitre/arbitre'", "brew 'nanoxd/skl/skl'")):
-                    continue
-                if line == "brew 'mas'" or not line.startswith(("brew ", "cask ")):
-                    continue
-                key = ("brew:" if line.startswith("brew ") else "brew-cask:") + line.split("'")[1]
-                expected.append(key)
-                if "unless" in line:
-                    guards[key] = line.split("'")[3]
+            if profile == "server":
+                expected.extend(["brew:mise", "brew:openssl", "brew:mattt/tap/mdexclude"])
+            casks = recovery.manifest(group)[1]
+            for name, guard in casks.items():
+                self.assertEqual(guard, guards.get(name))
+                if name not in ("tuist", "jdx/arbitre/arbitre"):
+                    expected.append("brew-cask:" + name)
             with patch.object(Path, "is_dir", return_value=False):
-                self.assertCountEqual(packages(preview.package_env("darwin", profile, "", preview=True)), expected)
-        self.assertEqual(preview.APPS, guards)
+                layers = preview.package_env("darwin", profile, "", preview=True)
+                self.assertEqual("install-chatgpt" in layers, profile == "personal")
+                self.assertCountEqual(packages(layers), expected)
         core = [k for k in expected if k.startswith("brew:") and "/" not in k
                 and k not in ("brew:openssl", "brew:mise")]
         self.assertCountEqual(packages("macos,personal"), core)
         with patch.object(Path, "is_dir", return_value=True):
             actual = packages(preview.package_env("darwin", "personal", "", preview=True))
-            self.assertCountEqual(actual, set(expected) - set(guards))
+            self.assertCountEqual(actual, set(expected) - {"brew-cask:" + name for name in guards})
 
     def test_personal_store_ids_and_standalone_guard(self):
         import runpy
@@ -173,6 +206,8 @@ class PreviewTests(unittest.TestCase):
             packages, apps, present = runpy.run_path(str(ROOT / "audit"))["manifests"](True)
         self.assertIn("git-delta", packages["brew"])
         self.assertIn("firefox", packages["cask"])
+        self.assertEqual(present["chatgpt"], "/Applications/ChatGPT.app")
+        self.assertEqual(present["ardia"], "/Applications/Ardia.app")
         self.assertEqual(apps["477670270"], "2Do")
         self.assertEqual(present["477670270"], "/Applications/2Do.app")
         self.assertEqual(apps["899247664"], "TestFlight")
@@ -329,7 +364,7 @@ esac
                 code = """import sys, os, types
 import mise_packages
 sys.platform = sys.argv.pop(1)
-os.uname = lambda: types.SimpleNamespace(machine="arm64")
+os.uname = lambda: types.SimpleNamespace(machine="arm64", sysname="Darwin", release="24.0")
 mise_packages.check_cask_commands = lambda apps: None
 mise_packages.main()
 """

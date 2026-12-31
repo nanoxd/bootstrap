@@ -1,18 +1,18 @@
 [bootstrap.packages]
 "brew-cask:alfred" = { env = "receipts" }
-"brew-cask:ampcode/tap/amp@beta" = { env = "bundle" }
+"brew-cask:ampcode/tap/amp@beta" = { env = "bundle" } # trusted
 "brew-cask:android-studio" = { env = "receipts" }
 "brew-cask:bambu-studio" = { env = "receipts" }
-"brew-cask:chatgpt" = { env = "install-chatgpt" }
+"brew-cask:chatgpt" = { env = "install-chatgpt" } # /Applications/ChatGPT.app
 "brew-cask:claude" = { env = "receipts" }
 "brew-cask:cleanshot" = { env = "receipts" }
 "brew-cask:discord" = { env = "receipts" }
 "brew-cask:firefox" = { env = "receipts" }
 "brew-cask:fork" = { env = "receipts" }
 "brew-cask:forklift" = { env = "receipts" }
-"brew-cask:grok-bot" = { env = "install-grok-bot" }
+"brew-cask:grok-bot" = { env = "install-grok-bot" } # /Applications/Grok Bot.app
 "brew-cask:hammerspoon" = { env = "receipts" }
-"brew-cask:anomalyco/tap/hex" = { env = "bundle" }
+"brew-cask:anomalyco/tap/hex" = { env = "bundle" } # trusted
 "brew-cask:iina" = { env = "receipts" }
 "brew-cask:imageoptim" = { env = "receipts" }
 "brew-cask:itsycal" = { env = "receipts" }
@@ -26,11 +26,11 @@
 "brew-cask:proxyman" = { env = "bundle" }
 "brew-cask:prusaslicer" = { env = "receipts" }
 "brew-cask:quicklook-video" = { env = "receipts" }
-"brew-cask:rex-app@snapshot" = { env = "install-rex-app" }
+"brew-cask:rex-app@snapshot" = { env = "install-rex-app" } # /Applications/Rex.app
 "brew-cask:spotify" = { env = "receipts" }
 "brew-cask:tuist" = { env = "native" }
 "brew-cask:veracrypt" = { env = "bundle" }
-"brew-cask:darrylmorley/whatcable/whatcable" = { env = "bundle" }
+"brew-cask:darrylmorley/whatcable/whatcable" = { env = "bundle" } # trusted
 "brew-cask:zoom" = { env = "bundle" }
 
 [bootstrap.settings.macos.defaults."com.apple.dock"]

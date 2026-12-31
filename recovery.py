@@ -1,5 +1,6 @@
 """Read literal mise entries for native Bundle recovery and offline audit."""
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -43,16 +44,44 @@ def store_apps():
     return apps
 
 
-def packages(group):
+def supports_switchblade():
+    host = os.uname()
+    return host.sysname == "Darwin" and host.machine == "arm64" and int(host.release.split(".")[0]) >= 24
+
+
+def cask_entries(group):
+    """Read only literal cask declarations. Require explicit trust for qualified taps."""
+    rows = (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines()
+    entries = {}
+    for row in rows:
+        if not row.strip().startswith('"brew-cask:'):
+            continue
+        match = re.fullmatch(
+            r'"brew-cask:((?:[a-z0-9_.-]+/[a-z0-9_.-]+/)?[a-z0-9@_.-]+)" = '
+            r'\{ env = "(receipts|native|bundle|install-[a-z0-9-]+)" \}'
+            r'(?: # (trusted)? ?(/Applications/[A-Za-z0-9 ._-]+\.app)?)?', row)
+        if not match:
+            raise ValueError(f"Invalid cask declaration: {row}")
+        name, env, trusted, guard = match.groups()
+        if (name in entries or ("/" in name) != bool(trusted)
+                or env.startswith("install-") != bool(guard)
+                or (env == "receipts" and (trusted or "@" in name))):
+            raise ValueError(f"Invalid or duplicate cask declaration: {row}")
+        if name == "anomalyco/tap/switchblade" and not supports_switchblade():
+            continue
+        entries[name] = (env, guard)
+    return entries
+
+
+def core_formulae(group):
     rows = (ROOT / "packages" / f"config.{group}.toml").read_text()
-    formulae = re.findall(r'^"brew:([a-z0-9@+_.-]+)" = \{\}$', rows, re.M)
-    casks = re.findall(r'^"brew-cask:([a-z0-9-]+)" = \{ env = "receipts" \}$', rows, re.M)
-    return formulae, casks
+    return re.findall(r'^"brew:([a-z0-9@+_.-]+)" = \{\}$', rows, re.M)
 
 
 def manifest(group):
     from mise_tools import MAC_DEVELOPER, PERSONAL_FORMULAE
-    formulae, casks = packages(group)
+    formulae = core_formulae(group)
+    casks = {name: guard for name, (_, guard) in cask_entries(group).items()}
     tools = MAC_DEVELOPER if group == "macos" else PERSONAL_FORMULAE
     return [*tools, *formulae], casks, store_apps() if group == "personal" else {}
 
@@ -65,7 +94,17 @@ def brewfile(filename, root, *, fallback_casks):
     """Include only casks that mise did not hand off to Homebrew."""
     group = "macos" if filename == "Brewfile" else "personal"
     source = (root / filename).read_text()
-    return source.replace(directive(group), "\n".join(f"cask '{name}'" for name in fallback_casks))
+    lines = []
+    for name, (env, guard) in cask_entries(group).items():
+        if env == "native" or (env == "receipts" and name not in fallback_casks):
+            continue
+        line = f"cask '{name}'"
+        if "/" in name:
+            line += ", trusted: true"
+        if guard:
+            line += f" unless File.directory?('{guard}')"
+        lines.append(line)
+    return source.replace(directive(group), "\n".join(lines))
 
 
 if __name__ == "__main__":

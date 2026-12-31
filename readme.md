@@ -400,8 +400,13 @@ recovery use Bundle for these applications.
 Add an unconditional first-party cask that supports receipt handoff once in
 `provisioning/packages/config.macos.toml` or `config.personal.toml`. Use the
 literal form `"brew-cask:example" = { env = "receipts" }`. Bundle recovery and
-the offline audit read the same entries. Keep guarded apps, third-party taps
-and packages with installer scripts in both native and mise manifests.
+the offline audit read the same entries. Use `env = "bundle"` for installer hooks
+and `env = "native"` for recovery alone. A qualified tap requires an explicit
+`# trusted` marker. For apps that may already exist, use a unique install
+environment and include the exact app path on the same line, as in
+`"brew-cask:chatgpt" = { env = "install-chatgpt" } # /Applications/ChatGPT.app`.
+Bootstrap reads these comments during planning, offline audit and Bundle
+installation. Keep Switchblade restricted to Apple Silicon on Sequoia or later.
 
 On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
@@ -661,7 +666,7 @@ I'd recommend dumping out your own configurations on your existing PC.
 To snapshot your current setup:
 
 ```sh
-brew bundle dump --force --file=./Brewfile
+brew bundle dump --file=./Brewfile.snapshot
 ```
 
 ### Dotfiles

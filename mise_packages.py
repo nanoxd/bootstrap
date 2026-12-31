@@ -21,20 +21,6 @@ from profiles import configuration, selected_profile
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
 MINIMUM = (2026, 12, 15)
-SWITCHBLADE = "brew-cask:anomalyco/tap/switchblade"
-APPS = {
-    SWITCHBLADE: "/Applications/Switchblade.app",
-    "brew-cask:chatgpt": "/Applications/ChatGPT.app",
-    "brew-cask:ardia": "/Applications/Ardia.app",
-    "brew-cask:grok-bot": "/Applications/Grok Bot.app",
-    "brew-cask:rex-app@snapshot": "/Applications/Rex.app",
-}
-
-
-def supports_switchblade():
-    # Darwin 24 is macOS Sequoia, the minimum supported by the vendor cask.
-    host = os.uname()
-    return host.machine == "arm64" and int(host.release.split(".")[0]) >= 24
 
 
 def supported_version(version, minimum=MINIMUM):
@@ -56,11 +42,10 @@ def package_env(platform, profile, path, preview=False):
             names.append("install-rust")
     elif preview:
         names.extend(("bundle", "receipts"))
-        for key, app in APPS.items():
-            if key == SWITCHBLADE and not supports_switchblade():
-                continue
-            if not Path(app).is_dir():
-                names.append("install-" + key.split(":")[1].split("/")[-1].split("@")[0])
+        for group in settings.packages:
+            for env, guard in recovery.cask_entries(group).values():
+                if guard and not Path(guard).is_dir():
+                    names.append(env)
         names.append(openssl_env(path))
     return ",".join(names)
 
@@ -129,7 +114,8 @@ def install(platform, profile, run, dry_run, receipts=False, changes=None):
         raise ValueError("Use the native backend on Intel Macs")
     for group in configuration(platform, profile).packages:
         filename = "Brewfile" if group == "macos" else "Brewfile.personal"
-        formulae, apps = recovery.packages(group)
+        formulae = recovery.core_formulae(group)
+        apps = [name for name, (env, _) in recovery.cask_entries(group).items() if env == "receipts"]
         try:
             if formulae:
                 apply("brew", group)

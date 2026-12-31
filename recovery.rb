@@ -8,7 +8,10 @@ module Recovery
     formulae.each do |name|
       name.include?("/") ? bundle.brew(name, trusted: true) : bundle.brew(name)
     end
-    casks.each { |name| bundle.cask name }
+    casks.each do |name, guard|
+      next if guard && File.directory?(guard)
+      name.include?("/") ? bundle.cask(name, trusted: true) : bundle.cask(name)
+    end
     apps.each do |id, (name, guard)|
       bundle.mas name, id: Integer(id) unless guard && File.directory?(guard)
     end

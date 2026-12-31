@@ -46,6 +46,9 @@ def manifests(personal):
                 formulae, casks, store = recovery.manifest(group)
                 packages["brew"].update(formulae)
                 packages["cask"].update(casks)
+                for name, guard in casks.items():
+                    if guard and Path(guard).is_dir():
+                        present[name] = guard
                 for key, (name, guard) in store.items():
                     apps[key] = name
                     if guard and Path(guard).is_dir():
@@ -56,7 +59,7 @@ def manifests(personal):
                 continue
             platform_guard = " || !Hardware::CPU.arm? || MacOS.version < :sequoia"
             if line.endswith(platform_guard):
-                if not mise_packages.supports_switchblade():
+                if not recovery.supports_switchblade():
                     continue
                 line = line.removesuffix(platform_guard)
             guard = re.search(r" unless File\.directory\?\('([^']+\.app)'\)$", line)

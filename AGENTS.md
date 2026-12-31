@@ -126,10 +126,15 @@ Keep package declarations literal so the read-only `audit` parser can inspect th
 Add an unconditional first-party cask that supports receipt handoff once in
 `provisioning/packages/config.macos.toml` or `config.personal.toml`. Use the
 literal form `"brew-cask:example" = { env = "receipts" }`. Bundle recovery and
-the offline audit read the same entries. Keep guarded apps, third-party taps
-and packages with installer scripts in both native and mise manifests.
+the offline audit read the same entries. Use `env = "bundle"` for installer hooks
+and `env = "native"` for recovery alone. A qualified tap requires an explicit
+`# trusted` marker. For apps that may already exist, use a unique install
+environment and include the exact app path on the same line, as in
+`"brew-cask:chatgpt" = { env = "install-chatgpt" } # /Applications/ChatGPT.app`.
+Bootstrap reads these comments during planning, offline audit and Bundle
+installation. Keep Switchblade restricted to Apple Silicon on Sequoia or later.
 
-- **Homebrew packages**: Use `"brew:name" = {}` in the mise package profile for unconditional core formulae. Add exceptions to the appropriate section in `Brewfile` (tap, brew, cask, or mas). Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
+- **Homebrew packages**: Use `"brew:name" = {}` in the mise package profile for unconditional core formulae. Keep formula exceptions and tap URLs in the Brewfile. Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Mac App Store apps**: Declare IDs once in `provisioning/appstore/config.toml` with the app name in the trailing comment. Keep `mas` scoped to the personal install and audits offline.
 - **Standalone app bundles**: Prefer [macos-app](https://mise.jdx.dev/bootstrap/packages/macos-app.html) for stable versioned downloads with verified SHA-256 checksums. Preserve vendor identity checks when a signed feed supplies changing URLs, as with Muse.
 - **Rust tools**: Prefer a Homebrew formula in `Brewfile`. If `brew info <name>` finds nothing, add a cargo declaration in `provisioning/tools/config.rust.toml`.

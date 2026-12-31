@@ -16,7 +16,7 @@
 "brew:editorconfig" = {}
 "brew:grc" = {}
 "brew:ack" = {}
-"brew-cask:jdx/arbitre/arbitre" = { env = "native" }
+"brew-cask:jdx/arbitre/arbitre" = { env = "native" } # trusted
 "brew:nmap" = {}
 "brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:ttfautohint" = {}
@@ -31,11 +31,11 @@
 "brew-cask:1password-cli" = { env = "bundle" }
 "brew-cask:android-commandlinetools" = { env = "bundle" }
 "brew-cask:orbstack" = { env = "bundle" }
-"brew-cask:ardia" = { env = "install-ardia" }
+"brew-cask:ardia" = { env = "install-ardia" } # /Applications/Ardia.app
 "brew-cask:font-iosevka-nerd-font" = { env = "receipts" }
 "brew-cask:google-chrome" = { env = "receipts" }
 "brew-cask:screens-connect" = { env = "bundle" }
-"brew-cask:anomalyco/tap/switchblade" = { env = "install-switchblade" }
+"brew-cask:anomalyco/tap/switchblade" = { env = "install-switchblade" } # trusted /Applications/Switchblade.app
 "brew-cask:tailscale-app" = { env = "bundle" }
 "brew-cask:zed" = { env = "receipts" }
 
