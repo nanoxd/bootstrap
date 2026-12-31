@@ -16,8 +16,9 @@ Conda environments. Revisit these decisions when the missing capabilities change
 | Homebrew ImageMagick | Conda 7.1.2-31 trailed 7.1.2-39. Recheck output formats and delegates at version parity. |
 | Homebrew librsvg | The GdkPixbuf loader registration still needs brew postinstall. |
 | Homebrew EditorConfig | The Python CLI accepted named files but rejected stdin via editorconfig -. Keep the C library and CLI together. |
-| Homebrew HandBrake, ttfautohint, pngcrush, potrace, dfu-util | No matching release resolved with mise latest conda for these names. Keep device and media workflows intact. |
-| Homebrew grc, trash | Keep grc with its color rules and Python runtime. Apple’s trash lacks the Homebrew command’s Finder and listing options. Neither resolved through Conda. |
+| Homebrew HandBrake | Mise installed the signed HandBrakeCLI 1.12.0 DMG with its HTTP backend on Jade. Both builds listed the same presets. Both AV1 modes produced different decoded output on a short sample. Compare SVT-AV1 versions before switching (upstream 4.3.1, Homebrew 4.3.0). Use the supplied production and preservation presets for DNxHR and FFV1. |
+| Homebrew ttfautohint, pngcrush, potrace, dfu-util | No matching release resolved with mise latest conda for these names. Keep device and media workflows intact. |
+| Homebrew grc, trash | Check for grcat, shell color rules and direct paths to the keg-only trash executable before retiring these formulae. Jade’s Fish and Zsh resolve Apple’s trash, which lacks the Homebrew command’s Finder and listing options. |
 | Homebrew Git, OpenSSL, Bash, Fish, binutils, GNU sed, coreutils, Lua, nmap, mise | Preserve the bootstrap prerequisites, login shells, GNU command names and linked libraries. Lua is used by nmap and LuaRocks. |
 | 1Password CLI cask | Keep completions and desktop authorization together. Verify biometric integration before changing provider. |
 
