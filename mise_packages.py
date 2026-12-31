@@ -69,8 +69,7 @@ def core_formula(name):
 def bundle_exceptions(source, formulae):
     """Leave unmirrored Brewfile additions with Bundle until their mise entry lands."""
     skip_brew = {*mise_tools.BREW_TOOLS, *formulae, "mas"}
-    taps = {name.rsplit("/", 1)[0] for name in (*mise_tools.BREW_TOOLS, *mise_tools.CASKS) if "/" in name}
-    skip = ("mas '", *(f"tap '{tap}'," for tap in taps), *(f"cask '{name}'" for name in mise_tools.CASKS))
+    skip = ("mas '", *(f"cask '{name}'" for name in mise_tools.CASKS))
     native = []
     for line in source.splitlines(keepends=True):
         if line.startswith(skip):

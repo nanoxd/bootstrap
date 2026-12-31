@@ -134,7 +134,7 @@ environment and include the exact app path on the same line, as in
 Bootstrap reads these comments during planning, offline audit and Bundle
 installation. Keep Switchblade restricted to Apple Silicon on Sequoia or later.
 
-- **Homebrew packages**: Use `"brew:name" = {}` in the mise package profile for unconditional core formulae. Keep formula exceptions and tap URLs in the Brewfile. Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
+- **Homebrew packages**: Use `"brew:name" = {}` in the mise package profile for unconditional core formulae. Keep formula exceptions in the Brewfile. Declare nonstandard tap URLs once in `provisioning/packages/config.bundle.toml` for mise and native recovery. Entries from a non-Homebrew tap use the full `user/tap/name` and `trusted: true`, since Homebrew 7 refuses to load untrusted taps.
 - **Mac App Store apps**: Declare IDs once in `provisioning/appstore/config.toml` with the app name in the trailing comment. Keep `mas` scoped to the personal install and audits offline.
 - **Standalone app bundles**: Prefer [macos-app](https://mise.jdx.dev/bootstrap/packages/macos-app.html) for stable versioned downloads with verified SHA-256 checksums. Preserve vendor identity checks when a signed feed supplies changing URLs, as with Muse.
 - **Rust tools**: Prefer a Homebrew formula in `Brewfile`. If `brew info <name>` finds nothing, add a cargo declaration in `provisioning/tools/config.rust.toml`.

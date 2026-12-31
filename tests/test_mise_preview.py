@@ -86,12 +86,26 @@ class PreviewTests(unittest.TestCase):
 
     def test_preview_uses_explicit_homebrew_tap_urls(self):
         # A nonstandard tap name otherwise resolves to owner/homebrew-tap.
-        source = (ROOT / "Brewfile").read_text() + (ROOT / "Brewfile.personal").read_text()
-        expected = re.findall(r"^tap '([^']+)', '([^']+)'", source, re.M)
-        config = (ROOT / "provisioning/packages/config.bundle.toml").read_text()
-        self.assertTrue(config.startswith("[bootstrap.brew.taps]\n"))
-        actual = re.findall(r'^"([^"]+)" = "([^"]+)\.git"$', config, re.M)
-        self.assertCountEqual(actual, expected)
+        def native_taps(group):
+            raw = subprocess.check_output(["/usr/bin/python3", "-IB", str(ROOT / "recovery.py"), group])
+            return json.loads(raw)[3]
+
+        self.assertEqual(native_taps("macos"), {
+            "leostera/cargo-gc": "https://github.com/leostera/cargo-gc",
+            "jdx/arbitre": "https://github.com/jdx/arbitre",
+            "nanoxd/skl": "https://github.com/nanoxd/skl",
+        })
+        self.assertEqual(native_taps("personal"), {})
+
+    def test_recovery_rejects_duplicate_tap_origins(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(recovery, "ROOT", Path(tmp)):
+            directory = Path(tmp) / "packages"
+            directory.mkdir()
+            (directory / "config.bundle.toml").write_text(
+                '[bootstrap.brew.taps]\n"org/tools" = "https://github.com/org/tools.git"\n'
+                '"org/tools" = "https://github.com/other/tools.git"\n')
+            with self.assertRaisesRegex(ValueError, "duplicate tap"):
+                recovery.taps()
 
     def test_receipt_handoff_scope(self):
         self.assertFalse(preview.supports_receipts("Homebrew 6.0.21"))
@@ -284,6 +298,7 @@ brew 'new-unmirrored-formula'
         self.assertNotIn("mas 'Editor'", remaining)
         self.assertNotIn("brew 'mas'", remaining)
         self.assertIn("cask 'browser'", remaining)
+        self.assertIn("tap 'org/tools', 'https://example.org/tools'", remaining)
         self.assertIn("brew 'org/tools/cli', trusted: true", remaining)
         self.assertIn("brew 'new-unmirrored-formula'", remaining)
 

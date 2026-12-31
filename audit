@@ -57,24 +57,19 @@ def manifests(personal):
             line = raw.strip()
             if not line or line.startswith(("#", "tap ")):
                 continue
-            platform_guard = " || !Hardware::CPU.arm? || MacOS.version < :sequoia"
-            if line.endswith(platform_guard):
-                if not recovery.supports_switchblade():
-                    continue
-                line = line.removesuffix(platform_guard)
-            guard = re.search(r" unless File\.directory\?\('([^']+\.app)'\)$", line)
-            if guard:
-                line = line[:guard.start()]
-            pkg = re.fullmatch(r"(brew|cask) '([^']+)'(?:, trusted: true)?", line)
-            app = re.fullmatch(r"mas '([^']+)', id: (\d+)", line)
-            if pkg:
-                packages[pkg[1]].add(pkg[2])
-            elif app:
-                apps[app[2]] = app[1]
-            else:
+            # Allow literal additions without interpreting arbitrary Ruby.
+            entry = re.fullmatch(
+                r"(?:(brew|cask) '([^']+)'(?:, trusted: true)?|mas '([^']+)', id: (\d+))"
+                r"(?: unless File\.directory\?\('([^']+\.app)'\))?", line)
+            if not entry:
                 raise ValueError(f"Unsupported declaration in {filename}:{number}")
-            if guard and Path(guard[1]).is_dir():
-                present[pkg[2] if pkg else app[2]] = guard[1]
+            kind, token, title, app_id, guard = entry.groups()
+            if kind:
+                packages[kind].add(token)
+            else:
+                apps[app_id] = title
+            if guard and Path(guard).is_dir():
+                present[token or app_id] = guard
     return packages, apps, present
 
 

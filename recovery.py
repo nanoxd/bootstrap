@@ -30,6 +30,22 @@ def pacman(profile, backend):
     return packages
 
 
+def taps():
+    """Homebrew needs explicit URLs for repositories without the homebrew- prefix."""
+    header, *rows = (ROOT / "packages/config.bundle.toml").read_text().splitlines()
+    if header != "[bootstrap.brew.taps]":
+        raise ValueError("Invalid Homebrew tap header")
+    urls = {}
+    for row in rows:
+        if not row.strip() or row.startswith("#"):
+            continue
+        match = re.fullmatch(r'"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)" = "(https://github.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\.git"', row)
+        if not match or match[1] in urls:
+            raise ValueError(f"Invalid or duplicate tap: {row}")
+        urls[match[1]] = match[2]
+    return urls
+
+
 def store_apps():
     apps = {}
     for line in (ROOT / "appstore/config.toml").read_text().splitlines():
@@ -109,4 +125,5 @@ def brewfile(filename, root, *, fallback_casks):
 
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT.parent))  # Bundle invokes Python in isolated mode.
-    print(json.dumps(manifest(sys.argv[1])))
+    group = sys.argv[1]
+    print(json.dumps([*manifest(group), taps() if group == "macos" else {}]))
