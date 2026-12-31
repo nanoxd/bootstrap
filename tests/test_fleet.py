@@ -18,9 +18,9 @@ class FleetTests(unittest.TestCase):
         self.env = dict(HOME=str(self.home), REPOS_MANIFEST=str(self.manifest),
                         BOOTSTRAP_BACKEND="native", PATH="/usr/bin:/bin", GIT_CONFIG_NOSYSTEM="1",
                         BLOOD_OFFLINE="1")
-        self.compiler = self.home / ".blood/toolchains/v0.0.28/blood"
+        self.compiler = self.home / ".blood/toolchains/v0.0.29/blood"
         self.compiler.parent.mkdir(parents=True)
-        self.compiler.write_text("#!/bin/sh\necho 'blood 0.0.28 (fixture)'\n")
+        self.compiler.write_text("#!/bin/sh\necho 'blood 0.0.29 (fixture)'\n")
         self.compiler.chmod(0o755)
 
     def install(self, **env):
@@ -31,13 +31,13 @@ class FleetTests(unittest.TestCase):
         provision = self.source / "provision"
         provision.mkdir(parents=True)
         (self.source / "install.py").write_text("raise SystemExit('ran the old installer')")
-        (provision / "package.blood").write_text('Package {\n    toolchain: "0.0.28"\n}\n')
+        (provision / "package.blood").write_text('Package {\n    toolchain: "0.0.29"\n}\n')
         build = provision / "build.sh"
         build.write_text("""#!/bin/sh
 set -e
 cd "$(dirname "$0")"
 echo build >> "$HOME/steps"
-test "$(command -v blood)" = "$HOME/.blood/toolchains/v0.0.28/blood"
+test "$(command -v blood)" = "$HOME/.blood/toolchains/v0.0.29/blood"
 cp fixture fleet-install
 chmod +x fleet-install
 """)
@@ -45,7 +45,7 @@ chmod +x fleet-install
         (provision / "fixture").write_text("""#!/bin/sh
 set -e
 test "$#" -eq 1 && test "$1" = --apply || exit 18
-test "$(command -v blood)" = "$HOME/.blood/toolchains/v0.0.28/blood"
+test "$(command -v blood)" = "$HOME/.blood/toolchains/v0.0.29/blood"
 echo apply >> "$HOME/steps"
 """ + body)
         for args in (["init", "-q"], ["add", "install.py", "provision"],

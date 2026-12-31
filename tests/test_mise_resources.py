@@ -102,13 +102,13 @@ cat "$MISE_CONFIG_DIR/config.$2.toml"''')
         target = self.home / "dev/agent-config"
         self.tool("gh", "echo https")
         self.tool("uv", "exit 89")
-        self.tool("blood", "echo 'blood 0.0.28'")
+        self.tool("blood", "echo 'blood 0.0.29'")
         self.env["BLOOD_OFFLINE"] = "1"
         self.execute("git", "init", "-q", str(source)).check_returncode()
         self.execute("git", "config", "--global", f"url.{source}.insteadOf",
                      "https://github.com/nanoxd/agent-config.git").check_returncode()
         (source / "native").mkdir()
-        (source / "native/package.blood").write_text('Package {\n    toolchain: "0.0.28"\n}\n')
+        (source / "native/package.blood").write_text('Package {\n    toolchain: "0.0.29"\n}\n')
         launcher = source / "agent-config"
         launcher.write_text("""#!/bin/sh
 set -e

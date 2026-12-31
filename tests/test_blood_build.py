@@ -13,11 +13,11 @@ class BloodBuildTests(unittest.TestCase):
         self.project = self.home / "private checkout"
         self.project.mkdir(parents=True)
         self.manifest = self.project / "package.blood"
-        self.manifest.write_text('Package {\n    toolchain: "0.0.28"\n}\n')
+        self.manifest.write_text('Package {\n    toolchain: "0.0.29"\n}\n')
         self.bin = self.home / "bin"
-        self.chain = self.home / ".blood/toolchains/v0.0.28"
+        self.chain = self.home / ".blood/toolchains/v0.0.29"
         self.log = self.home / "steps"
-        self.tool(self.bin / "blood", "echo 'blood 0.0.27'")
+        self.tool(self.bin / "blood", "echo 'blood 0.0.28'")
         self.tool(self.bin / "uname", "echo 'Linux x86_64'")
         self.tool(self.bin / "curl", '''while [ "$1" != -o ]; do shift; done
 echo "download $2" >> "$HOME/steps"
@@ -38,7 +38,7 @@ exit "$BUILD_STATUS"''')
                                        BUILD_STATUS="0", **env), capture_output=True, text=True, timeout=8)
 
     def test_managed_pin_beats_old_path_without_moving_the_default(self):
-        self.tool(self.chain / "blood", "echo 'blood 0.0.28 (fixture)'")
+        self.tool(self.chain / "blood", "echo 'blood 0.0.29 (fixture)'")
         default = self.home / ".blood/default"
         default.symlink_to(self.bin)
         self.tool(self.home / ".local/bin/fleet-run", '''test "$1 $2 $3" = "--class focused --"
@@ -56,7 +56,7 @@ exec "$@"''')
         self.assertEqual(self.log.read_text().count("reservation"), 1)
 
     def test_use_matching_path_without_creating_a_default(self):
-        self.tool(self.bin / "blood", "echo 'blood 0.0.28'")
+        self.tool(self.bin / "blood", "echo 'blood 0.0.29'")
         result = self.build(BLOOD_OFFLINE="1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, f"{self.bin}\n")
@@ -64,7 +64,7 @@ exec "$@"''')
 
     def test_offline_and_wrong_pin_do_not_fetch_or_build(self):
         self.assertNotEqual(self.build(BLOOD_OFFLINE="1").returncode, 0)
-        self.manifest.write_text('Package {\n    toolchain: "0.0.27"\n}\n')
+        self.manifest.write_text('Package {\n    toolchain: "0.0.28"\n}\n')
         self.assertNotEqual(self.build().returncode, 0)
         self.assertFalse(self.log.exists())
 
@@ -75,11 +75,11 @@ exec "$@"''')
         lines = self.log.read_text().splitlines()
         self.assertEqual(len(lines), 1)
         self.assertTrue(lines[0].startswith("download "))
-        self.assertTrue(lines[0].endswith("/blood-0.0.28-linux-x86_64.tar.gz"))
+        self.assertTrue(lines[0].endswith("/blood-0.0.29-linux-x86_64.tar.gz"))
         self.assertEqual(list(self.chain.parent.iterdir()), [])
 
     def test_wrong_managed_compiler_stays_untouched(self):
-        self.tool(self.chain / "blood", "echo 'blood 0.0.280'")
+        self.tool(self.chain / "blood", "echo 'blood 0.0.290'")
         marker = self.chain / "keep"
         marker.touch()
         result = self.build()

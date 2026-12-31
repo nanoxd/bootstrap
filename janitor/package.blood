@@ -1,7 +1,7 @@
 Package {
     name: "janitor"
     entry: "janitor.main"
-    toolchain: "0.0.28"
+    toolchain: "0.0.29"
     deps: [Dep { name: "regex", source: .Blood }]
     ffi: Ffi {
         symbols: ["janitor_start", "janitor_stamp", "janitor_alarm", "setenv", "unsetenv"]

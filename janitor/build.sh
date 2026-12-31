@@ -57,9 +57,9 @@ elif command -v blood >/dev/null; then
   compiler=blood
 else
   case "$(uname -sm)" in
-    "Darwin arm64") host=macos-arm64; sha=67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1 ;;
-    "Linux x86_64") host=linux-x86_64; sha=6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b ;;
-    "Linux aarch64") host=linux-arm64; sha=657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce ;;
+    "Darwin arm64") host=macos-arm64; sha=f9d08c66232ecf20ac9b57653e9556fd1f21e956e72cae2ba7cf829e303e7e86 ;;
+    "Linux x86_64") host=linux-x86_64; sha=9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083 ;;
+    "Linux aarch64") host=linux-arm64; sha=7d89c373b932ae318c022644e7101fa9a2cd792ff293e76012c19abcc5b51025 ;;
     *) echo "No native Blood compiler for $(uname -sm). Use SIM_JANITOR_PREBUILT on Intel Macs." >&2; exit 1 ;;
   esac
   toolchain="$cache/blood-$version-$host"

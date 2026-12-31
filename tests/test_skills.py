@@ -70,8 +70,8 @@ test "$1" != "$FAIL"
         link.symlink_to(shared)
         native = self.installer.parent / "native"
         native.mkdir()
-        (native / "package.blood").write_text('Package {\n    toolchain: "0.0.28"\n}\n')
-        for tool, body in ((self.root / "blood", "echo 'blood 0.0.28'"),
+        (native / "package.blood").write_text('Package {\n    toolchain: "0.0.29"\n}\n')
+        for tool, body in ((self.root / "blood", "echo 'blood 0.0.29'"),
                            (self.installer.parent / "build.sh", 'echo build >> "$HOME/steps"; exit 43')):
             tool.write_text("#!/bin/sh\n" + body + "\n")
             tool.chmod(0o755)
