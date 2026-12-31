@@ -136,6 +136,7 @@ case "${1:-}" in
     fi
     command -v t3 >/dev/null || { echo "Install and sign in to T3 Code, then rerun make install." >&2; exit 1; }
     make t3-fleet
+    make signers
     make audit
     ;;
   *) echo "Usage: omarchy install|audit" >&2; exit 1 ;;

@@ -29,6 +29,8 @@ fi''')
             (self.home / script).write_text("")
         (self.home / "mise_tools.py").write_text(
             'import sys; print("tools", *sys.argv[1:], file=open("calls", "a"))')
+        (self.home / "allowed_signers.py").write_text(
+            'import sys\nif sys.argv[1] == "install": print("signers", file=open("calls", "a"))\n')
         (self.home / "dotfiles.py").write_text('import sys; print(sys.argv[1])')
         (self.home / "mise_packages.py").write_text(
             'import subprocess, sys\nsubprocess.run(["mise", sys.argv[1]], check=True)\n')
@@ -64,6 +66,7 @@ fi''')
         for target in ("update", "apply"):
             calls, _ = self.make(target)
             self.assertEqual(calls.count("drift"), 1)
+            self.assertEqual(calls.count("signers"), 1)
             self.assertLess(calls.index("apply"), calls.index("drift"))
 
     def test_check_reuses_only_successful_audits_and_keeps_failures(self):

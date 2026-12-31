@@ -1,0 +1,10 @@
+# Public keys that sign commits in the owner's repositories, one per line.
+# Every key here is registered on the owner's GitHub account.
+# Adding a line makes every machine trust that key, so it needs the owner's approval.
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOSe1MokKCOjw+DEaQsq/Os9firphGXqsaRUbZVTs6R1
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICVczSpkKL5vS69Mg2hUgpSMwRkDcQwV8Hn1JsILv3a8
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICIK8umQXGtICxbnzLceE6Tpg+qmbj5WMZBLyebck4MK
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHHHOufje3HgiVdQMnygrsXwIiEqdwHb1A6vL+Kl5m09
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID1djelpiHu9xVhl4rT4G6M10S3s31/hVeqvOuTcWSWs
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOuX7Ki208BFRpp5zqRLMjYgulTOSHOPJ9sejz0CNJr2
+nano@fdp.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL60WqOvbEnBhuZzug+9lbzCyAJYszrWljKH957ULwdI

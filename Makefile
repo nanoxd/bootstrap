@@ -67,7 +67,7 @@ remember-profile:
 .PHONY: audit-software
 audit audit-software:
 	@status=0; $(AUDIT_COMMAND) || status=1; \
-	for check in bun-audit python-audit $(if $(filter audit,$@),dotfiles-audit); do $(MAKE) $$check || status=1; done; \
+	for check in bun-audit python-audit signers-audit $(if $(filter audit,$@),dotfiles-audit); do $(MAKE) $$check || status=1; done; \
 	exit $$status
 
 update:
@@ -78,6 +78,13 @@ else
 	$(MAKE) apply-resources
 	$(MAKE) check
 endif
+
+.PHONY: signers signers-audit
+signers:
+	/usr/bin/python3 -B allowed_signers.py install
+
+signers-audit:
+	/usr/bin/python3 -B allowed_signers.py audit
 
 .PHONY: opencode opencode-token-pass
 opencode-token-pass: opencode
@@ -205,6 +212,7 @@ ifneq ($(BOOTSTRAP_BACKEND)-$(PACKAGE_BACKEND),mise-mise)
 	@echo "make apply requires mise. Use make install for native recovery." >&2; exit 1
 else
 	@HOMEBREW_NO_AUTO_UPDATE=1 /usr/bin/python3 -B mise_packages.py apply
+	@$(MAKE) signers
 ifeq ($(HOST_OS),Darwin)
 	@$(MAKE) cli CLI_STAGE=apps
 endif

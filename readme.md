@@ -593,13 +593,23 @@ make git-signing
 
 The script is safe to re-run. It generates an ED25519 key if one is missing,
 loads it into the macOS Keychain-backed SSH agent, registers the public key
-with GitHub as both an authentication key and a signing key, adds it to
-`~/.ssh/allowed_signers` so local verification works, and configures
+with GitHub as both an authentication key and a signing key, adds it and the
+shared signers below to `~/.ssh/allowed_signers`, and configures
 `~/.gitconfig.local` to sign with it. Steps that are already done are skipped,
 and existing GPG keys are left untouched.
 
 `BOOTSTRAP_SSH_KEY` overrides the key path and `BOOTSTRAP_SSH_KEY_TITLE` skips
 the prompt for the key's title on GitHub.
+
+`provisioning/signing/allowed_signers` lists the public keys that sign commits
+on every machine, so `git verify-commit` works wherever a commit was made.
+`make signers` adds missing lines to `~/.ssh/allowed_signers` and points Git at
+that file if nothing else does. It keeps lines only that machine has, never
+changes a signing key, and runs in `make apply` and `make update`. `make audit`
+fails when a shared signer is missing and names keys trusted on one machine only.
+Add a key only with the owner's approval, and only if it is registered on their
+GitHub account. Removing a line stops managing it and leaves it on machines that
+already have it.
 
 ### Simulator janitor
 
