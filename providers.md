@@ -45,5 +45,6 @@ packages and system Python even where mise provides interactive commands.
 Keep package installers (Tailscale, Karabiner, VeraCrypt and Zoom), Android SDK
 artifacts, OrbStack hooks, Proxyman completions and the Screens Connect remote
 access service under Bundle. Hex and WhatCable include binaries from trusted
-taps. Amp Beta is a versioned tap cask. The current receipt handoff supports
+taps. Amp Beta is a versioned tap cask. SimSlim is an Apple Silicon formula
+from a trusted tap, and bootstrap only installs it, without starting its service. The current receipt handoff supports
 unqualified tokens only. Preserve these taps and check receipts after upgrades.

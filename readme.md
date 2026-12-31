@@ -221,6 +221,8 @@ The bootstrap has two profiles, selected via `BOOTSTRAP_PROFILE`:
   apps every machine gets, like Chrome, Zed, Tailscale and Screens Connect.
   Both profiles install Switchblade from the vendor tap on Apple Silicon
   running macOS 15 or later. Existing Switchblade app bundles are preserved.
+  Both also install SimSlim on Apple Silicon without starting its service. An
+  installed copy is left at its version. Upgrade it with `brew upgrade simslim`.
 - `personal` — also installs `Brewfile.personal`, which adds the rest of the
   casks and the Mac App Store apps
 

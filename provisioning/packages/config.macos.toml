@@ -22,6 +22,7 @@
 "brew:pngcrush" = {}
 "brew:potrace" = {}
 "brew:dfu-util" = {}
+"brew:mobai-app/tap/simslim" = { env = "bundle" } # trusted
 "brew-cask:1password-cli" = { env = "bundle" }
 "brew-cask:android-commandlinetools" = { env = "bundle" }
 "brew-cask:orbstack" = { env = "bundle" }

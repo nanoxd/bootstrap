@@ -132,6 +132,15 @@ esac''')
                          "Repository paths", "Missing: cargo-whatfeatures"):
             self.assertNotIn(unwanted, result.stdout)
 
+    @unittest.skipUnless(os.uname().machine == "arm64", "SimSlim is Apple Silicon only")
+    def test_server_profile_reports_missing_simslim(self):
+        self.write("Brewfile", 'require_relative "recovery"; Recovery.apply(self, "macos")\n')
+        result = self.audit()
+        self.assertIn("  Missing: mobai-app/tap/simslim\n", result.stdout, result.stderr)
+        brew = self.home / "brew"
+        brew.write_text(brew.read_text().replace("openssl@4 foo", "openssl@4 mobai-app/tap/simslim foo"))
+        self.assertNotIn("simslim", self.audit().stdout)
+
     def test_personal_matches_ids_even_when_names_change_or_collide(self):
         result = self.audit("personal")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

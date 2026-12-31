@@ -63,6 +63,36 @@ class PreviewTests(unittest.TestCase):
         self.assertFalse(any(":" in name for name in common))
         self.assertCountEqual(personal, ["ampcode/tap/ampcode", "tealdeer"])
 
+    def test_missing_simslim_reaches_every_apple_silicon_installer(self):
+        simslim = "mobai-app/tap/simslim"
+        line = f"brew '{simslim}', trusted: true"
+        with tempfile.TemporaryDirectory() as prefix, patch.object(recovery, "HOMEBREW", Path(prefix)):
+            for arch, supported in (("arm64", True), ("x86_64", False)):
+                with patch.object(recovery.os, "uname", return_value=os.uname_result(
+                        ("Darwin", "mac", "25.0", "", arch))):
+                    source = preview.bundle_exceptions(
+                        recovery.brewfile("Brewfile", ROOT, fallback_casks=[]), recovery.core_formulae("macos"))
+                    self.assertEqual(line in source.splitlines(), supported)
+                    self.assertEqual(simslim in recovery.native("macos")[0], supported)
+                    self.assertEqual(simslim in recovery.manifest("macos")[0], supported)
+            # Bundle upgrades what it lists, so an installed copy stays out of it.
+            (Path(prefix) / "opt/simslim").mkdir(parents=True)
+            with patch.object(recovery.os, "uname", return_value=os.uname_result(
+                    ("Darwin", "mac", "25.0", "", "arm64"))):
+                self.assertNotIn("simslim", recovery.brewfile("Brewfile", ROOT, fallback_casks=[]))
+                self.assertNotIn(simslim, recovery.native("macos")[0])
+                self.assertIn(simslim, recovery.manifest("macos")[0])  # The audit still expects it.
+
+    def test_tap_formula_requires_trust_and_bundle(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(recovery, "ROOT", Path(temp)):
+            (Path(temp) / "packages").mkdir()
+            valid = '"brew:org/tap/cli" = { env = "bundle" } # trusted'
+            for rows in ('"brew:org/tap/cli" = {}', '"brew:org/tap/cli" = { env = "bundle" }',
+                         valid + "\n" + valid):
+                (Path(temp) / "packages/config.macos.toml").write_text(rows)
+                with self.assertRaisesRegex(ValueError, "tap formula"):
+                    recovery.manifest("macos")
+
     @patch.object(recovery, "supports_switchblade", return_value=True)
     def test_literal_package_inventory_matches_native_installers(self, _supported):
         # Keep the recovery check runnable even on hosts without mise.
@@ -81,6 +111,8 @@ class PreviewTests(unittest.TestCase):
             formulae = recovery.core_formulae(name)
             casks = recovery.manifest(name)[1]
             expected.extend("brew:" + f for f in formulae)
+            if name == "macos":
+                expected.append("brew:mobai-app/tap/simslim")
             expected.extend("brew-cask:" + c for c in casks)
             self.assertCountEqual([k for k in keys if not k.startswith("brew:openssl@")], expected)
 
@@ -198,7 +230,7 @@ class PreviewTests(unittest.TestCase):
             formulae = recovery.core_formulae(group)
             expected.extend("brew:" + f for f in formulae)
             if profile == "server":
-                expected.extend(["brew:mise", "brew:openssl"])
+                expected.extend(["brew:mise", "brew:openssl", "brew:mobai-app/tap/simslim"])
             casks = recovery.manifest(group)[1]
             for name, guard in casks.items():
                 self.assertEqual(guard, guards.get(name))
@@ -382,6 +414,7 @@ import mise_packages
 sys.platform = sys.argv.pop(1)
 os.uname = lambda: types.SimpleNamespace(machine="arm64", sysname="Darwin", release="24.0")
 mise_packages.check_cask_commands = lambda apps: None
+mise_packages.recovery.HOMEBREW = mise_packages.Path.home()
 mise_packages.main()
 """
                 result = subprocess.run(["/usr/bin/python3", "-B", "-c", code, platform, action],
@@ -416,6 +449,7 @@ mise_packages.main()
             self.assertLess(calls.index("bootstrap --only tools --yes"), calls.index("apply --manager mas --yes"))
             self.assertIn('"mas:899247664"', calls)
             self.assertIn("cask '1password-cli'", calls)
+            self.assertIn("brew 'mobai-app/tap/simslim', trusted: true\n", calls)
             self.assertIn("cask 'karabiner-elements'", calls)
             self.assertIn("env=macos\n", calls)
             self.assertEqual(calls.count("apply --manager brew-cask --yes"), 2)

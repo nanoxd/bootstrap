@@ -7,6 +7,8 @@ import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parent / "provisioning"
+HOMEBREW = Path("/opt/homebrew")
+ARM_FORMULAE = {"mobai-app/tap/simslim"}
 
 
 def pacman(profile, backend):
@@ -94,9 +96,28 @@ def core_formulae(group):
     return re.findall(r'^"brew:([a-z0-9@+_.-]+)" = \{\}$', rows, re.M)
 
 
+def tap_formulae(group):
+    """Read formulae from trusted taps, which stay with Bundle on every backend."""
+    names = []
+    for row in (ROOT / "packages" / f"config.{group}.toml").read_text().splitlines():
+        if not re.match(r'\s*"brew:[^"]*/', row):
+            continue
+        match = re.fullmatch(r'"brew:([a-z0-9_.-]+/[a-z0-9_.-]+/[a-z0-9@+_.-]+)" = \{ env = "bundle" \} # trusted', row)
+        if not match or match[1] in names:
+            raise ValueError(f"Invalid or duplicate tap formula: {row}")
+        if match[1] not in ARM_FORMULAE or os.uname().machine == "arm64":
+            names.append(match[1])
+    return names
+
+
+def installed_taps(group):
+    """Plain Bundle runs upgrade what they list, so leave out installed tap formulae."""
+    return {name for name in tap_formulae(group) if (HOMEBREW / "opt" / name.split("/")[-1]).exists()}
+
+
 def manifest(group):
     from mise_tools import MAC_DEVELOPER, PERSONAL_FORMULAE
-    formulae = core_formulae(group)
+    formulae = [*tap_formulae(group), *core_formulae(group)]
     casks = {name: guard for name, (_, guard) in cask_entries(group).items()}
     tools = MAC_DEVELOPER if group == "macos" else PERSONAL_FORMULAE
     return [*tools, *formulae], casks, store_apps() if group == "personal" else {}
@@ -107,10 +128,11 @@ def directive(group):
 
 
 def brewfile(filename, root, *, fallback_casks):
-    """Include only casks that mise did not hand off to Homebrew."""
+    """Include missing tap formulae and casks that mise did not hand off to Homebrew."""
     group = "macos" if filename == "Brewfile" else "personal"
     source = (root / filename).read_text()
-    lines = []
+    lines = [f"brew '{name}', trusted: true" for name in tap_formulae(group)
+             if name not in installed_taps(group)]
     for name, (env, guard) in cask_entries(group).items():
         if env == "native" or (env == "receipts" and name not in fallback_casks):
             continue
@@ -123,7 +145,12 @@ def brewfile(filename, root, *, fallback_casks):
     return source.replace(directive(group), "\n".join(lines))
 
 
+def native(group):
+    formulae, casks, apps = manifest(group)
+    formulae = [name for name in formulae if name not in installed_taps(group)]
+    return [formulae, casks, apps, taps() if group == "macos" else {}]
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT.parent))  # Bundle invokes Python in isolated mode.
-    group = sys.argv[1]
-    print(json.dumps([*manifest(group), taps() if group == "macos" else {}]))
+    print(json.dumps(native(sys.argv[1])))
