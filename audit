@@ -4,11 +4,13 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+from xml.parsers.expat import ExpatError
 
 import cli_installs
 import desktop_power
@@ -187,15 +189,38 @@ def repositories():
     report("Repository paths", paths, {path for path in paths if (dev / path).exists()})
 
 
+def check_janitor():
+    # Do not execute the installed program or consult launchd. A legacy script
+    # and a plist invoking python3 both need replacement, independently.
+    binary = HOME / ".local/bin/sim-janitor"
+    native = False
+    if binary.is_file() and os.access(binary, os.X_OK):
+        try:
+            with binary.open("rb") as stream:
+                magic = int.from_bytes(stream.read(4), "big")
+            native = magic in (0xCFFAEDFE, 0xCAFEBABE, 0xCAFEBABF)  # 64-bit Mach-O or universal
+        except OSError:
+            pass
+    agents = HOME / "Library/LaunchAgents"
+    files = [agents / f"dev.{owner}.sim-janitor.plist" for owner in ("nanoxd", "mise")]
+    installed = [file for file in files if file.is_file()]
+    if len(installed) != 1:
+        return native, False
+    try:
+        with installed[0].open("rb") as stream:
+            job = plistlib.load(stream)
+    except (OSError, ValueError, plistlib.InvalidFileException, ExpatError):
+        return native, False
+    return native, (isinstance(job, dict) and job.get("Label") == installed[0].stem and
+                    job.get("Program", str(binary)) == str(binary) and
+                    job.get("ProgramArguments") == [str(binary), "run"] and
+                    job.get("StartInterval") == 300 and job.get("RunAtLoad") is True)
+
+
 def setup_files(personal):
-    local = HOME / ".local/bin"
     profile = "personal" if personal else "server"
     checks = {item.name: item.installed() for item in cli_installs.selected(profile)}
-    checks["sim-janitor"] = os.access(local / "sim-janitor", os.X_OK)
-    agents = HOME / "Library/LaunchAgents"
-    checks["sim-janitor LaunchAgent"] = sum(
-        (agents / f"dev.{owner}.sim-janitor.plist").is_file()
-        for owner in ("nanoxd", "mise")) == 1
+    checks["sim-janitor"], checks["sim-janitor LaunchAgent"] = check_janitor()
     if personal:
         checks["1Password"] = any((base / "Applications/1Password.app").is_dir()
                                   for base in (Path("/"), HOME))

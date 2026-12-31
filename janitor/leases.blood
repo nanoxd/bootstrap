@@ -1,0 +1,201 @@
+namespace janitor
+
+priv fn lease_path(c: Config, udid: str) -> str {
+    std.path.join(c.leases, "$udid.lock")
+}
+
+priv fn marker_path(c: Config, udid: str) -> str {
+    std.path.join(c.leases, "$udid.released")
+}
+
+// Other tools flock the file itself. Do not use a sibling sentinel, rename
+// the file, or truncate it before the lock is held.
+priv fn open_lock(path: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .ReadWriteCreateNoFollow)?
+    errdefer std.sys.Fs.close_quiet(move fd)
+    let info = std.sys.Fs.stat_fd(fd)?
+    if !(info.kind is .File) { fail std.sys.IoError { path: path.clone(), kind: .Invalid } }
+    move fd
+}
+
+priv fn lock_record(fd: std.os.Fd, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.truncate(fd, 0)?
+    std.sys.Fs.write_all(fd, "$text\n")?
+}
+
+priv fn lease_held(path: str) -> bool needs { std.sys.Fs } {
+    let fd = std.sys.Fs.open(path, .ReadNonBlockNoFollow) catch {
+        e => return !(e.kind is .NotFound)
+    }
+    defer std.sys.Fs.close_quiet(move fd)
+    (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)).is_err()
+}
+
+priv struct Busy { udid: str }
+
+priv fn lease_ids(peers: Vec<Peer>) -> Vec<str> {
+    let ids: Vec<str> = []
+    for peer in peers {
+        if !ids.contains(peer.udid) { ids.push(peer.udid.clone()) }
+    }
+    ids.sort()
+    ids
+}
+
+priv fn unlock(move handles: Vec<std.os.Fd>) needs { std.sys.Fs } {
+    for fd in move handles { std.sys.Fs.close_quiet(move fd) }
+}
+
+priv fn exclusive(c: Config, ids: Vec<str>) -> Vec<std.os.Fd>
+    needs { std.sys.Fs } fails { Busy, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(c.leases)?
+    let handles = Vec.new_linear<std.os.Fd>()
+    errdefer unlock(move handles)
+    for id in ids {
+        let fd = open_lock(lease_path(c, id))?
+        std.sys.Fs.lock(fd, .ExclusiveNonBlocking) catch {
+            e => {
+                std.sys.Fs.close_quiet(move fd)
+                if e.kind is .WouldBlock { fail Busy { udid: id.clone() } }
+                fail e
+            }
+        }
+        handles.push_linear(move fd)
+    }
+    move handles
+}
+
+@derive(std.Json)
+priv struct Outcome {
+    result: str, at: f64, pid: u32 = 0,
+    @std.Json(omit_empty) error: Option<str> = .None
+}
+
+priv fn record(handles: Vec<std.os.Fd>, result: str, error: str = "")
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    let text = std.json.encode(Outcome {
+        result: result.clone(), at: wall(), pid: std.sys.Process.pid(),
+        error: if error.is_empty() { .None } else { .Some(prefix(error, 200)) }
+    })
+    for fd in handles.view_linear() {
+        lock_record(fd, text) catch {
+            e => std.sys.Stdio.eprintln("sim-janitor: cannot record lease outcome: ${e.kind.message()}")
+        }
+    }
+}
+
+priv fn report_wait(fd: std.os.Fd, id: str, began: f64) needs { std.sys.Fs, std.sys.Stdio } {
+    let bytes = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(fd, 0, 65536, mut bytes) ?? 0
+    let .Ok(outcome) = try std.json.decode_bytes<Outcome>(bytes) else { return }
+    if outcome.at < began - 1.0 { return }
+    if outcome.result == "shut down" {
+        std.sys.Stdio.eprintln("sim-janitor lease: sim-janitor shut $id down while this lease waited; the command runs anyway, so boot the device if it needs one")
+    } else if outcome.result == "failed" {
+        std.sys.Stdio.eprintln("sim-janitor lease: sim-janitor tried to shut $id down while this lease waited and simctl did not confirm it; the device may be shutting down")
+    }
+}
+
+priv fn shared(fd: std.os.Fd, id: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    // A brief probe by status should not produce a shutdown warning.
+    for _ in 0..5 {
+        std.sys.Fs.lock(fd, .SharedNonBlocking) catch {
+            e => {
+                if !(e.kind is .WouldBlock) { fail e }
+                std.sys.Clock.sleep(std.time.millis(50))
+                continue
+            }
+        }
+        return
+    }
+    let began = wall()
+    std.sys.Stdio.eprintln("sim-janitor lease: waiting for sim-janitor, which is checking $id for shutdown")
+    std.sys.Fs.lock(fd, .Shared)?
+    report_wait(fd, id, began)
+}
+
+priv fn clear_marker(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.remove(path) catch {
+        e => { if !(e.kind is .NotFound) { fail e } }
+    }
+}
+
+priv fn marker_outcome(path: str, success: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !success { return clear_marker(path)? }
+    let fd = open_lock(path)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.set_times_fd(fd, .Now, .Now)?
+}
+
+priv fn close_watcher(move watcher: std.sys.SignalWatcher) needs { std.sys.Signals, std.sys.Stdio } {
+    std.sys.Signals.close(move watcher) catch {
+        e => std.sys.Stdio.eprintln("sim-janitor lease: cannot close signal watcher: ${e.kind.message()}")
+    }
+}
+
+// Keep the shared lock in this process until the child has actually exited.
+// The terminal delivers INT to the group. TERM and HUP addressed to the
+// wrapper are forwarded only to its still-unreaped child.
+priv fn run_leased(args: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Signals, std.sys.Stdio } fails { std.sys.IoError } {
+    let watcher = std.sys.Signals.open([.Int, .Term, .Hup])?
+    defer close_watcher(move watcher)
+    let cmd = std.sys.argv_command(args)
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+        stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true
+    })?
+    while true {
+        let result = child.wait_within(50000000) catch {
+            // A watcher or poll error must not release the lease under a live child.
+            e => {
+                if e.is_interrupted() { continue }
+                break
+            }
+        }
+        if result.is_some() { break }
+        while (std.sys.Signals.try_recv(watcher) ?? .None) is .Some(sig) {
+            if sig is .Term | .Hup {
+                std.sys.Process.kill(child.pid().to_u64(), sig.number()) catch {
+                    e => {
+                        if e.code != std.os.ESRCH {
+                            std.sys.Stdio.eprintln("sim-janitor lease: cannot forward signal: ${e.message()}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let status = std.sys.IoChild.close_exit(move child)?
+    match status {
+        .Code(code) => code,
+        .Signal(n) => 128 + n,
+        .Unknown => 1
+    }
+}
+
+priv fn lease(c: Config, id: str, args: Vec<str>) -> u8
+    needs { Posix, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Signals, std.sys.Clock, std.sys.Env }
+    fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(c.leases)?
+    let fd = open_lock(lease_path(c, id))?
+    defer std.sys.Fs.close_quiet(move fd)
+    shared(fd, id)?
+    let quick = std.sys.Env.var("SIM_JANITOR_QUICK_RELEASE") == .Some("1")
+    if Posix.unsetenv(c"SIM_JANITOR_QUICK_RELEASE") != 0 {
+        std.sys.Stdio.eprintln("sim-janitor lease: could not clear SIM_JANITOR_QUICK_RELEASE for child")
+        return 1
+    }
+    let marker = marker_path(c, id)
+    clear_marker(marker) catch {
+        e => log(c, "could not clear quick release for $id: ${e.kind.message()}")
+    }
+    let status = run_leased(args) catch {
+        e => {
+            std.sys.Stdio.eprintln("sim-janitor lease: ${args[0]}: ${e.kind.message()}")
+            127
+        }
+    }
+    marker_outcome(marker, quick && status == 0) catch {
+        e => log(c, "could not record lease outcome for $id: ${e.kind.message()}")
+    }
+    status
+}

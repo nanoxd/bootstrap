@@ -1,6 +1,6 @@
 [bootstrap.macos.launchd.agents.sim-janitor]
-program = "/usr/bin/python3"
-args = ["{{env.HOME}}/.local/bin/sim-janitor", "run"]
+program = "{{env.HOME}}/.local/bin/sim-janitor"
+args = ["run"]
 start_interval = 300
 run_at_load = true
 environment = { PATH = "/usr/bin:/bin:/usr/sbin:/sbin" }

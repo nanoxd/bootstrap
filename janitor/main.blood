@@ -1,0 +1,119 @@
+namespace janitor
+
+priv const USAGE: str = "usage: sim-janitor [-h] {run,status,lease} ..."
+priv const LEASE_USAGE: str = "usage: sim-janitor lease UDID -- COMMAND..."
+
+priv fn help(command: str) -> str {
+    if command.is_empty() {
+        return "$USAGE\n\nShut down iOS Simulators that nothing has used for a while.\n\n  run      one pass, then exit\n  status   booted devices, their owners, and what run would do\n  lease    sim-janitor lease UDID -- COMMAND...: hold the device while COMMAND runs\n\n  -h, --help  show this help message and exit\n"
+    }
+    let dry = if command == "run" { " [--dry-run]" } else { "" }
+    let text = "usage: sim-janitor $command [-h]$dry [--grace-minutes N] [--session-idle-minutes N]\n\n  -h, --help                 show this help message and exit\n"
+    if command == "run" { text.push("  --dry-run                  decide and log, but shut nothing down\n") }
+    text.push("  --grace-minutes N          idle minutes before shutdown (default 30)\n")
+    text.push("  --session-idle-minutes N   inactive minutes before a session stops owning its device (default 120)\n")
+    text
+}
+
+priv fn lease_args(c: Config, args: Vec<str>) -> u8
+    needs { Posix, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Clock, std.sys.Stdio } {
+    if args.len() < 3 || args[2] != "--" {
+        std.sys.Stdio.eprintln(LEASE_USAGE)
+        return 64
+    }
+    if (try std.Uuid.parse(args[1])).is_err() {
+        std.sys.Stdio.eprintln("sim-janitor lease: '${args[1]}' is not a simulator UDID")
+        return 64
+    }
+    if args.len() == 3 {
+        std.sys.Stdio.eprintln("sim-janitor lease: nothing to run (sim-janitor lease UDID -- COMMAND...)")
+        return 64
+    }
+    lease(c, std.text.ascii_upper_str(args[1]), args.slice(3, args.len())) catch {
+        e => {
+            std.sys.Stdio.eprintln("sim-janitor lease: ${e.path}: ${e.kind.message()}")
+            1
+        }
+    }
+}
+
+priv fn execute(args: Vec<str>) -> u8
+    needs { Posix, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError } {
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
+        std.sys.Stdio.write_out(help(""))?
+        return if args.is_empty() { 64 } else { 0 }
+    }
+    let home = std.sys.Env.var_non_empty("SIM_JANITOR_HOME") ?? std.sys.Env.var_non_empty("HOME") ?? ""
+    if home.is_empty() {
+        std.sys.Stdio.eprintln("sim-janitor: cannot determine home directory")
+        return 1
+    }
+    let c = config(home)
+    let command = args[0]
+    if command == "lease" { return lease_args(c, args) }
+    if command != "run" && command != "status" {
+        std.sys.Stdio.eprintln("$USAGE\nsim-janitor: error: invalid command: $command")
+        return 2
+    }
+    let dry_run = false
+    let i: u64 = 1
+    while i < args.len() {
+        let arg = args[i]
+        i += 1
+        if arg == "-h" || arg == "--help" {
+            std.sys.Stdio.write_out(help(command))?
+            return 0
+        }
+        if command == "run" && arg == "--dry-run" {
+            dry_run = true
+            continue
+        }
+        let parts = std.text.splitn(arg, "=", 2)
+        let key = parts[0]
+        if key != "--grace-minutes" && key != "--session-idle-minutes" {
+            std.sys.Stdio.eprintln("sim-janitor: error: unrecognized arguments: $arg")
+            return 2
+        }
+        let value = if parts.len() == 2 { parts[1].clone() } else if i < args.len() {
+            i += 1
+            args[i - 1].clone()
+        } else {
+            std.sys.Stdio.eprintln("sim-janitor $command: error: argument $key: expected one argument")
+            return 2
+        }
+        let seconds = (std.num.parse_f64(value.trim()) ?? std.f64.NAN) * 60.0
+        if !seconds.is_finite() {
+            std.sys.Stdio.eprintln("sim-janitor $command: error: argument $key: invalid float value: '$value'")
+            return 2
+        }
+        if key == "--grace-minutes" { c.grace = seconds } else { c.session_cap = seconds }
+    }
+    if Posix.setenv(c"LC_ALL", c"C", 1) != 0 {
+        std.sys.Stdio.eprintln("sim-janitor: cannot set LC_ALL for ps and simctl")
+        return 1
+    }
+    let .Ok(rx) = try patterns() else {
+        log(c, "cannot compile ownership patterns; keeping every device")
+        return 1
+    }
+    if command == "run" { return command_run(c, rx, dry_run) }
+    command_status(c, rx)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Posix } {
+        execute(std.os.args()) catch {
+            e => {
+                std.sys.Stdio.eprintln("sim-janitor: ${e.path}: ${e.kind.message()}")
+                1
+            }
+        }
+    }
+}
+
+test "durations truncate to minutes and include zero-padded hours" {
+    assert duration(59.9) == "59s"
+    assert duration(60.1) == "1m"
+    assert duration(3660.0) == "1h01m"
+}

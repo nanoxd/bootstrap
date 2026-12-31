@@ -580,15 +580,32 @@ their `diagnosticd` processes keep the load high. `make install` installs
 `sim-janitor`, a LaunchAgent that runs one short pass every 5 minutes and shuts
 down any booted simulator nothing has used for 30 minutes. It works for any
 simulator, in the default device set and in XCTest's clone set, whatever
-booted it. Install or remove it on its own with `make sim-janitor` and
-`make sim-janitor-uninstall`.
+booted it. Use `make sim-janitor` to install or upgrade the command and its
+LaunchAgent. `make sim-janitor-uninstall` removes both and keeps the log,
+idle clocks, and lease files.
+
+Launchd runs `~/.local/bin/sim-janitor run` directly. The installed executable
+needs only the macOS system libraries and Xcode's simulator tools. The
+checkout's `./sim-janitor` builds the same executable on demand. On Apple
+Silicon, the build uses Blood 0.0.28 or downloads the pinned compiler into
+`.build/` and checks its SHA-256. The first build also fetches the locked
+`regex` dependency. Once cached, `BLOOD_OFFLINE=1` works for rebuilds.
+
+Use `make sim-janitor-build` to build without installing, or
+`make sim-janitor-test` to run the native checks and exercise the CLI and
+installer with fake tools in temporary homes. Both Mac targets require
+macOS 15 or later. For an Intel Mac, run `make sim-janitor-intel` on Apple
+Silicon and copy `.build/sim-janitor-x86_64` to the Intel host. Set
+`SIM_JANITOR_PREBUILT` to that file's absolute path when running the installer.
 
 New mise installations use `dev.mise.sim-janitor`. Existing installations
 keep their label to avoid scheduling duplicate passes. To change labels,
 uninstall the old agent before reinstalling with the chosen backend.
 Use `BOOTSTRAP_BACKEND=native make sim-janitor` to recover without mise
 after uninstalling a mise agent. The five-minute interval, installed
-executable and log paths are the same for both labels.
+executable and log paths are the same for both labels. The installer validates
+the new binary before unloading a job and restores the previous files if
+activation fails. `SIM_JANITOR_LOAD=0` writes files without calling launchd.
 
 A device is in use while a process other than the simulator's own names its
 UDID (xcodebuild, `xcrun simctl`, maestro, agent-device) or its exact name in an
@@ -614,11 +631,19 @@ apply, including the final check under the exclusive lock.
 
 Set `SIM_JANITOR_GRACE_MINUTES` to change the grace period and
 `SIM_JANITOR_SESSION_IDLE_MINUTES` to change how long a quiet agent-device
-session keeps its device. Each pass writes a line to
-`~/Library/Logs/sim-janitor.log`. It only ever runs `xcrun simctl shutdown`: it
-never deletes or erases a device and never kills a process. A lease started
-while the janitor is shutting that device down waits for it to finish, then
-says so on stderr and runs its command anyway.
+session keeps its device. Both `status` and `run` accept `--grace-minutes N`
+and `--session-idle-minutes N`. Each pass logs to
+`~/Library/Logs/sim-janitor.log` and keeps idle clocks and retry history in
+`~/Library/Caches/sim-janitor/state.json`. A dry run logs its decisions and
+leaves that history alone.
+
+Before each shutdown, the janitor locks the device and every possible source
+of an XCTest clone. It checks the device list, processes, claims, and pause
+file again under those locks. An incomplete check or changed set of sources
+defers the device to a later pass. The only device change it requests is
+`xcrun simctl shutdown` on a booted device. A timeout stops only the command
+it started. A lease that waited for a shutdown reports the outcome on stderr
+and runs its command anyway.
 
 Some use looks idle: a simulator someone uses by hand in Simulator.app with no
 tool attached, an Xcode run or test longer than 30 minutes without the

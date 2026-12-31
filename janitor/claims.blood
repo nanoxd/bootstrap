@@ -1,0 +1,199 @@
+namespace janitor
+
+priv struct Session {
+    device: str, pid: u64, start: Option<str>, name: str, state_dir: str,
+    transient: bool, updated: Option<f64>, abandoned: Option<f64>
+}
+
+priv enum Claim {
+    Parsed { session: Session },
+    Partial { file: str, text: str, fresh: bool }
+}
+
+priv fn session_directory(name: str) -> str {
+    let directory = ""
+    for ch in name.chars() {
+        let n: u32 = ch
+        if n < 128 && (std.text.is_ascii_alnum(n.to_u8()) || ch == '.' || ch == '_' || ch == '-') {
+            std.text.push_char(mut directory, ch)
+        } else {
+            directory.push("_")
+        }
+    }
+    if directory == "." || directory == ".." { return "" }
+    directory
+}
+
+priv fn milliseconds(root: std.json.Cursor, field: str) -> Option<f64> {
+    let .Ok(value) = try root.field(field) else { return .None }
+    let .Ok(n) = try value.as_f64() else { return .None }
+    if n.is_finite() { .Some(n / 1000.0) } else { .None }
+}
+
+priv fn parse_session(text: str) -> Option<Session> {
+    // Validate the entire document before trusting even an early abandonment
+    // field. A writer may have stopped partway through replacing its claim.
+    let input = std.json.Cursor.new(text)
+    let .Some(root) = input.next_doc() ?? .None else { return .None }
+    if !input.at_end() { return .None }
+    let .Ok(device) = try root.field("device") else { return .None }
+    let .Ok(id) = try device.field("id") else { return .None }
+    let .Ok(udid) = try id.as_str() else { return .None }
+    let .Ok(owner) = try root.field("ownerPid") else { return .None }
+    let pid = if (try owner.as_u64()) is .Ok(n) { n } else {
+        let number: Option<u64> = try std.num.parse_u64((owner.as_str() ?? "").trim())
+        let .Some(n) = number else { return .None }
+        n
+    }
+    .Some(Session {
+        device: std.text.ascii_upper_str(udid), pid,
+        start: root.opt_str("ownerStartTime") ?? .None,
+        name: root.str_or("session", "?") ?? "?",
+        state_dir: root.str_or("stateDir", "") ?? "",
+        transient: (root.str_or("claimOwnerKind", "") ?? "") == "transient-command",
+        updated: milliseconds(root, "updatedAtMs"), abandoned: milliseconds(root, "abandonedAtMs")
+    })
+}
+
+priv fn read_directory(dir: str, now: f64, mut claims: Vec<Claim>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let entries = std.sys.Fs.list_lossless(dir) catch {
+        e => {
+            if e.kind is .NotFound { return }
+            fail e
+        }
+    }
+    if !entries.invalid.is_empty() { fail std.sys.IoError { path: dir.clone(), kind: .Invalid } }
+    let names: Vec<str> = []
+    for item in entries.entries {
+        if item.name.ends_with(".json") { names.push(item.name.clone()) }
+    }
+    names.sort()
+    for file in names {
+        let path = std.path.join(dir, file)
+        let stat = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch {
+            e => {
+                if e.kind is .NotFound { continue }
+                fail e
+            }
+        }
+        if stat.len > 65536 { continue }
+        let bytes = std.sys.Fs.read_regular_bounded(path, 65536) catch {
+            e => {
+                if e.kind is .NotFound { continue }
+                fail e
+            }
+        }
+        let text = std.text.from_utf8_lossy(bytes)
+        if parse_session(text) is .Some(session) {
+            claims.push(.Parsed(move session))
+        } else {
+            claims.push(.Partial {
+                file: file.clone(), text: std.text.ascii_upper_str(text),
+                fresh: now - stat.modified.ns.to_f64() / 1e9 < 300.0
+            })
+        }
+    }
+}
+
+priv fn last_activity(s: Session) -> f64 needs { std.sys.Fs } fails { Unavailable } {
+    let .Some(updated) = s.updated else {
+        fail Unavailable { detail: "the claim has no updatedAtMs" }
+    }
+    let name = session_directory(s.name)
+    if !std.path.is_abs(s.state_dir) || name.is_empty() || s.state_dir.contains("\0") {
+        fail Unavailable { detail: "the claim names no usable stateDir and session" }
+    }
+    let events = std.path.join(s.state_dir, "sessions/$name/events.ndjson")
+    let touched = modified(events) catch {
+        e => fail Unavailable { detail: "$events: ${e.kind.message()}" }
+    }
+    std.f64.max(updated, touched)
+}
+
+priv fn session_owner(s: Session, ps: Processes, now: f64, cap: f64, mut owners: Owners) needs { std.sys.Fs } {
+    let label = "agent-device session ${s.name}"
+    if s.abandoned is .Some(at) {
+        owners.notes.push("$label: closed ${duration(std.f64.max(0.0, now - at))} ago (claim abandoned)")
+        return
+    }
+    let .Some(daemon) = ps.table.get_view(s.pid) else {
+        owners.notes.push("$label: daemon ${s.pid} is gone")
+        return
+    }
+    if s.start is .Some(start) && std.text.join(std.text.split_whitespace(start), " ") != daemon.start {
+        owners.notes.push("$label: pid ${s.pid} was reused")
+        return
+    }
+    let who = "$label (daemon ${s.pid})"
+    if s.transient {
+        owners.found.push("$who, running one command")
+        return
+    }
+    let last = last_activity(s) catch {
+        e => {
+            owners.found.push("$who, last activity unknown (${e.detail}), so counted as in use")
+            return
+        }
+    }
+    let age = duration(std.f64.max(0.0, now - last))
+    if now - last > cap {
+        owners.notes.push("$who: last activity $age ago, past the ${duration(cap)} session cap")
+    } else {
+        owners.found.push("$who, last activity $age ago")
+    }
+}
+
+priv struct Evidence {
+    ps: Processes = Processes {}, claims: Vec<Claim> = [], problem: str = ""
+}
+
+priv fn claim_owners(e: Evidence, udid: str, now: f64, cap: f64, mut owners: Owners) needs { std.sys.Fs } {
+    for claim in e.claims {
+        match claim {
+            .Parsed(s) => {
+                if s.device == udid { session_owner(s, e.ps, now, cap, mut owners) }
+            },
+            .Partial { file, text, fresh } => {
+                if !text.contains(udid) { continue }
+                if fresh {
+                    owners.found.push("agent-device claim $file (being written)")
+                } else {
+                    owners.notes.push("unreadable agent-device claim $file, ignored")
+                }
+            }
+        }
+    }
+}
+
+priv fn look(c: Config, rx: Patterns, deadline: f64) -> Evidence
+    needs { Posix, std.sys.Process, std.sys.Clock, std.sys.Fs } {
+    let ps = try {
+        let output = call(c.ps, ["-axww", "-o", "pid=,ppid=,stat=,lstart=,command="], c.ps_timeout, deadline)?
+        processes(output, rx, std.sys.Process.pid().to_u64())?
+    } catch {
+        error => return Evidence { problem: "process table unreadable: ${error.detail}" }
+    }
+    let result = Evidence { ps: move ps }
+    let now = wall()
+    for dir in c.claims {
+        read_directory(dir, now, mut result.claims) catch {
+            error => {
+                result.problem = "agent-device claims in $dir unreadable: ${error.kind.message()}"
+                break
+            }
+        }
+    }
+    result
+}
+
+test "session paths use one underscore per non-ASCII scalar and never escape sessions" {
+    assert session_directory("t3:check élève/🌒") == "t3_check__l_ve__"
+    assert session_directory(".").is_empty() && session_directory("..").is_empty()
+}
+
+test "claim documents may have whitespace but never a torn suffix" {
+    let text = r#"{"device":{"id":"abc"},"ownerPid":"42","updatedAtMs":42100,"abandonedAtMs":null}"#
+    let .Some(s) = parse_session("$text\n") else { fail std.NotFound {} }
+    assert s.device == "ABC" && s.pid == 42 && s.updated == .Some(42.1) && s.abandoned.is_none()
+    assert parse_session("$text{").is_none()
+}

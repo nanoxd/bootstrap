@@ -1,0 +1,208 @@
+namespace janitor
+
+// Compile once per invocation, including passes with many final checks.
+priv struct Patterns {
+    root: regex.Matcher, clone_name: regex.Matcher, activity: regex.Matcher,
+    destination: regex.Matcher, stop: regex.Matcher
+}
+
+priv fn patterns() -> Patterns fails { regex.Refused } {
+    let opts = regex.CompileOptions { unicode: false }
+    Patterns {
+        root: regex.Matcher.compile(r"/(?:Devices|XCTestDevices)/([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})/", opts)?,
+        clone_name: regex.Matcher.compile(r"^Clone [0-9]+ of (.+)$", opts)?,
+        activity: regex.Matcher.compile(r"/Containers/Bundle/Application/[0-9A-Fa-f-]{36}/[^/]+\.app/[^/ ]+(?: |$)|-Runner\.app/[^/ ]+(?: |$)|(?:^|/)xctest(?: |$)", opts)?,
+        destination: regex.Matcher.compile(r"(?:^|\s)-destination(?:=|\s+)", opts)?,
+        stop: regex.Matcher.compile(r"\s+(?:-{1,2}[A-Za-z]|[|;&])", opts)?
+    }
+}
+
+priv fn destination_names(rx: Patterns, command: str) -> Vec<str> {
+    let names: Vec<str> = []
+    let hits = regex.find_all(rx.destination, command)
+    for i in 0..hits.len() {
+        let hit = hits[i]
+        let rest = command[hit.hi..command.len()]
+        let spec = if rest.starts_with("\"") || rest.starts_with("'") {
+            let end = rest.find_from(rest[0..1], 1) ?? rest.len()
+            rest[1..end].clone()
+        } else if regex.find(rx.stop, rest) is .Some(stop) {
+            rest[0..stop.lo].clone()
+        } else { rest.clone() }
+        for part in spec.split(",") {
+            let .Ok(kv) = try std.text.split_once(part, "=") else { continue }
+            if kv.before.trim() == "name" {
+                let name = kv.after.trim().trim_matches("'\"")
+                if !name.is_empty() { names.push(move name) }
+            }
+        }
+    }
+    names
+}
+
+priv struct Process {
+    pid: u64, ppid: u64, traced: bool, start: str, command: str
+}
+
+priv fn executable(command: str) -> str {
+    let end = command.find(" ") ?? command.len()
+    std.path.file_name(command[0..end]) ?? ""
+}
+
+priv fn process_row(line: str) -> Option<Process> {
+    let fields: Vec<str> = []
+    let at: u64 = 0
+    for _ in 0..8 {
+        let (a, b) = std.text.next_word(line, at)
+        if a == b { return .None }
+        fields.push(line[a..b].clone())
+        at = b
+    }
+    let raw_pid: Option<u64> = try std.num.parse_u64(fields[0])
+    let raw_parent: Option<u64> = try std.num.parse_u64(fields[1])
+    let .Some(pid) = raw_pid else { return .None }
+    let .Some(parent) = raw_parent else { return .None }
+    let (start, _) = std.text.next_word(line, at)
+    .Some(Process {
+        pid, ppid: parent, traced: fields[2].contains("X"),
+        start: std.text.join(fields.slice(3, 8), " "), command: line[start..line.len()].clone()
+    })
+}
+
+priv struct Activity { at: f64, pid: u64, command: str }
+
+priv struct Processes {
+    table: Map<u64, Process> = Map.new(),
+    booted: Map<str, f64> = Map.new(),
+    activity: Map<str, Activity> = Map.new(),
+    traced: Map<str, Vec<u64>> = Map.new(),
+    named: Map<str, Vec<u64>> = Map.new(),
+    external: Map<u64, str> = Map.new()
+}
+
+// Build the complete parent index first. An unknown launchd_sim is still a
+// simulator tree, so its own helpers cannot pin a device by mentioning its ID.
+priv fn processes(text: str, rx: Patterns, own_pid: u64) -> Processes needs { Posix } fails { Unavailable } {
+    let ps = Processes {}
+    let children: Map<u64, Vec<u64>> = Map.new()
+    let roots: Vec<u64> = []
+    for line in text.lines() {
+        if line.trim().is_empty() { continue }
+        let .Some(row) = process_row(line) else {
+            fail Unavailable { detail: "ps printed an unexpected line: '${prefix(line, 120)}'" }
+        }
+        if ps.table.contains(row.pid) { fail Unavailable { detail: "ps listed duplicate pid ${row.pid}" } }
+        if executable(row.command) == "launchd_sim" { roots.push(row.pid) }
+        children.push_entry(row.ppid, row.pid)
+        ps.table.insert(row.pid, move row)
+    }
+    if ps.table.is_empty() { fail Unavailable { detail: "ps listed no processes" } }
+    let inside: std.Set<u64> = std.Set.new()
+    for root in roots {
+        let .Some(leader) = ps.table.get_view(root) else { continue }
+        let id = if rx.root.captures(leader.command) is .Some(hit) {
+            std.text.ascii_upper_str(hit.text(leader.command, 1) ?? "")
+        } else { "" }
+        if !id.is_empty() {
+            let boot = Posix.start(leader.start)
+            if boot < 0 { fail Unavailable { detail: "unreadable launchd_sim start time for $id" } }
+            ps.booted.insert(id.clone(), std.f64.max(boot.to_f64(), ps.booted.lookup(id) ?? 0.0))
+        }
+        let seen: std.Set<u64> = std.Set.new()
+        let stack: Vec<u64> = [root]
+        let traced: Vec<u64> = []
+        while (try stack.pop()) is .Ok(pid) {
+            if !seen.insert(pid) { continue }
+            let _ = inside.insert(pid)
+            if children.get_view(pid) is .Some(kids) {
+                for child in kids { stack.push(child) }
+            }
+            if id.is_empty() { continue }
+            let .Some(p) = ps.table.get_view(pid) else { continue }
+            if p.traced { traced.push(pid) }
+            if !regex.is_match(rx.activity, p.command) { continue }
+            let started = Posix.start(p.start)
+            if started < 0 { fail Unavailable { detail: "unreadable app start time for $id" } }
+            if ps.activity.get_view(id) is .Some(previous) && previous.at >= started.to_f64() { continue }
+            ps.activity.insert(id.clone(), Activity { at: started.to_f64(), pid, command: prefix(p.command, 120) })
+        }
+        traced.sort()
+        for pid in traced { ps.traced.push_entry(id.clone(), pid) }
+    }
+    for pid in ps.table.keys_view() {
+        if inside.contains(pid) || pid == own_pid { continue }
+        let .Some(p) = ps.table.get_view(pid) else { continue }
+        if p.command.contains("-destination") {
+            for name in move destination_names(rx, p.command) { ps.named.push_entry(move name, pid) }
+        }
+        if p.command.len() >= 36 && p.command.contains("-") {
+            ps.external.insert(pid, std.text.ascii_upper_str(p.command))
+        }
+    }
+    ps
+}
+
+priv struct Owners {
+    found: Vec<str> = [], notes: Vec<str> = []
+}
+
+priv fn process_owners(ps: Processes, peer: Peer, mut owners: Owners) {
+    let counted: std.Set<u64> = std.Set.new()
+    let path = "/DEVICES/${peer.udid}"
+    let test_path = "/XCTESTDEVICES/${peer.udid}"
+    for pid in ps.external.keys_view() {
+        let .Some(text) = ps.external.get_view(pid) else { continue }
+        // A path in the data directory alone isn't a tool driving this device.
+        if !text.contains(peer.udid) || !text.to_owned().replace(path, "").replace(test_path, "").contains(peer.udid) { continue }
+        let .Some(p) = ps.table.get_view(pid) else { continue }
+        if executable(p.command) == "xcodebuild" && p.command.contains("AgentDeviceRunner") {
+            owners.notes.push("agent-device runner $pid (an owner only while its session is open)")
+            continue
+        }
+        let _ = counted.insert(pid)
+        owners.found.push("process $pid: ${prefix(p.command, 160)}")
+    }
+    if ps.named.get_view(peer.name) is .Some(pids) {
+        for pid in pids {
+            if !counted.insert(pid) { continue }
+            let .Some(p) = ps.table.get_view(pid) else { continue }
+            owners.found.push("process $pid names it '${peer.name}' in -destination: ${prefix(p.command, 140)}")
+        }
+    }
+    if ps.traced.get_view(peer.udid) is .Some(pids) {
+        for pid in pids {
+            let .Some(p) = ps.table.get_view(pid) else { continue }
+            owners.found.push("process $pid is being debugged: ${prefix(p.command, 140)}")
+        }
+    }
+}
+
+test "a destination name can be quoted or followed by a separate option, not an arbitrary name argument" {
+    let rx = patterns()?
+    let names = destination_names(rx, "xcodebuild -destination='name=One A' -destination platform=iOS Simulator,name=Two B -quiet | tool name=Other")
+    assert names.len() == 2 && names[0] == "One A" && names[1] == "Two B"
+    assert destination_names(rx, "tool -destination-timeout 5 name=Other").is_empty()
+}
+
+test "only main applications, test hosts and xctest count as activity" {
+    let rx = patterns()?
+    assert regex.is_match(rx.activity, "/Volumes/Test Suite-Runner.app/TestSuite-Runner -arg")
+    assert regex.is_match(rx.activity, "/Developer/Library/Xcode/Agents/xctest")
+    assert regex.is_match(rx.activity, "xctest test.xctest")
+    assert !regex.is_match(rx.activity, "/Developer/Library/Xcode/Agents/xctest-helper")
+    assert !regex.is_match(rx.activity, "/Volumes/Test-Runner.app/Plugins/Other.appex/Other")
+}
+
+test "a descendant printed first is traced to its own root, even with a cyclic parent map" {
+    provide { Posix } {
+        let rx = patterns()?
+        let id = "241E5D48-2E1F-4C96-B2F5-01C007E29842"
+        let when = "Mon Apr  6 13:59:59 2026"
+        let rows = "4 3 SX $when tool $id\n1 0 Ss $when launchd\n3 2 Ss $when test\n2 4 Ss $when launchd_sim /Devices/$id/data\n"
+        let ps = processes(rows, rx, 42)?
+        assert ps.booted.contains(id)
+        assert ps.traced.get(id)? == [4u64]
+        assert !ps.external.contains(4)
+        assert (try processes("2 1 S invalid start time on disk launchd_sim /Devices/$id/data", rx, 42)).is_err()
+    }
+}

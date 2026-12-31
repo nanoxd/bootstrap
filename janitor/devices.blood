@@ -1,0 +1,117 @@
+namespace janitor
+
+@derive(std.Json)
+priv struct ListedDevice { udid: str, name: str, state: str }
+
+@derive(std.Json)
+priv struct Listing { devices: Map<str, Vec<ListedDevice>> }
+
+priv struct Device {
+    udid: str, name: str, device_set: str, runtime: str, booted: bool
+}
+
+priv fn device_key(d: Device) -> str {
+    "${d.device_set}:${d.udid}"
+}
+
+priv fn label(d: Device) -> str {
+    "${d.name} (${d.udid}, ${d.device_set} set)"
+}
+
+priv struct Inventory {
+    devices: Vec<Device> = [],
+    listed: Vec<str> = [],
+    problem: str = ""
+}
+
+priv fn simctl(device_set: str, move args: Vec<str>) -> Vec<str> {
+    let command: Vec<str> = ["simctl"]
+    if device_set == "testing" {
+        command.push("--set")
+        command.push("testing")
+    }
+    for arg in move args { command.push(move arg) }
+    command
+}
+
+priv fn devices_in(text: str, device_set: str) -> Vec<Device> fails { Unavailable } {
+    let invalid = "simctl list ($device_set) printed something unexpected"
+    let listing = std.json.decode<Listing>(text) catch {
+        e => fail Unavailable { detail: "$invalid: ${e.format()}" }
+    }
+    let devices: Vec<Device> = []
+    let seen: std.Set<str> = std.Set.new()
+    for runtime in listing.devices.keys_view() {
+        let .Some(group) = listing.devices.get_view(runtime) else { continue }
+        let version = if (try std.text.rsplit_once(runtime, ".")) is .Ok(parts) { parts.after } else { runtime.clone() }
+        for entry in group {
+            let id = std.text.ascii_upper_str(entry.udid)
+            if (try std.Uuid.parse(id)).is_err() {
+                fail Unavailable { detail: "$invalid: odd UDID '${entry.udid}'" }
+            }
+            if !seen.insert(id.clone()) {
+                fail Unavailable { detail: "$invalid: duplicate UDID '$id'" }
+            }
+            devices.push(Device {
+                udid: move id, name: entry.name.clone(), device_set: device_set.clone(),
+                runtime: version.clone(), booted: entry.state == "Booted"
+            })
+        }
+    }
+    devices
+}
+
+priv fn list_devices(c: Config, device_set: str, deadline: f64) -> Vec<Device>
+    needs { std.sys.Clock, std.sys.Process } fails { Unavailable } {
+    let args = simctl(device_set, ["list", "devices", "-j"])
+    devices_in(call(c.xcrun, args, c.list_timeout, deadline)?, device_set)?
+}
+
+// Publish each set only after validating the entire response. A failed default
+// listing also prevents acting on clones whose possible sources are unknown.
+priv fn inventory(c: Config, testing: bool, deadline: f64) -> Inventory needs { std.sys.Clock, std.sys.Process } {
+    let found = Inventory {}
+    for name in ["default", "testing"] {
+        if name == "testing" && !testing { break }
+        let group = list_devices(c, name, deadline) catch {
+            e => {
+                found.problem = e.detail
+                break
+            }
+        }
+        for d in move group { found.devices.push(move d) }
+        found.listed.push(name.clone())
+    }
+    found
+}
+
+priv struct Peer { udid: str, name: str }
+
+// The default device need not be booted, and names aren't unique.
+priv fn related(d: Device, devices: Vec<Device>, clone_name: regex.Matcher) -> Vec<Peer> {
+    let peers: Vec<Peer> = [Peer { udid: d.udid.clone(), name: d.name.clone() }]
+    if d.device_set == "testing" {
+        let .Some(hit) = clone_name.captures(d.name) else { return peers }
+        let .Some(source) = hit.text(d.name, 1) else { return peers }
+        for other in devices {
+            if other.device_set == "default" && other.udid != d.udid && other.name == source {
+                peers.push(Peer { udid: other.udid.clone(), name: source.clone() })
+            }
+        }
+    }
+    peers
+}
+
+test "a malformed member invalidates the entire set" {
+    let text = r#"{"devices":{"runtime":[{"udid":"241E5D48-2E1F-4C96-B2F5-01C007E29842","state":"Booted","name":"a"},{"udid":"bad","state":"Booted","name":"b"}]}}"#
+    assert (try devices_in(text, "default")).is_err()
+    assert (try devices_in(r#"{"devices":[]}"#, "testing")).is_err()
+    assert (try devices_in("{}", "default")).is_err()
+}
+
+test "simctl metadata is ignored while runtime, state and canonical identity survive" {
+    let devices = devices_in(r#"{"devices":{"com.apple.iOS-27":[{"udid":"241e5d48-2e1f-4c96-b2f5-01c007e29842","state":"Booting","name":"Gate","isAvailable":true,"nested":{"field":7}}]}}"#, "testing")?
+    assert devices.len() == 1 && !devices[0].booted
+    assert devices[0].runtime == "iOS-27"
+    assert device_key(devices[0]) == "testing:241E5D48-2E1F-4C96-B2F5-01C007E29842"
+}
