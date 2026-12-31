@@ -30,6 +30,8 @@ awscli = "latest"
 "pipx:esptool" = "latest"
 "npm:@sentry/cli" = "4"
 sheldon = "latest"
+"github:mattt/mdexclude" = "0.1.0"
+"http:create-dmg" = { version = "1.3.0", url = "https://github.com/create-dmg/create-dmg/archive/refs/tags/v1.3.0.tar.gz", checksum = "sha256:c50d2bc97c3d6292642bac55f530d247eaf4bf65ee605f26b4caf339383e381c" }
 "http:ack" = { version = "3.10.0", url = "https://beyondgrep.com/ack-v3.10.0", checksum = "sha256:28a740de59bdb52000a281aa89dc9d44a24a1f144cdfe4bc24b7d0582b40e90e" }
 "http:rename" = { version = "1.601", url = "https://raw.githubusercontent.com/ap/rename/v1.601/rename", checksum = "sha256:cf2c2f4a1ecce94b7520b416abd18f746d2be6a3515303809cf68c3d801bc21d" }
 "http:fzf-tmux" = { version = "0.77.0", url = "https://raw.githubusercontent.com/junegunn/fzf/v0.77.0/bin/fzf-tmux", checksum = "sha256:7c962173db36017e9a41cbb88530df8b5e40b98978f1acded1e38b4998e6f64d" }

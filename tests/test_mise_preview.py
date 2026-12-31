@@ -57,7 +57,8 @@ class PreviewTests(unittest.TestCase):
         common, _, _ = recovery.manifest("macos")
         personal, _, _ = recovery.manifest("personal")
         self.assertIn("json-c", common)
-        self.assertTrue({"git-delta", "leostera/cargo-gc/cargo-gc", "gh", "ack", "rename"}.issubset(common))
+        self.assertTrue({"git-delta", "leostera/cargo-gc/cargo-gc", "gh", "ack", "rename",
+                         "create-dmg", "mattt/tap/mdexclude"}.issubset(common))
         self.assertFalse({"bun", "node", "arbitre", "tealdeer", "fzf-tmux", "fzf-preview.sh"}.intersection(common))
         self.assertFalse(any(":" in name for name in common))
         self.assertCountEqual(personal, ["ampcode/tap/ampcode", "tealdeer"])
@@ -183,7 +184,7 @@ class PreviewTests(unittest.TestCase):
             formulae = recovery.core_formulae(group)
             expected.extend("brew:" + f for f in formulae)
             if profile == "server":
-                expected.extend(["brew:mise", "brew:openssl", "brew:mattt/tap/mdexclude"])
+                expected.extend(["brew:mise", "brew:openssl"])
             casks = recovery.manifest(group)[1]
             for name, guard in casks.items():
                 self.assertEqual(guard, guards.get(name))
@@ -346,7 +347,7 @@ esac
                 binary.write_text("#!/bin/sh\n" + script + "\n")
                 binary.chmod(0o755)
 
-            expected_tools = ("ack rename aria2 wget mosh gifsicle forgejo-cli getsentry/xcodebuildmcp/xcodebuildmcp age tealdeer getsentry/tools/sentry esptool fonttools xclogparser steipete/tap/sag leostera/cargo-gc/cargo-gc cargo-outdated cargo-update tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
+            expected_tools = ("ack rename create-dmg mattt/tap/mdexclude aria2 wget mosh gifsicle forgejo-cli getsentry/xcodebuildmcp/xcodebuildmcp age tealdeer getsentry/tools/sentry esptool fonttools xclogparser steipete/tap/sag leostera/cargo-gc/cargo-gc cargo-outdated cargo-update tmux ampcode/tap/ampcode gh httpie playwright-cli xcodes just jq cmake awscli neovim uv shellcheck swiftlint swiftformat xcbeautify xcsift cargo-nextest "
                               "stylua hyperfine oxipng sd dust lazygit golangci-lint go grex oha croc "
                               "bat git-delta tree-sitter-cli yt-dlp restic pi-coding-agent fd ripgrep "
                               "fzf zoxide starship sheldon eza go-task nanoxd/skl/skl").split()
@@ -530,10 +531,13 @@ esac
     @patch.object(preview.mise_tools, "global_tools", return_value={})
     def test_mac_script_migration_preserves_production_inventory(self, _inventory):
         for profile in ("personal", "server"):
-            self.assertTrue({"ack", "rename"} <= set(preview.mise_tools.missing_tools(profile)))
+            self.assertTrue({"ack", "rename", "create-dmg", "mdexclude"} <=
+                            set(preview.mise_tools.missing_tools(profile)))
         production = preview.mise_tools.missing_tools("production")
         self.assertNotIn("ack", production)
         self.assertNotIn("rename", production)
+        self.assertNotIn("mdexclude", production)
+        self.assertNotIn("create-dmg", production)
         self.assertIn("restic", production)
 
     def test_production_helpers_require_executable_matching_homebrew_files(self):

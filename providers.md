@@ -18,9 +18,14 @@ Conda environments. Revisit these decisions when the missing capabilities change
 | Homebrew EditorConfig | The Python CLI accepted named files but rejected stdin via editorconfig -. Keep the C library and CLI together. |
 | Homebrew HandBrake, ttfautohint, pngcrush, potrace, dfu-util | No matching release resolved with mise latest conda for these names. Keep device and media workflows intact. |
 | Homebrew grc, trash | Keep grc with its color rules and Python runtime. Apple’s trash lacks the Homebrew command’s Finder and listing options. Neither resolved through Conda. |
-| Homebrew create-dmg and mdexclude | Preserve macOS packaging and Spotlight integration. No matching Conda release resolved. |
 | Homebrew Git, OpenSSL, Bash, Fish, binutils, GNU sed, coreutils, Lua, nmap, mise | Preserve the bootstrap prerequisites, login shells, GNU command names and linked libraries. Lua is used by nmap and LuaRocks. |
 | 1Password CLI cask | Keep completions and desktop authorization together. Verify biometric integration before changing provider. |
+
+Mise installs `mdexclude` from the upstream GitHub release. For `create-dmg`,
+pin the whole release archive by SHA-256. The script needs the repository
+marker and the adjacent `support/` files to embed a license. Verify a sample
+image with `hdiutil verify` and check its license text after updates.
+Native recovery uses the trusted `mattt/tap/mdexclude` formula and `create-dmg`.
 
 On macOS, mise installs checksum-pinned upstream Perl scripts for `ack` and
 `rename`. Update the version, URL and SHA-256 together. Compare the script

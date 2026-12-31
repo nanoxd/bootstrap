@@ -6,5 +6,4 @@ tap 'nanoxd/skl', 'https://github.com/nanoxd/skl'
 # Native exceptions and prerequisites
 brew 'mise'
 brew 'openssl'
-brew 'mattt/tap/mdexclude', trusted: true
 require_relative "recovery"; Recovery.apply(self, "macos")

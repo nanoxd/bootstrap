@@ -212,8 +212,7 @@ make sim-janitor
 fancy_echo "Installing T3 Fleet ..."
 make t3-fleet
 
-# Keeps Spotlight out of caches and toolchains. Needs mdexclude from the
-# Brewfile. Search exclusions aren't worth stopping the bootstrap over.
+# Both package backends provide mdexclude. Keep search exclusions best effort.
 fancy_echo "Excluding churning folders from Spotlight ..."
 make spotlight-exclusions || \
   printf '\nSome Spotlight exclusions failed. Run make spotlight-exclusions again.\n'

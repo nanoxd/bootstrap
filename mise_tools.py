@@ -139,7 +139,9 @@ def missing_tools(profile):
     tools = [tool for group in profiles for tool in TOOLS[group]]
     if profile == "production":
         # These former developer formulae were never in the production inventory.
-        tools = [tool for tool in tools if tool not in ("http:ack", "http:rename")]
+        tools = [tool for tool in tools if tool not in (
+            "http:ack", "http:rename", "http:create-dmg", "github:mattt/mdexclude",
+        )]
     keys = selections(selected, tools)
     return [executable(tool) for tool in tools if tool not in keys or
             not all(row.get("installed") for row in selected[keys[tool]])]

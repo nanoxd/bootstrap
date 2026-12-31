@@ -348,7 +348,7 @@ or run `systemctl --user disable --now dev.mise.bootstrap-daily.timer`.
 On BMO, use `BOOTSTRAP_PROFILE=production make plan` and
 `BOOTSTRAP_PROFILE=production make schedule-drift`. This profile checks core
 packages, the firewall, server tools and dotfiles. Production omits the
-Mac development scripts `ack` and `rename`. It checks OrbStack and
+Mac tools `ack`, `rename`, `create-dmg` and `mdexclude`. It checks OrbStack and
 Screens Connect in both system and user Applications folders. It accepts
 Homebrew fzf helpers when their checksums match the pinned mise downloads. Service uptime, backups and container health require separate
 checks. The production profile rejects installation and apply targets.

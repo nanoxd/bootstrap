@@ -16,7 +16,6 @@
 "brew:grc" = {}
 "brew-cask:jdx/arbitre/arbitre" = { env = "native" } # trusted
 "brew:nmap" = {}
-"brew:mattt/tap/mdexclude" = { env = "bundle" }
 "brew:ttfautohint" = {}
 "brew:imagemagick" = {}
 "brew:librsvg" = {}
@@ -24,7 +23,6 @@
 "brew:handbrake" = {}
 "brew:pngcrush" = {}
 "brew:potrace" = {}
-"brew:create-dmg" = {}
 "brew:dfu-util" = {}
 "brew-cask:1password-cli" = { env = "bundle" }
 "brew-cask:android-commandlinetools" = { env = "bundle" }
