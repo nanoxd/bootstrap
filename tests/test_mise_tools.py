@@ -239,7 +239,7 @@ if test "$2" = ctest; then echo "$HOME/absent"; else echo /bin/sh; fi
             result = self.run_tools("skl")
             self.assertEqual(result.returncode, 0, result.stderr)
         config = (self.config / "bootstrap-skl.toml").read_text()
-        self.assertIn('"github:nanoxd/skl" = "0.5.0"', config)
+        self.assertIn('"github:nanoxd/skl" = "0.5.1"', config)
         self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes skl"])
 
     def test_partial_python_tools_use_selected_uv_inside_isolated_config(self):

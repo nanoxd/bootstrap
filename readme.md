@@ -434,7 +434,7 @@ installation. Keep Switchblade restricted to Apple Silicon on Sequoia or later.
 On personal Macs, [mise manages App Store apps](https://mise.jdx.dev/bootstrap/packages/mas.html)
 from `provisioning/appstore/config.toml`. Bootstrap installs `mas` before applying
 the app IDs. Both Mac profiles and Omarchy use the prebuilt GitHub release of
-`skl` 0.5.0. Omarchy keeps an existing executable. These tools share the same
+`skl` 0.5.1. Omarchy keeps an existing executable. These tools share the same
 `provisioning/tools/` defaults as Rust utilities and Omarchy runtimes.
 Existing global mise selections take precedence.
 In `provisioning/tools/providers.json`, `commands` lists command names only for tools
