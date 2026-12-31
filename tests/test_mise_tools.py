@@ -184,6 +184,33 @@ esac
         with self.assertRaisesRegex(ValueError, "Refusing"):
             mise_shims.ensure_shims(self.home, data, ["tuist"], self.bin)
 
+    def test_replaces_only_the_tuist_default_bootstrap_wrote(self):
+        from unittest.mock import patch
+        self.config.mkdir(parents=True)
+        written = self.config / "bootstrap-tuist.toml"
+        elsewhere = self.home / ".config/mise/config.toml"
+        old, new = '[tools]\ntuist = "latest"\n', '[tools]\ntuist = "4.212.0"\n'
+        custom = '[tools]\ntuist = "4.218.2"\n'
+
+        def apply(text, source, preview=False):
+            written.write_text(text)
+            selected = {"tuist": [{"installed": True, "source": {"path": str(source)}}]}
+            with patch.dict(os.environ, HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin"), \
+                    patch.dict(mise_tools.TOOLS, sample={"tuist": mise_tools.TOOLS["personal"]["tuist"]}), \
+                    patch.object(mise_tools, "ensure_shims"):
+                for name in ("MISE_CONFIG_DIR", "XDG_CONFIG_HOME"):
+                    os.environ.pop(name, None)
+                mise_tools.install_groups(("sample",), preview, selected)
+                return mise_tools.superseded("tuist", selected["tuist"]), written.read_text()
+
+        self.assertEqual(apply(old, written, preview=True), (True, old))
+        self.assertEqual(apply(old, written), (False, new))
+        self.log.unlink()
+        # A pin edited here, or a selection in the owner's own config, stays.
+        self.assertEqual(apply(custom, written), (False, custom))
+        self.assertEqual(apply(old, elsewhere), (False, old))
+        self.assertFalse(self.log.exists())
+
     def test_unresolved_seeded_mas_uses_existing_declaration(self):
         self.config.mkdir(parents=True)
         target = self.config / "mas.toml"

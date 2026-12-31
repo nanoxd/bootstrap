@@ -1,4 +1,4 @@
 [tools]
-tuist = "latest"
+tuist = "4.212.0"
 amp = "0.0.1798588871-gbf6b7a"
 tealdeer = "latest"

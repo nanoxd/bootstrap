@@ -66,6 +66,26 @@ FORMULAE = PROVIDERS["formulae"]
 COMMANDS = PROVIDERS["commands"]
 
 
+# Declarations bootstrap wrote itself and has since changed. A file that still holds
+# one is replaced. Anything else under that name is the owner's choice.
+SUPERSEDED = {"tuist": (b'[tools]\ntuist = "latest"\n',)}
+
+
+def config_file(tool):
+    base = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+    name = executable(tool)
+    return Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d" / (
+        "mas.toml" if name == "mas" else f"bootstrap-{name.replace('.', '-')}.toml")
+
+
+def superseded(tool, rows):
+    target = config_file(tool)
+    return (tool in SUPERSEDED and not target.is_symlink() and target.is_file()
+            and target.read_bytes() in SUPERSEDED[tool]
+            # A selection made elsewhere wins over this file, so leave both alone.
+            and all(Path((row.get("source") or {}).get("path", "")).resolve() == target.resolve() for row in rows))
+
+
 def rust_crates():
     crates = {}
     for tool, data in TOOLS["rust"].items():
@@ -144,7 +164,8 @@ def missing_tools(profile):
         )]
     keys = selections(selected, tools)
     return [executable(tool) for tool in tools if tool not in keys or
-            not all(row.get("installed") for row in selected[keys[tool]])]
+            not all(row.get("installed") for row in selected[keys[tool]])
+            or superseded(tool, selected[keys[tool]])]
 
 
 def install(profile, preview, directory=None):
@@ -187,26 +208,26 @@ def install_groups(groups, preview, selected, directory=None):
     modules = [module for group in groups for module in ENVIRONMENTS.get(group, ())]
     tools = compose(groups, TOOLS)
     home = Path.home()
-    base = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
-    config = Path(os.getenv("MISE_CONFIG_DIR") or base / "mise") / "conf.d"
     targets = {}
+    replaced = set()
     missing = []
     keys = selections(selected, tools)
     for tool in tools:
         rows = selected.get(keys.get(tool))
-        if rows:
+        target = config_file(tool)
+        if rows and superseded(tool, rows):
+            replaced.add(target)
+        elif rows:
             if not all(row["installed"] for row in rows):
                 missing.append(keys[tool])
             continue
-        name = executable(tool)
-        target = config / ("mas.toml" if name == "mas" else f"bootstrap-{name.replace('.', '-')}.toml")
         # Dotfiles can seed mas.toml before offline discovery knows any releases.
         # Let mise resolve the declared version without replacing the file.
         if (tool == "mas" and not target.is_symlink() and target.is_file()
                 and target.read_bytes() == tools[tool]):
             missing.append(tool)
             continue
-        if target.exists() or target.is_symlink():
+        if target not in replaced and (target.exists() or target.is_symlink()):
             raise ValueError(f"Refusing to replace {target}")
         if target in targets:
             raise ValueError(f"{tool} and {targets[target]} both require {target}")
@@ -254,8 +275,16 @@ def install_groups(groups, preview, selected, directory=None):
                 env["PATH"] = str(Path(binary).parent) + os.pathsep + env["PATH"]
             subprocess.run(command, cwd="/", env=env, check=True)
         if not preview:
-            config.mkdir(parents=True, exist_ok=True)
             for target, tool in targets.items():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target in replaced:
+                    # The download took a while. Keep a pin the owner saved meanwhile.
+                    if not superseded(tool, selected[keys[tool]]):
+                        raise ValueError(f"Concurrent change in {target}")
+                    staged = target.with_suffix(".tmp")
+                    staged.write_bytes(tools[tool])
+                    os.replace(staged, target)
+                    continue
                 with target.open("xb") as stream:
                     stream.write(tools[tool])
 
