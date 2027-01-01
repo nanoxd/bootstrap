@@ -52,7 +52,7 @@ def compose(modules, declarations=DECLARATIONS):
 
 TOOLS = {profile: compose(modules) for profile, modules in ENVIRONMENTS.items()}
 # Focused installers share declarations with full machine profiles.
-for name in ("bun", "opencode", "arbitre", "yt-dlp", "codex", "claude", "grok", "github:nanoxd/skl"):
+for name in ("bun", "opencode", "arbitre", "yt-dlp", "codex", "claude", "grok", "agy", "github:nanoxd/skl"):
     group, = (data for data in DECLARATIONS.values() if name in data)
     TOOLS[name.split("/")[-1]] = {name: group[name]}
 TOOLS["worker"] = {"node": DECLARATIONS["common"]["node"]}
@@ -179,6 +179,11 @@ def reconcile(profile, preview, *, setup=False):
     groups = list(settings.tools)
     if sys.platform == "linux" and not shutil.which("skl"):
         groups.append("skl")
+    # Antigravity belongs on every machine. Keep a copy from its own installer.
+    # Mac setup installs it later with the other agent CLIs.
+    if (sys.platform == "linux" or not setup) and not (
+            shutil.which("agy") or shutil.which(Path.home() / ".local/bin/agy")):
+        groups.append("agy")
     selected = global_tools()
     if setup:
         # Full setup always integrates Python with login shells separately.

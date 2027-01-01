@@ -124,7 +124,7 @@ fi''')
 /bin/cp "$HOME/provider" "$HOME/mise"''')
         self.tool("systemctl", "exit 0")
         self.tool("make", "exit 0")
-        for name in ("skl", "gh", "omabox", "t3"):
+        for name in ("skl", "agy", "gh", "omabox", "t3"):
             self.tool(name, "exit 0")
 
     def test_omarchy_stages_missing_mise_before_packages(self):

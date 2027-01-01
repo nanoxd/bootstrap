@@ -42,6 +42,7 @@ case "$1" in
   postinstall) echo "$*" >> "$HOME/calls" ;;
   *) exit 8 ;;
 esac""")
+        self.command("agy", "exit 0")
         self.command("pacman", 'test "$*" = "-Q omarchy"')
         shims = self.home / ".local/share/mise/shims"
         shims.mkdir(parents=True)

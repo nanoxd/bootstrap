@@ -45,7 +45,7 @@ case "${1:-}" in
         failed=1
       fi
     fi
-    for tool in bun node cargo rustc just gh uv docker skl t3 omabox; do
+    for tool in bun node cargo rustc just gh uv docker skl agy t3 omabox; do
       command -v "$tool" || { echo "Missing $tool"; failed=1; }
     done
     for unit in t3code.service t3-fleet.timer; do
@@ -102,6 +102,7 @@ case "${1:-}" in
         cargo install --locked --git https://github.com/nanoxd/skl --tag v0.5.1
       fi
     fi
+    command -v agy >/dev/null || /usr/bin/python3 -B mise_tools.py agy
     gh auth status || gh auth login
     make github-access
     # Omabox setup links providers directly to its checkout. The agent-config

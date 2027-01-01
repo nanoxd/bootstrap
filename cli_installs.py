@@ -40,7 +40,7 @@ class Installer:
             return
         if not self.installed():
             print(f"Installing {self.name} ...", flush=True)
-            if self.name in ("codex", "claude", "grok") and os.getenv("BOOTSTRAP_BACKEND") == "mise":
+            if self.name in ("codex", "claude", "grok", "agy") and os.getenv("BOOTSTRAP_BACKEND") == "mise":
                 import mise_tools
                 mise_tools.install(self.name, preview=False)
             elif self.name == "t3-code":
@@ -94,6 +94,9 @@ INSTALLERS = (
     Installer("grok", "tools", "~/.local/bin/grok",
               ("env", "SHELL=/bin/sh", f"GROK_BIN_DIR={Path.home()}/.local/bin", "bash", "{script}"),
               "https://x.ai/cli/install.sh", personal=True, verify_version=True),
+    # Google's script adds PATH lines to every shell startup file, so recovery uses the cask.
+    Installer("agy", "tools", "agy", ("brew", "install", "--cask", "antigravity-cli"),
+              verify_version=True),
     Installer("uv", "tools", "uv",
               ("env", "UV_NO_MODIFY_PATH=1", f"UV_INSTALL_DIR={Path.home()}/.local/bin",
                "sh", "{script}"), "https://astral.sh/uv/install.sh", verify_version=True),

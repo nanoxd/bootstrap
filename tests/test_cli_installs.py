@@ -49,6 +49,10 @@ SCRIPT
 exit "${DOWNLOAD_STATUS:-0}"
 """)
 
+        self.tool("brew", """echo "brew $*" >> "$HOME/commands"
+cp /usr/bin/true "$HOME/bin/agy"
+""")
+
     def tool(self, name, body):
         path = self.bin / name
         path.write_text("#!/bin/sh\n" + body)
@@ -67,6 +71,7 @@ exit "${DOWNLOAD_STATUS:-0}"
             "https://sh.rustup.rs", "executed",
             "https://chatgpt.com/codex/install.sh", "executed",
             "https://claude.ai/install.sh", "executed",
+            "brew install --cask antigravity-cli",
             "https://astral.sh/uv/install.sh", "executed",
         ])
 

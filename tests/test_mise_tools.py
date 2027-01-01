@@ -99,6 +99,24 @@ esac
         self.assertTrue({"mas", "python", "tuist", "bun"}.issubset(tools))
         self.assertFalse(self.config.exists())
 
+    def test_apply_adds_antigravity_everywhere_but_keeps_a_vendor_copy(self):
+        def planned(platform, profile):
+            self.log.write_text("")
+            subprocess.run(["/usr/bin/python3", "-B", "-c",
+                            'import sys, mise_tools; sys.platform=sys.argv[1]; mise_tools.reconcile(sys.argv[2], True)',
+                            platform, profile],
+                           cwd=ROOT, check=True, env=dict(HOME=str(self.home), PATH=f"{self.home}:/usr/bin:/bin"))
+            return self.log.read_text().split()[-1].split(",")
+
+        machines = (("darwin", "server"), ("darwin", "personal"), ("linux", "worker"), ("linux", "workstation"))
+        for machine in machines:
+            self.assertIn("agy", planned(*machine), machine)
+        # The vendor folder is not on this PATH, as in some noninteractive shells.
+        self.bin.mkdir(parents=True)
+        (self.bin / "agy").symlink_to("/usr/bin/true")
+        for machine in machines:
+            self.assertNotIn("agy", planned(*machine), machine)
+
     def test_new_tool_needs_only_a_profile_declaration(self):
         repo = self.home / "bootstrap"
         shutil.copytree(mise_tools.CONFIG, repo / "provisioning/tools")

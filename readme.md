@@ -514,6 +514,9 @@ New Macs use mise for Codex CLI and Claude Code, and personal Macs also get the
 Grok Build CLI (`grok`). Existing installations in
 `~/.local/bin` keep their provider and updater. Use `mise upgrade --global`
 for mise selections. Native recovery retains the standalone installers.
+Every Mac and Omarchy machine gets the Antigravity CLI (`agy`). `make apply` and
+`make update` add it where it is missing and keep an existing copy. BMO's production
+profile never installs it. Native recovery on Macs uses the Homebrew cask.
 Run `grok login` once to use a Grok subscription in the terminal. T3 Code does not
 use this CLI. Sign in separately under Settings → Providers → Grok Build.
 Mise installs uv. Native recovery uses Homebrew with a standalone fallback.
@@ -546,7 +549,7 @@ rust-analyzer, rustfmt and Clippy. Rustup keeps ownership of the default and
 project overrides, so `zupg` continues to run `rustup update`. Native recovery
 uses rustup directly. The `apps` stage runs from
 `make brew` and includes Muse on personal Macs. The `tools` stage runs after
-mise and installs Codex, Claude Code, the uv fallback and, on personal Macs, Grok Build. To retry a stage,
+mise and installs Codex, Claude Code, Antigravity, the uv fallback and, on personal Macs, Grok Build. To retry a stage,
 use `make cli CLI_STAGE=tools` with the appropriate profile.
 
 Homebrew and Xcode setup, mise runtimes, Rust utilities and service
