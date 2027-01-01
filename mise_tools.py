@@ -69,6 +69,7 @@ COMMANDS = PROVIDERS["commands"]
 # Declarations bootstrap wrote itself and has since changed. A file that still holds
 # one is replaced. Anything else under that name is the owner's choice.
 SUPERSEDED = {"tuist": (b'[tools]\ntuist = "latest"\n',),
+              "node": (b'[tools]\nnode = "26"\n',),
               "python": (b'[tools]\npython = "3.15"\n',)}
 
 

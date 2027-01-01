@@ -312,7 +312,7 @@ esac
         result = self.run_tools("worker")
         self.assertEqual(result.returncode, 0, result.stderr)
         node = self.config / "bootstrap-node.toml"
-        self.assertEqual(node.read_text(), '[tools]\nnode = "26"\n')
+        self.assertEqual(node.read_text(), '[tools]\nnode = "26.15.1"\n')
         self.assertEqual(list(self.config.iterdir()), [node])
         node.write_text('[tools]\nnode = "24"\n')
         for _ in range(2):
@@ -328,7 +328,7 @@ esac
         result = self.run_tools("worker", BOOTSTRAP_BACKEND="native")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "install\n")
-        self.assertIn('node = "26"', (self.config / "bootstrap-node.toml").read_text())
+        self.assertIn('node = "26.15.1"', (self.config / "bootstrap-node.toml").read_text())
 
     def test_missing_pinned_version_installs_by_name(self):
         result = self.run_tools("worker", PIN="node")

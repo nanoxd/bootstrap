@@ -134,6 +134,7 @@ and profile verification after removal. Routine bootstrap runs do not prune.
   projects that require an exact one, so move it here and in the dotfiles mise config together.
   Python and Rust are pinned to exact versions because Tome compares them between hosts. Move them here
   (`config.python.toml` and `provisioning/rust/config.toml`) and in t3-fleet's `toolchain-pins.sh` together.
+  Node is pinned to the fleet version in `config.common.toml` and the dotfiles mise config together.
 Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
 Add an unconditional first-party cask that supports receipt handoff once in
 `provisioning/packages/config.macos.toml` or `config.personal.toml`. Use the
