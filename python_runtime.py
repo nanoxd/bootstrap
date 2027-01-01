@@ -14,6 +14,8 @@ import mise_shims
 import mise_tools
 
 VERSION = "3.15"
+# Tome compares exact versions between hosts, so every machine gets this patch release.
+PIN = json.loads(mise_tools.DECLARATIONS["python"]["python"].decode().split(" = ", 1)[1])
 HOME = Path.home()
 MAC = sys.platform == "darwin"
 BIN = HOME / (".local/bin" if MAC else ".local/share/bootstrap/python/bin")
@@ -151,7 +153,7 @@ def link_mise():
 
 def install_native():
     env = dict(os.environ, UV_PYTHON_BIN_DIR=str(BIN), PATH=f"{BIN}:{os.environ['PATH']}")
-    subprocess.run(["uv", "python", "install", "--default", "--upgrade", VERSION],
+    subprocess.run(["uv", "python", "install", "--default", PIN],
                    env=env, check=True)
     if MAC:
         zprofile(ZSH_PATH)
@@ -191,7 +193,7 @@ def install(selected=None):
         link = Path(rows[0]["install_path"])
         if MAC or not link.is_symlink() or link.resolve() != BIN.parent.resolve():
             raise ValueError("Unexpected bootstrap-uv link. Review mise ls --global python.")
-        subprocess.run(["mise", "use", "-g", "python@" + VERSION], cwd=HOME, check=True)
+        subprocess.run(["mise", "use", "-g", "python@" + PIN], cwd=HOME, check=True)
         selected = mise_tools.global_tools()
     elif rows and any(not (r["version"] == VERSION or r["version"].startswith(VERSION + ".")) for r in rows):
         raise ValueError("Existing mise Python selection. Review mise ls --global python first.")
@@ -285,8 +287,8 @@ def audit():
             line = output.strip().splitlines()[-1]
             print(label, line)
             path, version = line.rsplit(" ", 1)
-            if not version.startswith(VERSION + ".") or not expected.samefile(path):
-                raise ValueError(f"Expected {expected} ({VERSION})")
+            if version != PIN or not expected.samefile(path):
+                raise ValueError(f"Expected {expected} ({PIN}), found {path} ({version}). Run make python.")
     if MISE_BIN.is_dir() and use_mise():
         audit_moved_home()
 

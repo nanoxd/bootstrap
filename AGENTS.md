@@ -132,6 +132,8 @@ and profile verification after removal. Routine bootstrap runs do not prune.
   When a changed default must reach machines that already have it, add the old file
   content to `SUPERSEDED` in `mise_tools.py`. Tuist's version is pinned to match the
   projects that require an exact one, so move it here and in the dotfiles mise config together.
+  Python and Rust are pinned to exact versions because Tome compares them between hosts. Move them here
+  (`config.python.toml` and `provisioning/rust/config.toml`) and in t3-fleet's `toolchain-pins.sh` together.
 Keep package declarations literal so the read-only `audit` parser can inspect them. Update the parser and its tests when changing the manifest syntax.
 Add an unconditional first-party cask that supports receipt handoff once in
 `provisioning/packages/config.macos.toml` or `config.personal.toml`. Use the

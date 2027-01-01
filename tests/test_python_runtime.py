@@ -166,6 +166,29 @@ class RuntimeTests(unittest.TestCase):
             mise_tools.reconcile("server", preview=False)
         self.assertIn("SSH_CONNECTION", (self.home / ".zshenv").read_text())
 
+    def test_apply_moves_an_installed_minor_default_to_the_pinned_patch(self):
+        # Tome refuses a gate pass from a host on another patch release.
+        written = self.home / "mise/conf.d/bootstrap-python.toml"
+        written.parent.mkdir(parents=True)
+        elsewhere = self.home / "mise/config.toml"
+        old = '[tools]\npython = "3.15"\n'
+        for source, expected in ((written, '[tools]\npython = "3.15.3"\n'), (elsewhere, old)):
+            with self.subTest(source=source.name):
+                written.write_text(old)
+                row = {"installed": True, "version": "3.15.2", "requested_version": "3.15",
+                       "source": {"path": str(source)}}
+                with patch.multiple(runtime, HOME=self.home, MISE_BIN=self.home / "shims", MAC=True,
+                                    launchers=lambda just: None), \
+                        patch.dict(os.environ, MISE_CONFIG_DIR=str(self.home / "mise")), \
+                        patch.object(mise_tools.sys, "platform", "darwin"), \
+                        patch.object(mise_tools, "global_tools", return_value={"python": [row]}), \
+                        patch.object(mise_tools, "compose", side_effect=lambda groups, tools: (
+                            {"python": tools["python"]["python"]} if tuple(groups) == ("python",) else {})), \
+                        patch.object(mise_tools, "ensure_shims"), \
+                        patch.object(mise_tools.subprocess, "run"):
+                    mise_tools.reconcile("server", preview=False)
+                self.assertEqual(written.read_text(), expected)
+
     def test_omarchy_refuses_other_linux_before_package_changes(self):
         pacman = self.home / "pacman"
         pacman.write_text('#!/bin/sh\necho "$@" >> "$HOME/calls"\nexit 1\n')

@@ -68,7 +68,8 @@ COMMANDS = PROVIDERS["commands"]
 
 # Declarations bootstrap wrote itself and has since changed. A file that still holds
 # one is replaced. Anything else under that name is the owner's choice.
-SUPERSEDED = {"tuist": (b'[tools]\ntuist = "latest"\n',)}
+SUPERSEDED = {"tuist": (b'[tools]\ntuist = "latest"\n',),
+              "python": (b'[tools]\npython = "3.15"\n',)}
 
 
 def config_file(tool):
@@ -200,7 +201,8 @@ def reconcile(profile, preview, *, setup=False):
         # Python owns its dedicated shim directory and login-shell integration.
         groups.remove("python")
         key = selections(selected, ["python"]).get("python")
-        if not key or not all(row.get("installed") for row in selected[key]):
+        if (not key or not all(row.get("installed") for row in selected[key])
+                or superseded("python", selected[key])):
             import python_runtime
             python_runtime.install(selected)
             selected = global_tools()
