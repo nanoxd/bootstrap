@@ -36,6 +36,8 @@ elif [ "$*" = "-y --no-modify-path --default-toolchain stable" ]; then
     mkdir -p "$HOME/.cargo/bin"
     cp /usr/bin/true "$HOME/.cargo/bin/rustup"
     exit
+elif [ "$SHELL" = /bin/sh ] && [ "$GROK_BIN_DIR" = "$HOME/.local/bin" ]; then
+    name=grok
 elif [ -n "$BASH_VERSION" ]; then
     name=claude
 else
@@ -94,6 +96,17 @@ esac""")
         self.assertEqual(self.log.read_text().splitlines(), ["bootstrap --only tools --yes"])
         self.assertEqual(vendor.readlink(), Path("/usr/bin/true"))
         self.assertEqual((vendor.parent / "codex").resolve(), self.home.resolve() / ".local/share/mise/shims/codex")
+
+    def test_native_grok_is_personal_and_leaves_startup_files_alone(self):
+        server = self.cli("BOOTSTRAP_BACKEND=native", "CLI_ITEM=grok")
+        self.assertNotEqual(server.returncode, 0)
+        self.assertFalse(self.log.exists())
+        # The stub installs grok only if the vendor script would skip startup files.
+        result = self.cli("BOOTSTRAP_BACKEND=native", "BOOTSTRAP_PROFILE=personal", "CLI_ITEM=grok",
+                          SHELL="/bin/zsh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ["https://x.ai/cli/install.sh", "executed"])
+        self.assertTrue((self.home / ".local/bin/grok").is_file())
 
     def test_existing_uv_on_path_skips_fallback(self):
         self.tool("uv", 'test "$1" = --version')

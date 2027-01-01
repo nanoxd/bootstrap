@@ -52,7 +52,7 @@ def compose(modules, declarations=DECLARATIONS):
 
 TOOLS = {profile: compose(modules) for profile, modules in ENVIRONMENTS.items()}
 # Focused installers share declarations with full machine profiles.
-for name in ("bun", "opencode", "arbitre", "yt-dlp", "codex", "claude", "github:nanoxd/skl"):
+for name in ("bun", "opencode", "arbitre", "yt-dlp", "codex", "claude", "grok", "github:nanoxd/skl"):
     group, = (data for data in DECLARATIONS.values() if name in data)
     TOOLS[name.split("/")[-1]] = {name: group[name]}
 TOOLS["worker"] = {"node": DECLARATIONS["common"]["node"]}
