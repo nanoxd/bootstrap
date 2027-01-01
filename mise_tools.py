@@ -172,6 +172,12 @@ def install(profile, preview, directory=None):
     install_groups((profile,), preview, global_tools(), directory)
 
 
+def vendor_copy(name):
+    # A mise shim outlives its version selection, so finding one proves nothing.
+    found = (shutil.which(name), shutil.which(Path.home() / ".local/bin" / name))
+    return any(path and Path(path).resolve().name != "mise" for path in found)
+
+
 def reconcile(profile, preview, *, setup=False):
     settings = configuration(sys.platform, profile)
     if settings.read_only:
@@ -181,8 +187,7 @@ def reconcile(profile, preview, *, setup=False):
         groups.append("skl")
     # Antigravity belongs on every machine. Keep a copy from its own installer.
     # Mac setup installs it later with the other agent CLIs.
-    if (sys.platform == "linux" or not setup) and not (
-            shutil.which("agy") or shutil.which(Path.home() / ".local/bin/agy")):
+    if (sys.platform == "linux" or not setup) and not vendor_copy("agy"):
         groups.append("agy")
     selected = global_tools()
     if setup:

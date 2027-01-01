@@ -15,7 +15,7 @@ class CliInstallTests(unittest.TestCase):
         self.bin = self.home / "bin"
         self.bin.mkdir()
         # A system uv would skip the fresh-install paths.
-        for command in ("make", "env", "uname", "sh", "bash", "cat", "mkdir", "cp"):
+        for command in ("make", "env", "uname", "sh", "bash", "cat", "mkdir", "cp", "ln"):
             (self.bin / command).symlink_to(shutil.which(command))
         for name in ("Makefile", "cli_installs.py", "mise_env.py"):
             shutil.copyfile(Path(__file__).resolve().parents[1] / name, self.home / name)
@@ -49,7 +49,8 @@ SCRIPT
 exit "${DOWNLOAD_STATUS:-0}"
 """)
 
-        self.tool("brew", """echo "brew $*" >> "$HOME/commands"
+        self.tool("brew", """if [ "$1" = --prefix ]; then echo "$HOME"; exit; fi
+echo "brew $*" >> "$HOME/commands"
 cp /usr/bin/true "$HOME/bin/agy"
 """)
 

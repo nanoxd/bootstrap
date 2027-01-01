@@ -111,6 +111,10 @@ esac
         machines = (("darwin", "server"), ("darwin", "personal"), ("linux", "worker"), ("linux", "workstation"))
         for machine in machines:
             self.assertIn("agy", planned(*machine), machine)
+        # Onyx kept a shim whose version was no longer selected.
+        (self.home / "agy").symlink_to(self.mise)
+        for machine in machines:
+            self.assertIn("agy", planned(*machine), machine)
         # The vendor folder is not on this PATH, as in some noninteractive shells.
         self.bin.mkdir(parents=True)
         (self.bin / "agy").symlink_to("/usr/bin/true")

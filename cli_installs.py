@@ -95,7 +95,9 @@ INSTALLERS = (
               ("env", "SHELL=/bin/sh", f"GROK_BIN_DIR={Path.home()}/.local/bin", "bash", "{script}"),
               "https://x.ai/cli/install.sh", personal=True, verify_version=True),
     # Google's script adds PATH lines to every shell startup file, so recovery uses the cask.
-    Installer("agy", "tools", "agy", ("brew", "install", "--cask", "antigravity-cli"),
+    Installer("agy", "tools", "~/.local/bin/agy",
+              ("sh", "-c", 'brew install --cask antigravity-cli && mkdir -p "$HOME/.local/bin" && '
+                           'ln -s "$(brew --prefix)/bin/agy" "$HOME/.local/bin/agy"'),
               verify_version=True),
     Installer("uv", "tools", "uv",
               ("env", "UV_NO_MODIFY_PATH=1", f"UV_INSTALL_DIR={Path.home()}/.local/bin",
