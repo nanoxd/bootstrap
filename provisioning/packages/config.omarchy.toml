@@ -1,5 +1,6 @@
 [bootstrap.packages]
 "pacman:base-devel" = {}
+"pacman:bc" = {}
 "pacman:clang" = {}
 "pacman:curl" = {}
 "pacman:json-c" = {}

@@ -261,7 +261,7 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn("899247664", present)
 
     def test_omarchy_profiles_and_existing_providers(self):
-        base = ("base-devel git mise-bin python docker docker-compose docker-buildx tailscale "
+        base = ("base-devel bc git mise-bin python docker docker-compose docker-buildx tailscale "
                 "clang curl json-c openssl sqlite zlib").split()
         extras = ["postgresql-libs", "rust"]
         with patch("recovery.shutil.which", return_value=None):
