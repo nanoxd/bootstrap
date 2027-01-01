@@ -18,10 +18,14 @@ HOME = Path.home()
 REX = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
 
 
-def run(*args, cwd=HOME, env=None):
+class Unconfirmed(Exception):
+    """This session can't answer the question, so nothing is known to be wrong."""
+
+
+def run(*args, cwd=HOME, env=None, **options):
     result = subprocess.run(args, cwd=cwd, env=dict(os.environ, MISE_OFFLINE="1",
                             GIT_OPTIONAL_LOCKS="0", GH_PROMPT_DISABLED="1", **(env or {})),
-                            stdin=subprocess.DEVNULL, capture_output=True, timeout=25)
+                            stdin=subprocess.DEVNULL, capture_output=True, timeout=25, **options)
     if result.returncode:
         raise ValueError("exit %d" % result.returncode)
     return result.stdout.decode().strip()
@@ -105,8 +109,41 @@ def signing():
     require(run("git", "config", "--bool", "commit.gpgsign") == "true" and
             run("git", "config", "gpg.format") == "ssh", "SSH signing disabled")
     key = Path(run("git", "config", "user.signingkey")).expanduser()
-    fingerprint = run("ssh-keygen", "-lf", key).split()[1]
-    require(fingerprint in run("ssh-add", "-l").split(), "signing key absent from agent")
+    # Sign nothing, as Git would. A key without a passphrase needs no agent, so an
+    # empty or missing agent proves nothing. Without a terminal nothing can prompt.
+    try:
+        run("ssh-keygen", "-Y", "sign", "-n", "bootstrap-verify", "-f", key,
+            env={"SSH_ASKPASS_REQUIRE": "never"}, start_new_session=True)
+    except ValueError:
+        raise ValueError("cannot sign with the signing key") from None
+
+
+def github():
+    try:
+        run("gh", "auth", "status")
+    except (ValueError, subprocess.TimeoutExpired):
+        # gh keeps its token in the login keychain, which stays locked in an SSH
+        # session. Ask about the lock only there, where macOS can't show a dialog. It
+        # answers 36, interaction not allowed.
+        if remote_mac() and subprocess.run(["security", "show-keychain-info"], stdin=subprocess.DEVNULL,
+                                           capture_output=True, timeout=10).returncode == 36:
+            raise Unconfirmed("the login keychain is locked in this SSH session") from None
+        raise
+
+
+def onepassword():
+    # The CLI asks the desktop app, which can put a prompt on a screen nobody is watching.
+    if remote_mac():
+        raise Unconfirmed("the 1Password app answers only in a desktop session")
+    try:
+        accounts = run("op", "account", "list", "--format=json")
+    except subprocess.TimeoutExpired:
+        raise Unconfirmed("the 1Password app did not answer. Unlock it, then run make verify again") from None
+    require(json.loads(accounts), "no registered account")
+
+
+def remote_mac():
+    return sys.platform == "darwin" and bool(os.getenv("SSH_CONNECTION"))
 
 
 def nvim():
@@ -178,17 +215,20 @@ def main(after_audit=False):
     with setup("read dotfiles Git status"):
         initial = repo_status()
     print("Verifying %s (%d entries)" % (profile, len(files)))
-    failures = []
+    failures, unconfirmed = [], []
 
     def check(label, action, report=True):
         try:
             action()
+        except Unconfirmed as exc:
+            unconfirmed.append(label)
+            print("UNCONFIRMED %s: %s" % (label, exc))
         except (OSError, ValueError, IndexError, subprocess.SubprocessError) as exc:
             failures.append(label)
             print("FAIL", label, reason(exc))
-            if os.getenv("SSH_CONNECTION") and label in ("GitHub authentication", "GitHub SSH read access",
+            if os.getenv("SSH_CONNECTION") and label in ("GitHub SSH read access",
                                                          "Git identity and SSH signing key"):
-                print("  SSH sessions may lack the desktop agent or keychain. Confirm with make verify locally.")
+                print("  A key with a passphrase needs the desktop agent. Confirm with make verify locally.")
         else:
             if report:
                 print("PASS", label)
@@ -238,12 +278,11 @@ def main(after_audit=False):
         else:
             print("SKIP", name, "not installed")
     if os.path.exists(HOME / ".config/gh/hosts.yml") or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"):
-        check("GitHub authentication", lambda: run("gh", "auth", "status"))
+        check("GitHub authentication", github)
     else:
         print("SKIP GitHub authentication (no local account detected)")
     if shutil.which("op") and os.path.exists(HOME / ".config/op"):
-        check("1Password account registration", lambda: require(
-            json.loads(run("op", "account", "list", "--format=json")), "no registered account"))
+        check("1Password account registration", onepassword)
     else:
         print("SKIP 1Password account registration")
     if os.path.exists(HOME / ".aws/credentials") or os.getenv("AWS_PROFILE") or os.getenv("AWS_ACCESS_KEY_ID"):
@@ -253,6 +292,9 @@ def main(after_audit=False):
         print("SKIP AWS identity (no credentials or profile selected)")
     check("unchanged managed paths", lambda: require(snapshot(files) == before, "metadata changed"))
     check("unchanged dotfiles Git status", lambda: require(repo_status() == initial, "status changed"))
+    if unconfirmed:
+        print("Not confirmed here: %s. These don't count as failures. Run make verify in a desktop session "
+              "on this machine to check them." % ", ".join(unconfirmed))
     return int(bool(failures))
 
 

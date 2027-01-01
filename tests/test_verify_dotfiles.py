@@ -1,12 +1,15 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import test_dotfiles
 from verify_dotfiles import filesystem, private_files, snapshot, run, settings
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class VerifyTests(unittest.TestCase):
@@ -63,6 +66,33 @@ class VerifyTests(unittest.TestCase):
         self.target.write_text('{"url": /* missing */}')
         with self.assertRaises(ValueError):
             settings(self.target, comments=True)
+
+
+class SigningTests(unittest.TestCase):
+    """Real keys in a disposable home, as in an SSH session with no agent."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+
+    def signing(self, passphrase):
+        key = self.home / "key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", passphrase, "-f", str(key)], check=True)
+        (self.home / ".gitconfig").write_text(
+            "[user]\n name = Test\n email = test@example.com\n signingkey = %s.pub\n"
+            "[commit]\n gpgsign = true\n[gpg]\n format = ssh\n" % key)
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"], "GIT_CONFIG_NOSYSTEM": "1"}
+        return subprocess.run([sys.executable, "-B", "-c", "import verify_dotfiles; verify_dotfiles.signing()"],
+                              cwd=ROOT, env=env, text=True, capture_output=True, timeout=30)
+
+    def test_key_without_passphrase_needs_no_agent(self):
+        result = self.signing("")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_key_nobody_can_unlock_fails(self):
+        result = self.signing("a passphrase")
+        self.assertIn("ValueError: cannot sign with the signing key", result.stderr)
 
 
 @unittest.skipUnless(shutil.which("mise"), "mise integration")
@@ -151,3 +181,43 @@ class VerifyCommandTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("setup failed: select profile: invalid profile", result.stderr)
         self.assertNotIn("hunter2", result.stdout + result.stderr)
+
+    def account(self, name, body):
+        """Give one account command a real answer and the local state that enables its check."""
+        (self.home / ".config/gh").mkdir(exist_ok=True)
+        (self.home / ".config/gh/hosts.yml").touch(0o600)
+        (self.home / ".config/op").mkdir(exist_ok=True)
+        stub = self.bin / name
+        stub.write_text("#!/bin/sh\n" + body + "\n")
+        stub.chmod(0o755)
+
+    @unittest.skipUnless(sys.platform == "darwin", "login keychain")
+    def test_locked_keychain_over_ssh_is_not_a_sign_out(self):
+        self.account("gh", "exit 1")
+        self.account("security", "exit 36")
+        result = self.verify(SSH_CONNECTION="fixture")
+        self.assertIn("UNCONFIRMED GitHub authentication: the login keychain is locked", result.stdout)
+        self.assertNotIn("FAIL GitHub authentication", result.stdout)
+        self.assertRegex(result.stdout, "(?m)^Not confirmed here: .*GitHub authentication")
+
+    @unittest.skipUnless(sys.platform == "darwin", "login keychain")
+    def test_sign_out_still_fails(self):
+        self.account("gh", "exit 1")
+        # An open keychain means gh really has no working login.
+        self.account("security", "exit 0")
+        self.assertIn("FAIL GitHub authentication", self.verify(SSH_CONNECTION="fixture").stdout)
+        # A desktop session never asks about the lock, because macOS could show a dialog.
+        self.account("security", 'touch "$HOME/asked"; exit 36')
+        self.assertIn("FAIL GitHub authentication", self.verify().stdout)
+        self.assertFalse((self.home / "asked").exists())
+
+    def test_password_manager_without_an_account_fails(self):
+        self.account("op", "echo '[]'")
+        self.assertIn("FAIL 1Password account registration no registered account", self.verify().stdout)
+
+    @unittest.skipUnless(sys.platform == "darwin", "desktop app")
+    def test_password_manager_is_not_asked_over_ssh(self):
+        self.account("op", 'touch "$HOME/asked"; echo "[]"')
+        result = self.verify(SSH_CONNECTION="fixture")
+        self.assertIn("UNCONFIRMED 1Password account registration", result.stdout)
+        self.assertFalse((self.home / "asked").exists())

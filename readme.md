@@ -42,7 +42,11 @@ installed some items. Resolve the reported conflict and run it again.
 
 Use `make check` to run both checks together and reuse successful audit results.
 Use `make verify` for shell and runtime checks and `make audit` for the
-offline inventory. Review any remaining drift with `make plan-full`. A successful
+offline inventory. On a Mac, an SSH session can't open the login keychain
+or reach the 1Password app, so `make verify` marks those account checks
+`UNCONFIRMED` there. They don't fail the run. Repeat it in a desktop session to
+settle them. The commit signing check makes a real signature, which works over
+SSH when the key has no passphrase. Review any remaining drift with `make plan-full`. A successful
 apply can still report drift in resources outside its scope.
 
 ## Add a command-line tool
