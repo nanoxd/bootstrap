@@ -592,7 +592,7 @@ Update old checkouts that only have `install.py`.
 
 ### Building the native installers
 
-Both installers use Clang and [Blood 0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29).
+Both installers use Clang and [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30).
 [The build helper](blood-build) looks for a matching compiler first. On
 Apple Silicon and Linux x86-64 or ARM64, it can download the pinned release
 and verify its SHA-256 before extracting it under `~/.blood/toolchains`.
@@ -668,7 +668,7 @@ idle clocks, and lease files.
 Launchd runs `~/.local/bin/sim-janitor run` directly. The installed executable
 needs only the macOS system libraries and Xcode's simulator tools. The
 checkout's `./sim-janitor` builds the same executable on demand. On Apple
-Silicon, the build uses Blood 0.0.29 or downloads the pinned compiler into
+Silicon, the build uses Blood 0.0.30 or downloads the pinned compiler into
 `.build/` and checks its SHA-256. The first build also fetches the locked
 `regex` dependency. Once cached, `BLOOD_OFFLINE=1` works for rebuilds.
 
