@@ -424,7 +424,11 @@ selection. The Arbitre cask and tap are for native recovery only.
 Mise installs missing unconditional first-party formulae. Homebrew
 Bundle handles the [remaining exceptions](providers.md) so `brew list` and `make audit` can read their
 receipts. Bundle also handles taps, trusted packages, OpenSSL,
-and mise itself. On Apple Silicon with mise 2026.12.21+ and Homebrew
+and mise itself. If a tap you already have is too old to list a declared
+package, bootstrap updates that tap first and leaves the others and Homebrew
+alone. It skips a tap with local changes and says so. For a single install, run
+`/usr/bin/python3 -B homebrew_taps.py owner/tap/name` before `brew install`.
+On Apple Silicon with mise 2026.12.21+ and Homebrew
 6.0.22+, mise installs Chrome, Zed and Iosevka Nerd Font. Personal Macs also get Mole, Firefox, IINA, LocalSend,
 ImageOptim, KeepingYouAwake, Discord, Notion, Spotify, Fork, Hammerspoon,
 Alfred, Bambu Studio, Claude, CleanShot, ForkLift, Itsycal, PrusaSlicer,

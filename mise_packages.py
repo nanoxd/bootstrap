@@ -14,6 +14,7 @@ import time
 
 from mise_env import isolated
 
+import homebrew_taps
 import mise_tools
 import recovery
 import repositories
@@ -150,6 +151,8 @@ def install(platform, profile, run, dry_run, receipts=False, changes=None):
             print(f"Remaining {filename} entries for Homebrew Bundle:")
             print(native)
             continue
+        # Bundle never updates a tap it already has, and apply turns off Homebrew's own update.
+        homebrew_taps.refresh(homebrew_taps.declared(group))
         bundle = ["brew", "bundle", "--verbose", "--file=-"]
         if changes is not None:
             bundle.append("--no-upgrade")
