@@ -202,6 +202,7 @@ def reconcile(profile, preview, *, setup=False):
             python_runtime.launchers("just" in compose(groups, TOOLS))
             if python_runtime.MAC:
                 python_runtime.login_bash(python_runtime.MISE_BASH)
+                python_runtime.zshenv(python_runtime.MISE_SSH_ZSH)
 
 
 def install_groups(groups, preview, selected, directory=None):

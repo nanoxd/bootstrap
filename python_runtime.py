@@ -50,6 +50,19 @@ export PATH'''
 BASH_PATH = MISE_BASH.replace(' "$HOME/.local/share/bootstrap/mise-python/bin"', "")
 
 
+def ssh_zsh(block):
+    """sshd starts `zsh -c` with only the system directories, and that reads just ~/.zshenv.
+
+    Other scripts read it too, so leave the PATH alone outside SSH or once it is set.
+    The mise shims come last, for tools without a command in ~/.local/bin."""
+    body = block.replace("  $path\n", '  $path\n  "$HOME/.local/share/mise/shims"(N-/)\n')
+    return ('if [[ -n "${SSH_CONNECTION-}" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then\n'
+            + "".join(f"  {line}\n" for line in body.splitlines()) + "fi")
+
+
+SSH_ZSH, MISE_SSH_ZSH = ssh_zsh(ZSH_PATH), ssh_zsh(MISE_ZSH)
+
+
 def zprofile(snippet):
     file = HOME / ".zprofile"
     if file.is_symlink():
@@ -112,6 +125,11 @@ def login_bash(snippet):
     integrate(file, snippet, previous=(previous,))
 
 
+def zshenv(snippet):
+    previous = MISE_SSH_ZSH if snippet == SSH_ZSH else SSH_ZSH
+    integrate(HOME / ".zshenv", snippet, previous=(previous,))
+
+
 def link_mise():
     # Omarchy puts mise shims on the SSH command PATH even without shell startup.
     env = dict(os.environ, MISE_OFFLINE="1")
@@ -138,6 +156,7 @@ def install_native():
     if MAC:
         zprofile(ZSH_PATH)
         login_bash(BASH_PATH)
+        zshenv(SSH_ZSH)
     else:
         link_mise()
         integrate(HOME / ".bashrc", LINUX_PATH, first=True, previous=(MISE_LINUX,))
@@ -182,6 +201,7 @@ def install(selected=None):
     if MAC:
         zprofile(MISE_ZSH)
         login_bash(MISE_BASH)
+        zshenv(MISE_SSH_ZSH)
     else:
         integrate(HOME / ".bashrc", MISE_LINUX, first=True, previous=(LINUX_PATH,))
         integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", MISE_LINUX, previous=(LINUX_PATH,))
@@ -210,19 +230,25 @@ def audit_login_order(shell, env, brew):
     print(shell, "-lc PATH", str(brew), "precedes /usr/bin")
 
 
-def audit_login_agreement(env, names=("just", "skl", "tuist")):
-    """Agents start commands with either shell, so both must find the same copy."""
+def found(command, env, names):
     probe = "".join(f'printf "\\n%s" "{name}=$(command -v {name})"; ' for name in names)
-    found = {}
-    for shell in ("/bin/zsh", "/bin/bash"):
-        lines = subprocess.check_output([shell, "-lc", probe], cwd=HOME, env=env, text=True,
-                                        timeout=30).splitlines()[-len(names):]
-        found[shell] = dict(line.split("=", 1) for line in lines)
-    for name in names:
-        zsh, bash = (found[shell][name] or "nothing" for shell in found)
-        if zsh != bash:
-            raise ValueError(f"Login shells disagree on {name}: zsh finds {zsh}, bash finds {bash}. Run make python.")
-    print("Login Zsh and Bash agree on", ", ".join(names))
+    lines = subprocess.check_output([*command, probe], cwd=HOME, env=env, text=True,
+                                    timeout=30).splitlines()[-len(names):]
+    return dict(line.split("=", 1) for line in lines)
+
+
+def audit_login_agreement(env, names=("just", "skl", "tuist")):
+    """Agents start commands with either shell or over SSH, so all must find the same copy."""
+    zsh = found(["/bin/zsh", "-lc"], env, names)
+    remote = dict(env, PATH="/usr/bin:/bin:/usr/sbin:/sbin", SSH_CONNECTION="192.0.2.1 1 192.0.2.2 22")
+    others = {"Login shells": ("bash", found(["/bin/bash", "-lc"], env, names)),
+              "Login Zsh and Zsh over SSH": ("SSH", found(["/bin/zsh", "-c"], remote, names))}
+    for label, (shell, tools) in others.items():
+        for name in names:
+            if zsh[name] != tools[name]:
+                raise ValueError(f"{label} disagree on {name}: zsh finds {zsh[name] or 'nothing'}, "
+                                 f"{shell} finds {tools[name] or 'nothing'}. Run make python.")
+    print("Login Zsh, login Bash and Zsh over SSH agree on", ", ".join(names))
 
 
 def audit():

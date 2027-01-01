@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+import mise_tools
 import python_runtime as runtime
 
 
@@ -121,7 +122,49 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disagree on just: .*local/bin/just, bash finds nothing"):
             runtime.audit_login_agreement(env)
         runtime.login_bash(runtime.MISE_BASH)
+        with self.assertRaisesRegex(ValueError, "over SSH disagree on just: .*SSH finds nothing"):
+            runtime.audit_login_agreement(env)
+        runtime.zshenv(runtime.MISE_SSH_ZSH)
         runtime.audit_login_agreement(env)
+
+    @unittest.skipUnless(shutil.which("zsh"), "requires zsh")
+    def test_ssh_commands_find_user_tools_and_other_scripts_keep_their_path(self):
+        env = dict(self.login_tools(), PATH="/usr/bin:/bin")
+        shims = self.home / ".local/share/mise/shims"
+        shims.mkdir(parents=True)
+        for name in ("tuist", "only-in-mise"):
+            (shims / name).write_text("#!/bin/sh\n")
+            (shims / name).chmod(0o755)
+        (self.home / ".zshenv").write_text("export KEEP=1\n")
+        for snippet in (runtime.SSH_ZSH, runtime.MISE_SSH_ZSH, runtime.MISE_SSH_ZSH):
+            runtime.zshenv(snippet)
+        text = (self.home / ".zshenv").read_text()
+        self.assertTrue(text.startswith("export KEEP=1\n"))
+        self.assertEqual(text.count(runtime.MARK), 1)
+
+        def run(command, **extra):
+            return subprocess.check_output([shutil.which("zsh"), "-c", command], env=dict(env, **extra),
+                                           cwd=self.home, text=True).split()
+
+        ssh = {"SSH_CONNECTION": "192.0.2.1 1 192.0.2.2 22"}
+        self.assertEqual(run("command -v skl tuist git only-in-mise", **ssh),
+                         [str(self.home / name) for name in (".local/bin/skl", ".local/bin/tuist", "brew/bin/git",
+                                                             ".local/share/mise/shims/only-in-mise")])
+        self.assertEqual(run("echo $PATH"), ["/usr/bin:/bin"])
+        # A script started inside an SSH session keeps the order its caller chose.
+        chosen = f"/usr/bin:/bin:{self.home}/.local/bin"
+        self.assertEqual(run("echo $PATH", PATH=chosen, **ssh), [chosen])
+
+    def test_apply_adds_the_ssh_block_where_python_is_already_installed(self):
+        shims = self.home / "python-shims"
+        shims.mkdir()
+        (shims / "python3").touch()
+        with patch.multiple(runtime, HOME=self.home, MISE_BIN=shims, MAC=True, launchers=lambda just: None), \
+                patch.object(mise_tools.sys, "platform", "darwin"), \
+                patch.object(mise_tools, "global_tools", return_value={"python": [{"installed": True}]}), \
+                patch.object(mise_tools, "install_groups"):
+            mise_tools.reconcile("server", preview=False)
+        self.assertIn("SSH_CONNECTION", (self.home / ".zshenv").read_text())
 
     def test_omarchy_refuses_other_linux_before_package_changes(self):
         pacman = self.home / "pacman"

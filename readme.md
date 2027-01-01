@@ -115,6 +115,9 @@ look up the selected version with the owner's mise state and leave the fixture's
 environment alone. That lookup never installs a missing project version.
 `make python` and `make apply` replace the earlier links. `make python-audit`
 checks that the launchers start with a moved `HOME`.
+`ssh host command` under Zsh reads only `~/.zshenv`, so bootstrap adds a block
+there with the same order, then mise's own shims. It does nothing outside SSH or
+when `~/.local/bin` is already on `PATH`.
 Project selections still apply. Bootstrap itself
 uses system Python. Existing uv binaries stay in place for native recovery.
 Only Omarchy's verified `bootstrap-uv` global alias is automatically switched.
