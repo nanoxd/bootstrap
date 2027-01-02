@@ -8,7 +8,6 @@ import unittest
 from unittest.mock import patch
 
 import mise_shims
-import mise_tools
 import python_runtime
 
 # Tools with options, like the HTTP entries bootstrap writes, need a trusted config.
@@ -100,39 +99,6 @@ class LauncherTests(unittest.TestCase):
                 patch.dict(os.environ, self.env, clear=True):
             python_runtime.launchers(False)
         self.assert_runs("node", "node one", cwd=self.project, HOME=str(self.moved))
-
-    def test_apply_on_linux_with_uv_python_adds_launchers_ahead_of_the_shims(self):
-        folder = self.home / ".local/share/bootstrap/launchers/bin"
-        rc = self.home / ".bashrc"
-        session = self.home / ".config/uwsm/env.d/92-bootstrap-launchers"
-        uv = f"{python_runtime.MARK}\n{python_runtime.LINUX_PATH}\nexport KEEP=1\nreturn\n"
-        rc.write_text(uv)
-        for name in ("npm", "npx"):
-            (self.data / "shims" / name).symlink_to(shutil.which("mise"))
-        rows = {name: [{"installed": True, "version": "1", "requested_version": "1",
-                        "source": {"path": "elsewhere"}}] for name in ("python", "node", "just")}
-        written = []
-        for _ in range(2):
-            with patch.multiple(python_runtime, HOME=self.home, TOOL_BIN=folder, MAC=False,
-                                MISE_BIN=self.home / "missing"), \
-                    patch.dict(os.environ, self.env, clear=True), \
-                    patch.object(mise_tools.sys, "platform", "linux"), \
-                    patch.object(mise_tools, "global_tools", return_value=rows), \
-                    patch.object(mise_tools, "install_groups"):
-                mise_tools.reconcile("worker", preview=False)
-            written.append((rc.read_text(), session.read_text()))
-        self.assertEqual(written[0], written[1])
-        self.assertTrue(rc.read_text().endswith(uv))
-        self.assertEqual(sorted(path.name for path in folder.iterdir()), ["just", "node", "npm", "npx"])
-        for file in (rc, session):
-            for command, expected in (("node", "node one"), ("just", "just one")):
-                with self.subTest(file=file.name, command=command):
-                    result = subprocess.run(
-                        ["/bin/bash", "-c", f'. "$1"; . "$1"; command -v {command}; HOME="$2" {command} "a b"',
-                         "bash", str(file), str(self.moved)], cwd=self.project, capture_output=True, text=True,
-                        env=dict(self.env, PATH=f"{self.data / 'shims'}:/usr/bin:/bin"))
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(result.stdout.splitlines()[:2], [str(folder / command), expected + " a b"])
 
     def test_missing_home_and_exit_status(self):
         self.env.pop("HOME")
