@@ -5,8 +5,10 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import mise_shims
+import python_runtime
 
 # Tools with options, like the HTTP entries bootstrap writes, need a trusted config.
 NEEDS_TRUST = '''[tools]
@@ -32,7 +34,7 @@ class LauncherTests(unittest.TestCase):
         self.env = dict(HOME=str(self.home), PATH="/usr/bin:/bin", MISE_OFFLINE="1",
                         # Fleet may put temporary homes under a real mise project.
                         MISE_CEILING_PATHS=str(root))
-        for tool, command in (("python", "python3"), ("just", "just")):
+        for tool, command in (("python", "python3"), ("just", "just"), ("node", "node")):
             for version in ("one", "two"):
                 binary = root / tool / version / "bin" / command
                 binary.parent.mkdir(parents=True)
@@ -45,7 +47,7 @@ class LauncherTests(unittest.TestCase):
         (self.config / "bootstrap-rename.toml").write_text(NEEDS_TRUST)
         self.mise("reshim")
         self.assertTrue((self.data / "shims/python3").is_symlink())
-        mise_shims.ensure_shims(self.home, self.data, ["python3", "just"], self.bin)
+        mise_shims.ensure_shims(self.home, self.data, ["python3", "just", "node"], self.bin)
 
     def select(self, tool, version):
         (self.config / f"bootstrap-{tool}.toml").write_text(f'[tools]\n{tool} = "{version}"\n')
@@ -68,6 +70,7 @@ class LauncherTests(unittest.TestCase):
         moved = str(self.moved)
         for command, reason, cwd in (("python3", "not trusted", self.project),
                                      ("just", "not trusted", self.project),
+                                     ("node", "not trusted", self.project),
                                      ("just", "not a valid shim", self.outside)):
             with self.subTest(command=command, cwd=cwd.name):
                 # A system copy on PATH would answer for the shim. With a system
@@ -76,7 +79,7 @@ class LauncherTests(unittest.TestCase):
                                    HOME=str(self.outside), PATH=str(self.outside))
                 self.assertNotEqual(plain.returncode, 0)
                 self.assertIn(reason, plain.stderr)
-        for command, expected in (("python3", "python one"), ("just", "just one")):
+        for command, expected in (("python3", "python one"), ("just", "just one"), ("node", "node one")):
             for cwd in (self.project, self.outside):
                 with self.subTest(command=command, cwd=cwd.name):
                     # The tool must see the fixture's environment, or the mise
@@ -87,6 +90,15 @@ class LauncherTests(unittest.TestCase):
                                             MISE_DATA_DIR=moved + "/m", XDG_DATA_HOME=moved + "/x")
                     self.assertEqual(seen, f"{moved} {moved}/m {moved}/x")
         self.assertEqual(list(self.moved.iterdir()), [])
+
+    def test_runtime_folder_starts_node_with_a_moved_home(self):
+        # Linux has no launchers in ~/.local/bin, only in this folder.
+        self.bin = self.home / "runtime"
+        with patch.multiple(python_runtime, HOME=self.home, MISE_BIN=self.bin, MAC=False), \
+                patch.object(python_runtime.mise_tools, "tool_commands", return_value=["python3"]), \
+                patch.dict(os.environ, self.env, clear=True):
+            python_runtime.launchers(False)
+        self.assert_runs("node", "node one", cwd=self.project, HOME=str(self.moved))
 
     def test_missing_home_and_exit_status(self):
         self.env.pop("HOME")
@@ -105,7 +117,7 @@ class LauncherTests(unittest.TestCase):
         # mise would install the tool there and mark the owner's copy unfinished
         # meanwhile. A reshim in that window drops the owner's shims.
         for name, folder in (("MISE_DATA_DIR", self.moved), ("XDG_DATA_HOME", self.moved)):
-            for command, expected in (("python3", "python one"), ("just", "just one")):
+            for command, expected in (("python3", "python one"), ("just", "just one"), ("node", "node one")):
                 with self.subTest(name=name, command=command):
                     seen = self.assert_runs(command, expected, cwd=self.outside, **{name: str(folder)})
                     # The tool still sees the caller's setting.

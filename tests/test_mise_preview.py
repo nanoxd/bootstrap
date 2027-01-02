@@ -460,8 +460,10 @@ mise_packages.main()
             self.assertNotIn('"brew:openssl"', calls)
             self.assertNotIn("brew 'git'", calls)
             self.assertEqual(link.readlink(), root / ".local/share/mise/shims/mas")
-            for cmd in ("aria2c", "wget", "mosh", "mosh-client", "mosh-server", "gifsicle", "gifdiff", "fj", "xcodebuildmcp", "xcodebuildmcp-doctor", "age", "age-keygen", "age-inspect", "age-plugin-batchpass", "age-plugin-pq", "age-plugin-tag", "age-plugin-tagpq", "node", "tldr", "sentry", "sentry-cli", "esptool", "espefuse", "espsecure", "esp_rfc2217_server", "esptool.py", "espefuse.py", "espsecure.py", "esp_rfc2217_server.py", "fonttools", "ttx", "pyftmerge", "pyftsubset", "xclogparser", "npm", "npx", "sag"):
+            for cmd in ("aria2c", "wget", "mosh", "mosh-client", "mosh-server", "gifsicle", "gifdiff", "fj", "xcodebuildmcp", "xcodebuildmcp-doctor", "age", "age-keygen", "age-inspect", "age-plugin-batchpass", "age-plugin-pq", "age-plugin-tag", "age-plugin-tagpq", "tldr", "sentry", "sentry-cli", "esptool", "espefuse", "espsecure", "esp_rfc2217_server", "esptool.py", "espefuse.py", "espsecure.py", "esp_rfc2217_server.py", "fonttools", "ttx", "pyftmerge", "pyftsubset", "xclogparser", "sag"):
                 self.assertEqual((link.parent / cmd).readlink(), root / ".local/share/mise/shims" / cmd)
+            for cmd in ("node", "npm", "npx"):
+                self.assertTrue((link.parent / cmd).read_text().startswith("#!/bin/sh\n# bootstrap: mise launcher\n"))
             self.assertIn(f"path={root}/selected/bin:", calls)
             status, calls = invoke("darwin", "install")
             self.assertEqual(status, 0)

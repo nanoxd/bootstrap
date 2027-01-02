@@ -9,7 +9,8 @@ import tempfile
 # Test fixtures move HOME and still start these commands. A plain link to the
 # mise shim fails there: beneath the real home mise treats ~/.config/mise as an
 # untrusted project config, and elsewhere it finds no tools at all.
-LAUNCHERS = frozenset(("python", "python3", "pip", "pip3", "just"))
+LAUNCHERS = frozenset(("python", "python3", "pip", "pip3", "just",
+                       "node", "npm", "npx"))
 MARK = "# bootstrap: mise launcher"
 LOCATIONS = ("MISE_CONFIG_DIR", "MISE_DATA_DIR", "MISE_STATE_DIR", "MISE_CACHE_DIR",
              "MISE_GLOBAL_CONFIG_FILE", "MISE_SYSTEM_CONFIG_DIR",

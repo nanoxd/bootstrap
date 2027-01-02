@@ -174,6 +174,8 @@ def use_mise():
 def launchers(just):
     data = mise_shims.data_dir(HOME)
     mise_shims.ensure_shims(HOME, data, mise_tools.tool_commands("python"), MISE_BIN)
+    node = [name for name in ("node", "npm", "npx") if os.access(data / "shims" / name, os.X_OK)]
+    mise_shims.ensure_shims(HOME, data, node, MISE_BIN)
     if just:
         # Fish puts mise's own shims ahead of ~/.local/bin, but not ahead of this directory.
         mise_shims.ensure_shims(HOME, data, ["just"], MISE_BIN)
