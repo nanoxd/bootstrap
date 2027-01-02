@@ -121,7 +121,10 @@ there with the same order, then mise's own shims. It does nothing outside SSH or
 when `~/.local/bin` is already on `PATH`.
 Project selections still apply. Bootstrap itself
 uses system Python. Existing uv binaries stay in place for native recovery.
-Only Omarchy's verified `bootstrap-uv` global alias is automatically switched.
+An Omarchy machine whose mise only links to uv's Python keeps it until `make python`
+selects the pinned version in mise. `make apply` alone doesn't switch it, and plain
+shims for `node` and `just` fail there when `HOME` moves. Only the verified
+`bootstrap-uv` global alias is switched, and uv stays installed as a tool.
 Other incompatible global selections stop installation for review.
 Run `make python-audit` to check both Python commands from a clean login PATH.
 
