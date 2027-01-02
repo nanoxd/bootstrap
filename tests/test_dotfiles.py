@@ -117,6 +117,39 @@ fi
         with self.assertRaisesRegex(ValueError, "Unsupported"):
             entries(self.repo, self.home, "darwin", "server")
 
+    @unittest.skipUnless(shutil.which("mise"), "mise integration")
+    def test_switchblade_refuses_symlinked_extensions_and_private_paths(self):
+        config = self.repo / "deploy/config.macos.toml"
+        base = config.read_text()
+        source = self.repo / "config/switchblade/extensions/kagi/switchblade.toml"
+        source.parent.mkdir(parents=True)
+        source.write_text("schema = 1\n")
+        subprocess.run(["git", "-C", self.repo, "add", "config"], check=True)
+
+        def declaration(target, mode):
+            options = 'mode = "copy", create_if_missing = true' if mode == "copy" else 'mode = "symlink"'
+            config.write_text(base + '"%s" = { source = "~/.dotfiles/config/switchblade/'
+                              'extensions/kagi/switchblade.toml", %s }\n' % (target, options))
+
+        target = "~/.config/switchblade/extensions/kagi/switchblade.toml"
+        declaration(target, "copy")
+        self.assertIn(self.config / "switchblade/extensions/kagi/switchblade.toml",
+                      entries(self.repo, self.home, "darwin", "server"))
+        config.write_text(base + '"~/.config/switchblade" = { source = "~/.dotfiles/config/switchblade", '
+                          'mode = "symlink" }\n')
+        self.assertIn(self.config / "switchblade",
+                      entries(self.repo, self.home, "darwin", "server"))
+        for path in (target, "~/.config/switchblade/providers.d/kagi.toml"):
+            declaration(path, "symlink")
+            with self.assertRaisesRegex(ValueError, "refuses symlinked extension"):
+                entries(self.repo, self.home, "darwin", "server")
+        for path in ("~/.config/switchblade/opencode.password", "~/.config/switchblade/gif.tsv",
+                     "~/.cache/switchblade/link-previews/item",
+                     "~/.local/share/switchblade/plugin-kagi.secrets"):
+            declaration(path, "copy")
+            with self.assertRaisesRegex(ValueError, "must stay local"):
+                entries(self.repo, self.home, "darwin", "server")
+
     def test_reject_hooks_before_loading_config(self):
         with (self.repo / "deploy/config.toml").open("a") as config:
             config.write('[hooks]\nenter = "touch unexpected"\n')

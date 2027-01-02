@@ -20,6 +20,8 @@ For default mise dotfiles, `dotfiles.py` validates literal declarations in
 the dotfiles checkout’s `deploy/config*.toml` and selects mise environments. Keep the isolation from live mise
 configuration and test migration and recovery only in disposable homes.
 All package backends use mise for dotfiles. Preserve migration and restore for old directory links.
+It also refuses symlink declarations under Switchblade’s `extensions/` and
+`providers.d/`, and any managed Switchblade secret or private-state path.
 
 ## Key Commands
 

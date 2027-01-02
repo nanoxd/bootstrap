@@ -40,6 +40,24 @@ def valid_source(path):
     return path.exists() and path.resolve() == path
 
 
+def switchblade_kind(target, home=HOME):
+    """Return why Switchblade refuses a managed path, or None if it is safe."""
+    try:
+        parts = target.relative_to(home).parts
+    except ValueError:
+        return None
+    if parts[:2] == (".config", "switchblade"):
+        rest = parts[2:]
+        if rest and rest[0] in ("extensions", "providers.d"):
+            return "extension"
+        if rest and (rest[0] in ("opencode.password", "gif.tsv") or
+                     rest[0].startswith(("opencode.password.tmp.", "gif.tsv.tmp."))):
+            return "secret"
+    if parts[:2] == (".cache", "switchblade") or parts[:3] == (".local", "share", "switchblade"):
+        return "state"
+    return None
+
+
 def entries(repo, home, platform, profile, *, check_sources=True):
     names = environments(platform, profile, home)
     deploy = repo / "deploy"
@@ -73,7 +91,13 @@ def entries(repo, home, platform, profile, *, check_sources=True):
             dest = target / src.relative_to(source)
             if any(t == dest or t in dest.parents or dest in t.parents for t in result):
                 raise ValueError("Overlapping target " + str(dest))
-            result[dest] = (src, row["mode"] == "copy")
+            seed = row["mode"] == "copy"
+            kind = switchblade_kind(dest, home)
+            if kind == "extension" and not seed:
+                raise ValueError("Switchblade refuses symlinked extension files " + str(dest))
+            if kind in ("secret", "state"):
+                raise ValueError("Switchblade " + kind + " must stay local: " + str(dest))
+            result[dest] = (src, seed)
     if not result:
         raise ValueError("Empty dotfiles selection")
     return result
@@ -87,6 +111,9 @@ def check(files):
                 break
             if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
                 raise ValueError("Unexpected parent " + str(parent))
+        kind = switchblade_kind(target)
+        if target.is_symlink() and kind in ("extension", "secret"):
+            raise ValueError("Switchblade refuses symlinked " + kind + " " + str(target))
         if target.is_symlink():
             # Path.resolve() raises RuntimeError on link loops before Python 3.13.
             if seed or Path(os.path.realpath(target)) != source:
