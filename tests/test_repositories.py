@@ -127,8 +127,71 @@ class Updates(unittest.TestCase):
         self.dot.with_name("dotfiles-origin").rename(self.dot.with_name("gone"))
         ready, report = self.preflight()
         self.assertFalse(ready)
-        self.assertIn("BLOCKED dotfiles: unknown", report)
+        self.assertIn("BLOCKED dotfiles: git fetch failed (exit 128)", report)
+        self.assertIn("does not appear to be a git repository", report)
         self.assertIn("READY bootstrap", report)
+
+    def fleet_checkout(self):
+        root = self.dot.parent
+        fleet = root / "home/dev/t3-fleet"
+        repositories.git(root, "clone", "-q", str(self.dot), str(fleet))
+        repositories.git(fleet, "remote", "set-url", "origin", "https://github.com/example/t3-fleet.git")
+        helpers = root / "bin"
+        helpers.mkdir()
+        for name, body in {
+            "git-remote-https": """echo "fatal: could not read Username for 'https://github.com': terminal prompts disabled" >&2
+exit 128""",
+            "ssh": """case "$*" in
+  *BatchMode=yes*git@github.com*"git-upload-pack 'example/t3-fleet.git'") ;;
+  *) exit 10 ;;
+esac
+exec git-upload-pack "$HOME/../dotfiles-origin" """,
+        }.items():
+            command = helpers / name
+            command.write_text("#!/bin/sh\n" + body + "\n")
+            command.chmod(0o755)
+        env = patch.dict(os.environ, SSH_CONNECTION="batch", GIT_EXEC_PATH=str(helpers),
+                         PATH=str(helpers) + os.pathsep + os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1",
+                         GIT_SSH_VARIANT="ssh", LC_ALL="C")
+        env.start()
+        self.addCleanup(env.stop)
+        return fleet
+
+    def test_batch_fleet_fetch_uses_ssh_when_https_cannot_prompt(self):
+        fleet = self.fleet_checkout()
+        ready, report = self.preflight()
+        self.assertTrue(ready, report)
+        self.assertIn("READY t3-fleet: behind", report)
+        self.assertEqual((fleet / "file").read_text(), "original")
+        self.assertEqual(repositories.git(fleet, "config", "remote.origin.url"),
+                         "https://github.com/example/t3-fleet.git")
+
+    def test_failed_ssh_retry_blocks_and_reports_both_transports(self):
+        self.fleet_checkout()
+        (self.dot.parent / "bin/ssh").write_text("#!/bin/sh\necho 'Permission denied (publickey).' >&2\nexit 255\n")
+        ready, report = self.preflight()
+        self.assertFalse(ready)
+        self.assertIn("BLOCKED t3-fleet: git fetch failed", report)
+        self.assertIn("terminal prompts disabled", report)
+        self.assertIn("Permission denied (publickey)", report)
+
+    def test_network_failure_does_not_switch_transports(self):
+        self.fleet_checkout()
+        helper = self.dot.parent / "bin/git-remote-https"
+        helper.write_text("#!/bin/sh\necho 'fatal: Could not resolve host: github.com' >&2\nexit 128\n")
+        ready, report = self.preflight()
+        self.assertFalse(ready)
+        self.assertIn("BLOCKED t3-fleet: git fetch failed (exit 128): fatal: Could not resolve host", report)
+
+    def test_non_ssh_session_keeps_https_and_redacts_userinfo(self):
+        self.fleet_checkout()
+        os.environ.pop("SSH_CONNECTION")
+        helper = self.dot.parent / "bin/git-remote-https"
+        helper.write_text("#!/bin/sh\necho 'fatal: unable to access https://name:private@github.com/repo: terminal prompts disabled' >&2\nexit 128\n")
+        ready, report = self.preflight()
+        self.assertFalse(ready)
+        self.assertIn("terminal prompts disabled", report)
+        self.assertNotIn("private", report)
 
     def test_update_names_every_blocked_checkout(self):
         for repo in self.repos.values():

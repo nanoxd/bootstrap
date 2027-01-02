@@ -1,6 +1,7 @@
 """Preflight both tracked checkouts before advancing either working tree."""
 from pathlib import Path
 import os
+import re
 import subprocess
 import sys
 
@@ -9,12 +10,50 @@ def checkouts():
     return {"bootstrap": Path(__file__).resolve().parent, "dotfiles": Path.home() / ".dotfiles"}
 
 
-def git(repo, *args):
-    return subprocess.check_output(["git", *args], cwd=repo, text=True, timeout=90 if args[0] == "fetch" else 10).strip()
+def git(repo, *args, env=None):
+    return subprocess.check_output(["git", *args], cwd=repo, text=True, errors="replace",
+                                   stderr=subprocess.PIPE, env=env,
+                                   timeout=90 if args[0] == "fetch" else 10).strip()
+
+
+def git_problem(error):
+    """Keep the diagnostic with its checkout even if the caller collects only stdout."""
+    if isinstance(error, (subprocess.TimeoutExpired, subprocess.CalledProcessError)):
+        command = "status" if error.cmd[1] == "--no-optional-locks" else error.cmd[1]
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f"git {command} timed out after {error.timeout}s"
+    if isinstance(error, subprocess.CalledProcessError):
+        detail = error.stderr or ""
+        if isinstance(detail, bytes):
+            detail = detail.decode(errors="replace")
+        # Git can echo a remote URL with embedded credentials or a signed query.
+        detail = re.sub(r"https?://[^\s'\"]+", "<URL>", detail, flags=re.I)
+        detail = " ".join(detail.split())[:600]
+        summary = f"git {command} failed (exit {error.returncode})"
+        return f"{summary}: {detail}" if detail else summary
+    return str(error)
 
 
 def fetch_main(repo):
-    git(repo, "fetch", "--no-recurse-submodules", "origin", "refs/heads/main:refs/remotes/origin/main")
+    ref = "refs/heads/main:refs/remotes/origin/main"
+    try:
+        git(repo, "fetch", "--no-recurse-submodules", "origin", ref, env=dict(os.environ, LC_ALL="C"))
+    except subprocess.CalledProcessError as error:
+        # A GitHub helper available at the console may have no login over SSH.
+        # Retry only the Fleet checkout and keep the manifest's origin intact.
+        if (repo != Path.home() / "dev/t3-fleet" or not os.getenv("SSH_CONNECTION")
+                or "terminal prompts disabled" not in error.stderr):
+            raise
+        url = git(repo, "remote", "get-url", "origin")
+        match = re.fullmatch(r"https://github\.com/([a-zA-Z0-9-]+/t3-fleet(?:\.git)?)", url)
+        if not match:
+            raise
+        env = dict(os.environ, GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes")
+        try:
+            git(repo, "fetch", "--no-recurse-submodules", "git@github.com:" + match[1], ref, env=env)
+        except (OSError, subprocess.SubprocessError) as retry:
+            raise ValueError(f"{git_problem(error)}. SSH retry: {git_problem(retry)}") from retry
+        print("  Fetched t3-fleet over SSH because HTTPS credentials were unavailable.")
 
 
 def inspect(repo, fetch=False):
@@ -37,7 +76,7 @@ def inspect(repo, fetch=False):
     # read-tree --dry-run misses untracked and ignored file collisions.
     added = subprocess.check_output(
         ["git", "diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", head, target],
-        cwd=repo, timeout=10)
+        cwd=repo, stderr=subprocess.PIPE, timeout=10)
     for raw in added.split(b"\0"):
         if not raw:
             continue
@@ -82,7 +121,7 @@ def local_work(repo):
                       stdout=subprocess.DEVNULL, timeout=10).returncode == 0:
         commits = git(repo, "log", "--format=%h %s", "refs/remotes/origin/main..HEAD").splitlines()
     files = subprocess.check_output(["git", "--no-optional-locks", "status", "--porcelain"],
-                                    cwd=repo, text=True, timeout=30).splitlines()
+                                    cwd=repo, text=True, stderr=subprocess.PIPE, timeout=30).splitlines()
     return commits, files
 
 
@@ -114,8 +153,8 @@ def preflight(fetch=True):
                     if fetch:
                         fetch_main(repo)
                 commits, files = local_work(repo)
-        except (OSError, subprocess.SubprocessError, ValueError):
-            state, problem = "unknown", " (Git failed. Check its error above, the remote and the network.)"
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            state, problem = git_problem(error), ""
         blocked = state not in ("current", "behind")
         ready = ready and not blocked
         print(f"{'BLOCKED' if blocked else 'EDITED' if files else 'READY'} {name}: {state}{problem} [{repo}]")
@@ -146,4 +185,4 @@ if __name__ == "__main__":
             sys.exit(0 if preflight(fetch="--cached" not in sys.argv) else 1)
         update()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        sys.exit(str(error))
+        sys.exit(git_problem(error))
