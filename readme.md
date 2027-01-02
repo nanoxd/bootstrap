@@ -116,6 +116,9 @@ look up the selected version with the owner's mise state and leave the fixture's
 environment alone. That lookup never installs a missing project version.
 `make python` and `make apply` replace the earlier links. `make python-audit`
 checks that the launchers start with a moved `HOME`.
+Omarchy machines that keep uv's Python get only the `node`, `npm`, `npx` and `just`
+launchers, in `~/.local/share/bootstrap/launchers/bin`. `make apply` writes them and
+adds that folder to `PATH` in `~/.bashrc` and the uwsm session, ahead of mise's shims.
 `ssh host command` under Zsh reads only `~/.zshenv`, so bootstrap adds a block
 there with the same order, then mise's own shims. It does nothing outside SSH or
 when `~/.local/bin` is already on `PATH`.

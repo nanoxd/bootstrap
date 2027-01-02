@@ -20,7 +20,11 @@ HOME = Path.home()
 MAC = sys.platform == "darwin"
 BIN = HOME / (".local/bin" if MAC else ".local/share/bootstrap/python/bin")
 MISE_BIN = HOME / ".local/share/bootstrap/mise-python/bin"
+# Linux hosts that keep uv's Python get launchers for the other tools here.
+TOOL_BIN = HOME / ".local/share/bootstrap/launchers/bin"
+LAUNCHED = ("node", "npm", "npx", "just")
 MARK = "# bootstrap: uv Python"
+TOOL_MARK = "# bootstrap: mise tool launchers"
 LINUX_PATH = '''case ":$PATH:" in
     *":$HOME/.local/share/bootstrap/python/bin:"*) ;;
     *) export PATH="$HOME/.local/share/bootstrap/python/bin:$PATH" ;;
@@ -42,6 +46,7 @@ fi''',)
 
 MISE_ZSH = ZSH_PATH.replace("path=(\n", 'path=(\n  "$HOME/.local/share/bootstrap/mise-python/bin"(N-/)\n')
 MISE_LINUX = LINUX_PATH.replace("bootstrap/python", "bootstrap/mise-python")
+TOOL_LINUX = LINUX_PATH.replace("bootstrap/python", "bootstrap/launchers")
 # path_helper runs from /etc/profile too. POSIX syntax, because sh reads ~/.profile.
 MISE_BASH = '''for _bootstrap_dir in "${HOMEBREW_PREFIX:-/opt/homebrew}/sbin" "${HOMEBREW_PREFIX:-/opt/homebrew}/bin" \\
   "$HOME/.local/bin" "$HOME/.local/share/bootstrap/mise-python/bin"; do
@@ -101,20 +106,20 @@ def zprofile(snippet):
         file.write_text(updated)
 
 
-def integrate(file, snippet, first=False, previous=()):
+def integrate(file, snippet, first=False, previous=(), mark=MARK):
     if file.is_symlink():
         raise ValueError(f"Manage {file} in its source checkout")
     old = file.read_text() if file.exists() else ""
     if snippet in old:
         return
     for earlier in previous:
-        if MARK + "\n" + earlier in old:
-            file.write_text(old.replace(MARK + "\n" + earlier, MARK + "\n" + snippet, 1))
+        if mark + "\n" + earlier in old:
+            file.write_text(old.replace(mark + "\n" + earlier, mark + "\n" + snippet, 1))
             return
-    if MARK in old:
-        raise ValueError(f"Review modified Python setup in {file}")
+    if mark in old:
+        raise ValueError(f"Review modified bootstrap setup in {file}")
     file.parent.mkdir(parents=True, exist_ok=True)
-    block = MARK + "\n" + snippet + "\n"
+    block = mark + "\n" + snippet + "\n"
     file.write_text(block + old if first else old + ("\n" if old else "") + block)
 
 
@@ -183,6 +188,22 @@ def launchers(just):
             mise_shims.ensure_shims(HOME, data, ["just"])
 
 
+def tool_launchers():
+    """Start node and just from a moved HOME on Linux without replacing uv's Python."""
+    selected = mise_tools.global_tools()
+    names = []
+    for tool, commands in (("node", ("node", "npm", "npx")), ("just", ("just",))):
+        rows = selected.get(mise_tools.selections(selected, [tool]).get(tool))
+        if rows and all(row.get("installed") for row in rows):
+            names.extend(commands)
+    if not names:
+        return
+    mise_shims.ensure_shims(HOME, mise_shims.data_dir(HOME), names, TOOL_BIN)
+    # Before Omarchy's own line, which keeps earlier entries ahead of mise's shims.
+    integrate(HOME / ".bashrc", TOOL_LINUX, first=True, mark=TOOL_MARK)
+    integrate(HOME / ".config/uwsm/env.d/92-bootstrap-launchers", TOOL_LINUX, mark=TOOL_MARK)
+
+
 def install(selected=None):
     if not use_mise():
         install_native()
@@ -211,18 +232,18 @@ def install(selected=None):
         integrate(HOME / ".config/uwsm/env.d/91-bootstrap-python", MISE_LINUX, previous=(LINUX_PATH,))
 
 
-def audit_moved_home():
+def audit_moved_home(directory, names, fix):
     # Beneath the real home, mise sees ~/.config/mise as an untrusted project config.
     with tempfile.TemporaryDirectory() as moved:
         env = dict(os.environ, HOME=moved)
-        for name in (*mise_tools.tool_commands("python"), "just"):
-            command = MISE_BIN / name
-            if name == "just" and not os.path.lexists(command):
+        for name in names:
+            command = directory / name
+            if name in LAUNCHED and not os.path.lexists(command):
                 continue
             result = subprocess.run([str(command), "--version"], cwd=HOME, env=env, timeout=30,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             if result.returncode:
-                raise ValueError(f"{command} fails when HOME moves. Run make python.\n{result.stderr}")
+                raise ValueError(f"{command} fails when HOME moves. Run make {fix}.\n{result.stderr}")
     print("Launchers start when HOME moves")
 
 
@@ -292,7 +313,13 @@ def audit():
             if version != PIN or not expected.samefile(path):
                 raise ValueError(f"Expected {expected} ({PIN}), found {path} ({version}). Run make python.")
     if MISE_BIN.is_dir() and use_mise():
-        audit_moved_home()
+        audit_moved_home(MISE_BIN, (*mise_tools.tool_commands("python"), *LAUNCHED), "python")
+    if not MAC and TOOL_BIN.is_dir():
+        names = [name for name in LAUNCHED if os.path.lexists(TOOL_BIN / name)]
+        for name, path in found(["/bin/bash", "-lc"], env, names).items():
+            if path != str(TOOL_BIN / name):
+                raise ValueError(f"Login Bash finds {path or 'no ' + name}, not {TOOL_BIN / name}. Run make apply.")
+        audit_moved_home(TOOL_BIN, names, "apply")
 
 
 if __name__ == "__main__":
